@@ -366,6 +366,9 @@ function profileResponse(row) {
     updatedAt: row.updated_at,
     profile: JSON.parse(row.profile),
     goals: JSON.parse(row.goals || "[]"),
+    // When the website last saved picks for this profile (null: none yet, e.g. after Delete my
+    // uploaded data or on a fresh database), so a browser that sent the same list before sends it again.
+    picksAt: row.picks_at ?? null,
   }, 200);
 }
 
