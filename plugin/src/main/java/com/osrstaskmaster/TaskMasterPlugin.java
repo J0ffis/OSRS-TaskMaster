@@ -554,6 +554,10 @@ public class TaskMasterPlugin extends Plugin
 	/** "Abyssal demons task completed!" above the player, and a chat line. Needs no upload. */
 	private void announceSlayerTask(SlayerTaskWatch.Done done)
 	{
+		// Counted for the website's "Last 8 hours" line, whatever the alert settings.
+		store.slayerTaskDone(done.task, done.size, System.currentTimeMillis());
+		store.save();
+		dirty = true;
 		if (config.completionChat())
 		{
 			chatLine("Slayer task completed: " + done.chatText());

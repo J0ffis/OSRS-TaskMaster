@@ -33,6 +33,35 @@ public class ProgressStore
 	public Map<String, Integer> killCounts = new LinkedHashMap<>();
 	/** The stored Slayer task as last seen in the Slayer rewards interface; null if unknown. */
 	public StoredTask storedSlayer;
+	/** Slayer tasks finished while the plugin was running (it can't see earlier ones). */
+	public int slayerTasksDone;
+	/** The latest finished Slayer tasks, newest last, at most {@link #RECENT_SLAYER} of them. */
+	public List<FinishedTask> slayerFinished = new ArrayList<>();
+	static final int RECENT_SLAYER = 20;
+
+	public static class FinishedTask
+	{
+		/** When it was finished, epoch millis. */
+		public long at;
+		/** The creature or boss; null when the task wasn't seen. */
+		public String name;
+		public int size;
+	}
+
+	/** One more finished Slayer task: counted, and kept with the latest few. */
+	public void slayerTaskDone(String name, int size, long at)
+	{
+		FinishedTask t = new FinishedTask();
+		t.at = at;
+		t.name = name;
+		t.size = size;
+		slayerTasksDone++;
+		slayerFinished.add(t);
+		while (slayerFinished.size() > RECENT_SLAYER)
+		{
+			slayerFinished.remove(0);
+		}
+	}
 
 	public static class StoredTask
 	{
@@ -55,6 +84,8 @@ public class ProgressStore
 		Map<String, Page> clogPages;
 		Map<String, Integer> killCounts;
 		StoredTask storedSlayer;
+		int slayerTasksDone;
+		List<FinishedTask> slayerFinished;
 	}
 
 	public void load()
@@ -63,6 +94,8 @@ public class ProgressStore
 		clogPages = new LinkedHashMap<>();
 		killCounts = new LinkedHashMap<>();
 		storedSlayer = null;
+		slayerTasksDone = 0;
+		slayerFinished = new ArrayList<>();
 
 		String json = configManager.getRSProfileConfiguration(TaskMasterConfig.GROUP, KEY);
 		if (json == null || json.isEmpty())
@@ -77,6 +110,8 @@ public class ProgressStore
 			if (s.clogPages != null) clogPages = s.clogPages;
 			if (s.killCounts != null) killCounts = s.killCounts;
 			storedSlayer = s.storedSlayer;
+			slayerTasksDone = Math.max(0, s.slayerTasksDone);
+			if (s.slayerFinished != null) slayerFinished = s.slayerFinished;
 		}
 		catch (Exception ignored)
 		{
@@ -93,6 +128,8 @@ public class ProgressStore
 		s.clogPages = clogPages;
 		s.killCounts = killCounts;
 		s.storedSlayer = storedSlayer;
+		s.slayerTasksDone = slayerTasksDone;
+		s.slayerFinished = slayerFinished;
 		configManager.setRSProfileConfiguration(TaskMasterConfig.GROUP, KEY, gson.toJson(s));
 	}
 }

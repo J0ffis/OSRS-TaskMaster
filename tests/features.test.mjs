@@ -44,16 +44,39 @@ test("since last time: lists levels, XP, quests, diaries, CAs, log slots, pets a
   assert.equal(by.goals.detail, "79 Slayer");
 });
 
+test("since last time: Slayer tasks from the plugin's count, with the names finished since", () => {
+  const before = fullAccount();
+  before.syncedAt = 1_000;
+  before.slayer = { ...before.slayer, streak: 24, tasksDone: 7, finished: [{ at: 900, name: "Cows", size: 20 }] };
+  const prev = compactProfile(before);
+  const after = clone(before);
+  after.syncedAt = 5_000;
+  // A Turael task reset the streak in between: the count still says two.
+  after.slayer.streak = 1;
+  after.slayer.tasksDone = 9;
+  after.slayer.finished.push({ at: 2_000, name: "Abyssal demons", size: 150 }, { at: 3_000, name: null, size: 0 });
+  const part = sinceLast(after, prev).find((p) => p.kind === "slayer");
+  assert.equal(part.text, "2 Slayer tasks");
+  assert.equal(part.detail, "Abyssal demons");
+  // No count either side (an older plugin): a rise in the streak, nothing for a reset.
+  delete prev.slayerDone;
+  after.slayer.streak = 26;
+  assert.equal(sinceLast(after, prev).find((p) => p.kind === "slayer").text, "2 Slayer tasks");
+  after.slayer.streak = 1;
+  assert.equal(sinceLast(after, prev).find((p) => p.kind === "slayer"), undefined);
+});
+
 test("since last time: nothing changed, no previous sync, or an older saved copy", () => {
   const snap = fullAccount();
   assert.deepEqual(sinceLast(snap, compactProfile(snap)), []);
   assert.deepEqual(sinceLast(snap, null), []);
   // Copies saved before this feature only had levels, quests and diaries: totals are skipped.
   const old = compactProfile(snap);
-  for (const k of ["xp", "clog", "caPoints", "caDone", "pets", "goalsDone"]) delete old[k];
+  for (const k of ["xp", "clog", "caPoints", "caDone", "pets", "slayerDone", "slayerStreak", "goalsDone"]) delete old[k];
   old.skills.attack -= 1;
   const more = clone(snap);
   more.collectionLog.obtained += 5;
+  more.slayer = { ...more.slayer, streak: (more.slayer?.streak ?? 0) + 3, tasksDone: 3 };
   assert.deepEqual(sinceLast(more, old).map((p) => p.kind), ["levels"]);
 });
 

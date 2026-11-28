@@ -1591,6 +1591,8 @@ export function compactProfile(snap, goals = []) {
     caPoints: snap.combatAchievements?.points ?? null,
     caDone: tasks.length ? tasks.filter((t) => t.done).length : null,
     pets: petInfo(snap).pets.length ? petInfo(snap).owned : null,
+    slayerDone: snap.slayer?.tasksDone ?? null,
+    slayerStreak: snap.slayer?.streak ?? null,
     goalsDone: goals.filter((g) => goalProgress(g, snap).done).map((g) => g.id),
   };
 }
@@ -1627,6 +1629,14 @@ export function sinceLast(snap, prev, goals = []) {
   if (tiers.length) out.push({ kind: "diaries", text: plural(tiers.length, "diary tier"), detail: tiers.join(", ") });
   if (prev.caDone != null && now.caDone > prev.caDone) {
     out.push({ kind: "combat", text: plural(now.caDone - prev.caDone, "combat achievement"), detail: `+${now.caPoints - (prev.caPoints ?? now.caPoints)} points` });
+  }
+  // Slayer tasks: the plugin's own count of finished tasks. Profiles from before it only have the
+  // streak, which a Turael task resets, so a rise in the streak may undercount but never overcounts.
+  const slayer = prev.slayerDone != null && now.slayerDone != null ? now.slayerDone - prev.slayerDone
+    : prev.slayerStreak != null && now.slayerStreak != null ? now.slayerStreak - prev.slayerStreak : 0;
+  if (slayer > 0) {
+    const names = (snap.slayer?.finished ?? []).filter((f) => f.name && f.at > (prev.syncedAt ?? 0)).map((f) => f.name);
+    out.push({ kind: "slayer", text: plural(slayer, "Slayer task"), detail: names.length ? names.join(", ") : undefined });
   }
   if (prev.clog != null && now.clog > prev.clog) out.push({ kind: "clog", text: plural(now.clog - prev.clog, "new log slot") });
   if (prev.pets != null && now.pets > prev.pets) out.push({ kind: "pets", text: plural(now.pets - prev.pets, "new pet") });
