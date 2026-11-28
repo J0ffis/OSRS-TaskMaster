@@ -130,6 +130,8 @@ public class TaskMasterPlugin extends Plugin
 
 	private long loadedAccount = -1;
 	private int ticksUntilLoginSync = -1;
+	/** After a world hop: ticks until the Slayer counts are read again. */
+	private int ticksUntilSlayerBaseline = -1;
 	private boolean dirty;
 	private long lastSyncAt;
 	private volatile boolean inFlight;
@@ -202,9 +204,20 @@ public class TaskMasterPlugin extends Plugin
 	@Subscribe
 	public void onGameStateChanged(GameStateChanged e)
 	{
-		if (e.getGameState() == GameState.LOGGED_IN)
+		switch (e.getGameState())
 		{
-			onLogin();
+			case LOGGED_IN:
+				onLogin();
+				break;
+			case HOPPING:
+			case LOGGING_IN:
+			case LOGIN_SCREEN:
+			case CONNECTION_LOST:
+				// The varbits are cleared and sent again: a Slayer count coming back isn't a task.
+				slayerWatch.pause();
+				break;
+			default:
+				break;
 		}
 	}
 
@@ -219,12 +232,21 @@ public class TaskMasterPlugin extends Plugin
 			// Varps arrive over the first few ticks after login; wait before the first snapshot.
 			ticksUntilLoginSync = 8;
 		}
+		else if (ticksUntilLoginSync <= 0)
+		{
+			// Same account after a world hop: count Slayer tasks again once the varbits are back.
+			ticksUntilSlayerBaseline = 8;
+		}
 	}
 
 	@Subscribe
 	public void onGameTick(GameTick t)
 	{
 		readSlayerRewards();
+		if (ticksUntilSlayerBaseline > 0 && --ticksUntilSlayerBaseline == 0)
+		{
+			baselineSlayer();
+		}
 		if (ticksUntilCompletionCheck > 0 && --ticksUntilCompletionCheck == 0)
 		{
 			checkCompletions();
@@ -243,9 +265,7 @@ public class TaskMasterPlugin extends Plugin
 		if (ticksUntilLoginSync > 0 && --ticksUntilLoginSync == 0)
 		{
 			// The login's varbits are in: from now on a higher task count is a finished task.
-			slayerWatch.baseline(client.getVarbitValue(VarbitID.SLAYER_TASKS_COMPLETED),
-				client.getVarbitValue(VarbitID.SLAYER_WILDERNESS_TASKS_COMPLETED));
-			noteSlayerTask();
+			baselineSlayer();
 			if (config.autoSync())
 			{
 				sync(false);
@@ -511,6 +531,15 @@ public class TaskMasterPlugin extends Plugin
 				announceSlayerTask(done);
 			}
 		}
+	}
+
+	/** The varbits are in: from now on a count one higher is a finished task. */
+	private void baselineSlayer()
+	{
+		ticksUntilSlayerBaseline = -1;
+		slayerWatch.baseline(client.getVarbitValue(VarbitID.SLAYER_TASKS_COMPLETED),
+			client.getVarbitValue(VarbitID.SLAYER_WILDERNESS_TASKS_COMPLETED));
+		noteSlayerTask();
 	}
 
 	/** Remember the task while it's being done: by the time it counts as finished, it's gone. */

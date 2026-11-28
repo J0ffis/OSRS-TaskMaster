@@ -39,6 +39,33 @@ public class SlayerTaskWatchTest
 	}
 
 	@Test
+	public void hoppingWorldsIsNeverAFinishedTask()
+	{
+		SlayerTaskWatch w = new SlayerTaskWatch();
+		w.baseline(24, 3);
+		w.taskSeen("Abyssal demons", 150);
+		w.pause();
+		assertNull("cleared on the hop", w.streakChanged(false, 0));
+		assertNull("sent again on the new world", w.streakChanged(false, 24));
+		w.baseline(24, 3);
+		assertEquals("the task is kept across the hop", "150 Abyssal demons (25 in a row)",
+			w.streakChanged(false, 25).chatText());
+	}
+
+	@Test
+	public void aCountComingBackFromZeroIsNotAFinishedTask()
+	{
+		// A hop the pause didn't catch: the count drops to 0, then the whole count arrives again.
+		SlayerTaskWatch w = new SlayerTaskWatch();
+		w.baseline(24, 3);
+		assertNull(w.streakChanged(false, 0));
+		assertNull(w.streakChanged(false, 24));
+		assertNull(w.streakChanged(true, 0));
+		assertNull(w.streakChanged(true, 3));
+		assertEquals("Slayer task", w.streakChanged(false, 25).popupLabel());
+	}
+
+	@Test
 	public void wildernessTasksHaveTheirOwnCount()
 	{
 		SlayerTaskWatch w = new SlayerTaskWatch();

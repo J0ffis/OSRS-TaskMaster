@@ -31,6 +31,17 @@ final class SlayerTaskWatch
 		this.size = size;
 	}
 
+	/**
+	 * Hopping worlds (or a reconnect): the game clears the varbits and sends them again, so the count
+	 * drops to 0 and comes back. Stop counting until {@link #baseline} is called again; the task
+	 * being done is kept.
+	 */
+	void pause()
+	{
+		streak = -1;
+		wildStreak = -1;
+	}
+
 	/** A finished task: what it was (null when it wasn't seen), how many, and the count now. */
 	static final class Done
 	{
@@ -75,9 +86,11 @@ final class SlayerTaskWatch
 		{
 			streak = now;
 		}
-		if (now <= before)
+		if (now != before + 1)
 		{
-			return null; // a reset (a task from Turael) or no change
+			// A reset (a task from Turael), no change, or the whole count arriving again after a
+			// hop that wasn't caught: a finished task adds exactly one.
+			return null;
 		}
 		Done done = new Done(task, size, now);
 		task = null;
