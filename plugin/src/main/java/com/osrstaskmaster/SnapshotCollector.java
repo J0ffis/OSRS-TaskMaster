@@ -135,6 +135,19 @@ public class SnapshotCollector
 		Map<String, Object> out = new LinkedHashMap<>();
 		out.put("points", client.getVarbitValue(VarbitID.SLAYER_POINTS));
 		out.put("streak", client.getVarbitValue(VarbitID.SLAYER_TASKS_COMPLETED));
+		// Tasks finished while the plugin was running, and the latest few: the streak alone can't
+		// say how many were done between two profiles, since a Turael task resets it.
+		out.put("tasksDone", store.slayerTasksDone);
+		List<Map<String, Object>> finished = new ArrayList<>();
+		for (ProgressStore.FinishedTask f : store.slayerFinished)
+		{
+			Map<String, Object> m = new LinkedHashMap<>();
+			m.put("at", f.at);
+			m.put("name", f.name);
+			m.put("size", f.size);
+			finished.add(m);
+		}
+		out.put("finished", finished);
 		int master = client.getVarbitValue(VarbitID.SLAYER_MASTER);
 		out.put("masterId", master);
 

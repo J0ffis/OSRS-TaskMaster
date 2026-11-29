@@ -252,6 +252,18 @@ test("goals: a website save keeps goals added elsewhere since it loaded", async 
   assert.deepEqual((await api("GET", `/v1/profile/${id}`)).data.goals.map((g) => g.id), ["a", "c", p.id]);
 });
 
+test("picks: the profile says when picks were saved, so the website re-sends them after a delete", async () => {
+  const key = newKey(), { id, edit } = await ids(key);
+  await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq()) } });
+  assert.equal((await api("GET", `/v1/profile/${id}`)).data.picksAt, null, "none saved yet");
+  const saved = await api("PUT", `/v1/picks/${id}`, { body: { tiers: { Quick: [pick("a")] } }, headers: { "X-Edit-Token": edit } });
+  assert.equal((await api("GET", `/v1/profile/${id}`)).data.picksAt, saved.data.picksAt);
+  // Delete my uploaded data, then the next upload: same id, but no picks until the website saves again.
+  await api("DELETE", "/v1/profile", { key });
+  await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq()) } });
+  assert.equal((await api("GET", `/v1/profile/${id}`)).data.picksAt, null);
+});
+
 test("delete removes the profile", async () => {
   const key = newKey(), { id } = await ids(key);
   await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq()) } });

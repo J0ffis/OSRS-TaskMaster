@@ -167,7 +167,7 @@ async function load(name, opts = {}) {
       state.snap = r.profile; state.goals = r.goals;
       // A share link (no edit token) opened in the owner's own browser still opens as the owner,
       // since this browser has their edit token; the page says so and offers the visitor view.
-      source = { kind: "sync", id: link.id, edit: link.edit ?? null, public: r.public, ownerViaShare: opts.ownerViaShare ?? !!(opts.id && !opts.edit && link.edit) };
+      source = { kind: "sync", id: link.id, edit: link.edit ?? null, public: r.public, picksAt: r.picksAt ?? null, ownerViaShare: opts.ownerViaShare ?? !!(opts.id && !opts.edit && link.edit) };
     } else if (!serverMode && local.get(name)) {
       state.snap = local.get(name);
       state.goals = local.goals(name);
@@ -178,7 +178,7 @@ async function load(name, opts = {}) {
     } else {
       const r = await syncApi(`/v1/public/${encodeURIComponent(name)}`);
       state.snap = r.profile; state.goals = r.goals;
-      source = { kind: "sync", id: r.id, edit: links.byId(r.id)?.edit ?? null, public: true };
+      source = { kind: "sync", id: r.id, edit: links.byId(r.id)?.edit ?? null, public: true, picksAt: r.picksAt ?? null };
     }
     // Samples keep SAMPLE as their name (storeName, the sample drop-down and #sample= rely on it).
     if (name !== SAMPLE) name = state.snap.player?.name ?? name;
@@ -314,15 +314,18 @@ async function publishPicks() {
   // the owner's goals themselves).
   if (state.route) view.route = { goals: state.route.goals, keys: state.route.keys ?? [] };
   const body = JSON.stringify({ tiers, filters, view, route: routeForPanel() });
-  // Skip if nothing changed since the last save from this browser.
+  // Skip if nothing changed since the last save from this browser, and that save is still the
+  // one the service holds. (It may hold none: Delete my uploaded data, or a fresh database, keeps
+  // the same id but drops the picks; another browser may have saved since.)
   const sentKey = `tm.picksSent:${state.source.id}`;
   const sig = `${body.length}:${[...body].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7)}`;
-  if (localStorage.getItem(sentKey) === sig) return;
+  if (state.source.picksAt && localStorage.getItem(sentKey) === `${sig}@${state.source.picksAt}`) return;
   try {
-    await syncApi(`/v1/picks/${encodeURIComponent(state.source.id)}`, {
+    const r = await syncApi(`/v1/picks/${encodeURIComponent(state.source.id)}`, {
       method: "PUT", headers: { "Content-Type": "application/json", "X-Edit-Token": state.source.edit }, body,
     });
-    localStorage.setItem(sentKey, sig);
+    state.source.picksAt = r.picksAt ?? null;
+    if (state.source.picksAt) localStorage.setItem(sentKey, `${sig}@${state.source.picksAt}`);
   } catch { /* the panel keeps its previous picks; next visit tries again */ }
 }
 

@@ -120,8 +120,11 @@ weeks. "Recent" uses the same 8-hour history as the next section.
 ## Since last time (the last 8 hours)
 
 Under your name, a line sums up your progress over a rolling 8 hours: levels (hover for which),
-XP, quests, diary tiers, combat achievements, new collection log slots, pets and goals finished,
-e.g. "Last 8 hours: +3 levels · +1.9M XP · 2 new log slots". It compares the synced profile with
+XP, quests, diary tiers, combat achievements, Slayer tasks (hover for which), new collection log
+slots, pets and goals finished, e.g. "Last 8 hours: +3 levels · +1.9M XP · 2 Slayer tasks". Slayer
+tasks are the ones the plugin saw finished while it was running; with a profile from an older
+plugin it falls back to the rise in your task streak, which a Turael task resets, so it may count
+fewer but never more. It compares the synced profile with
 how it was 8 hours earlier, so frequent syncs (Automatic upload sends one every few minutes) add
 up instead of resetting it. When this browser hasn't seen a profile that old yet, it says so
 ("Last 3 h").
