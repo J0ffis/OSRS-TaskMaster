@@ -1791,7 +1791,7 @@ function planNotes(plan) {
     ${plan.unchecked?.length ? `<p class="plannote">Not in this profile, so not planned (if you haven't done them, copy a fresh profile from the plugin): ${esc(plan.unchecked.join(", "))}.</p>` : ""}
     ${plan.unknown.length ? `<p class="plannote">Not in our requirement tables, so their own requirements aren't included (check the wiki): ${esc(plan.unknown.join(", "))}.</p>` : ""}
     ${plan.skipped.length ? `<p class="plannote">Custom goals aren't planned: ${esc(plan.skipped.join(", "))}.</p>` : ""}
-    <p class="plannote">Quest requirements are from the OSRS Wiki, down every prerequisite chain. Times use the wiki training guides' XP rates and assume you start each skill where you are now. Boosts, quest XP rewards and items you already own aren't counted.${accountKind(state.snap).iron ? " As an Ironman, quest items you can't buy are steps of their own (only the quests we've checked so far; diaries not yet)." : ""}</p>`;
+    <p class="plannote">Quest requirements are from the OSRS Wiki, down every prerequisite chain. Times use the wiki training guides' XP rates and assume you start each skill where you are now. Boosts, quest XP rewards and items you already own aren't counted.${accountKind(state.snap).iron ? " As an Ironman, quest and diary items you can't buy are steps of their own (only the quests and diary tiers we've checked so far)." : ""}</p>`;
 }
 
 function renderPlan() {
@@ -1859,8 +1859,10 @@ function stepDone(key, stillPlanned) {
   if (kind === "skill") return (s.skills?.[rest[0]]?.xp ?? 0) >= Number(rest[1]);
   if (kind === "quest") return (s.quests ?? []).some((q) => q.name === id && q.state === "FINISHED");
   if (kind === "goal") { const g = state.goals.find((x) => x.id === id); return !!g && goalProgress(g, s).done; }
-  // An Ironman's supplies for a quest ("iron:quest:<name>"): done once the quest is.
+  // An Ironman's supplies ("iron:quest:<name>", "iron:diary:<region>:<tier>"): done once the
+  // quest or diary tier is.
   if (kind === "iron") return stepDone(id, stillPlanned);
+  if (kind === "diary") return !!s.diaries?.[rest[0]]?.[rest[1]];
   return !stillPlanned.has(key);
 }
 

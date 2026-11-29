@@ -193,16 +193,26 @@ for (const [item, i] of Object.entries(KB.IRON_ITEMS ?? {})) {
   for (const q of i.quests ?? []) needQuest(where, q);
 }
 const usedIronItems = new Set();
+const needSupplies = (where, items) => {
+  for (const [item, qty] of Object.entries(items ?? {})) {
+    usedIronItems.add(item);
+    if (!KB.IRON_ITEMS?.[item]) err(where, `"${item}" isn't in IRON_ITEMS.${hint(item, Object.keys(KB.IRON_ITEMS ?? {}))}`);
+    if (!(Number.isInteger(qty) && qty > 0)) err(where, `"${item}" needs a whole number above 0.`);
+  }
+};
 for (const [q, items] of Object.entries(KB.IRON_SUPPLIES?.quests ?? {})) {
   needQuest("IRON_SUPPLIES.quests", q);
-  for (const [item, qty] of Object.entries(items)) {
-    usedIronItems.add(item);
-    if (!KB.IRON_ITEMS?.[item]) err(`IRON_SUPPLIES.quests "${q}"`, `"${item}" isn't in IRON_ITEMS.${hint(item, Object.keys(KB.IRON_ITEMS ?? {}))}`);
-    if (!(Number.isInteger(qty) && qty > 0)) err(`IRON_SUPPLIES.quests "${q}"`, `"${item}" needs a whole number above 0.`);
+  needSupplies(`IRON_SUPPLIES.quests "${q}"`, items);
+}
+for (const [region, tiers] of Object.entries(KB.IRON_SUPPLIES?.diaries ?? {})) {
+  if (!diaries.has(region)) err("IRON_SUPPLIES.diaries", `"${region}" isn't a diary region.${hint(region, diaries)}`);
+  for (const [tier, items] of Object.entries(tiers)) {
+    if (!DIARY_TIERS.includes(tier)) err(`IRON_SUPPLIES.diaries ${region}`, `tier should be one of ${DIARY_TIERS.join(", ")}.`);
+    needSupplies(`IRON_SUPPLIES.diaries ${region} ${tier}`, items);
   }
 }
 for (const item of Object.keys(KB.IRON_ITEMS ?? {})) {
-  if (!usedIronItems.has(item)) warn("IRON_ITEMS", `"${item}" isn't used by any quest in IRON_SUPPLIES.`);
+  if (!usedIronItems.has(item)) warn("IRON_ITEMS", `"${item}" isn't used by any quest or diary in IRON_SUPPLIES.`);
 }
 
 // ---- XP rates ---------------------------------------------------------------------------------

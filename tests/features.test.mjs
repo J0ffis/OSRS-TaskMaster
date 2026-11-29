@@ -572,6 +572,36 @@ test("planner: a skill the quest needs anyway isn't an Ironman step, and met lev
   assert.deepEqual(sup.items[0].missing, []);
 });
 
+test("planner: an Ironman's diary tier gets its supplies step and item levels too", async () => {
+  const { planRoute } = await import("../web/recommender.js");
+  const snap = ironAccount();
+  const plan = planRoute(snap, [{ id: "d", type: "diary", region: "Ardougne", tier: "medium" }]);
+  const keys = plan.steps.map((s) => s.key);
+  const sup = plan.steps.find((s) => s.key === "iron:diary:Ardougne:medium");
+  assert.ok(sup, "there's a supplies step");
+  assert.deepEqual(sup.items.map((i) => i.item), ["Mith grapple", "Yew logs"]);
+  assert.deepEqual(sup.items[0].missing, ["Smithing 59", "Fletching 59"]);
+  // The tier lists neither level: both are Ironman training steps before the supplies.
+  for (const skill of ["smithing", "fletching", "woodcutting"]) {
+    const s = plan.steps.find((x) => x.kind === "skill" && x.key.startsWith(`skill:${skill}:`) && x.iron);
+    assert.ok(s, `${skill} step for the items`);
+    assert.ok(keys.indexOf(s.key) < keys.indexOf(sup.key));
+  }
+  assert.ok(keys.indexOf(sup.key) < keys.indexOf("goal:d"));
+  assert.ok(sup.neededBy.some((n) => /Ardougne/.test(n)));
+  // A main gets none of it.
+  assert.ok(!planRoute(mainAccount(), [{ id: "d", type: "diary", region: "Ardougne", tier: "medium" }]).steps.some((s) => s.iron));
+});
+
+test("Ironman diary cards say what they'll make themselves", async () => {
+  const { ironDiarySupplies } = await import("../web/recommender.js");
+  const snap = ironAccount();
+  assert.deepEqual(ironDiarySupplies("Varrock", "hard", snap).map((s) => [s.item, s.qty, s.missing]), [["Dashing kebbit fur", 2, ["Hunter 69"]]]);
+  assert.deepEqual(ironDiarySupplies("Desert", "easy", snap), []);
+  const card = candidates(snap).find((c) => c.category === "diaries" && c.meta?.region === "Ardougne" && c.meta?.tier === "medium");
+  if (card) assert.ok(card.why.some((w) => /^Ironman: you'll make your own mith grapple \(Smithing 59, Fletching 59\)/.test(w)));
+});
+
 test("Ironman quest cards say what they'll make themselves", async () => {
   const { ironSupplies } = await import("../web/recommender.js");
   const snap = ironAccount();

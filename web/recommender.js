@@ -1830,8 +1830,15 @@ export function accountKind(snap) {
  * level counts as missing.
  */
 export function ironSupplies(q, snap = null) {
+  return supplyList(IRON_SUPPLIES.quests[q], snap);
+}
+/** The same for a diary tier ("Kandarin", "medium"). */
+export function ironDiarySupplies(region, tier, snap = null) {
+  return supplyList(IRON_SUPPLIES.diaries?.[region]?.[tier], snap);
+}
+function supplyList(items, snap) {
   const a = snap ? analyse(snap) : null;
-  return Object.entries(IRON_SUPPLIES.quests[q] ?? {}).map(([item, qty]) => {
+  return Object.entries(items ?? {}).map(([item, qty]) => {
     const i = IRON_ITEMS[item] ?? {};
     const missing = [
       ...Object.entries(i.skills ?? {}).filter(([k, l]) => !a || a.lvl(k) < l).map(([k, l]) => `${cap(k)} ${l}`),
@@ -1858,8 +1865,9 @@ function applyAccountType(list, snap) {
   const k = accountKind(snap);
   if (!k.iron) return;
   for (const c of list) {
-    const q = c.category === "quests" && c.meta?.quest;
-    const sup = q ? ironSupplies(q, snap) : [];
+    const m = c.meta ?? {};
+    const sup = c.category === "quests" && m.quest ? ironSupplies(m.quest, snap)
+      : c.category === "diaries" && m.region && m.tier ? ironDiarySupplies(m.region, m.tier, snap) : [];
     if (!sup.length) continue;
     const short = sup.filter((s) => s.missing.length);
     // A late reason: it's a heads-up, not why the quest is worth doing.
@@ -2010,7 +2018,8 @@ const questPointsOf = (q) => QUEST_REQS[q]?.points ?? 0;
  *              items? }] in order
  *            `neededBy` names what asks for the step directly: a quest, a skill it unlocks, or a
  *            goal (so "Train Crafting to 49" says it's for The Hand in the Sand).
- *            Ironman accounts only: "iron" steps (key `iron:quest:<name>`, just before the quest)
+ *            Ironman accounts only: "iron" steps (key `iron:quest:<name>` or
+ *            `iron:diary:<region>:<tier>`, just before the quest or diary tier)
  *            list the quest items to make or gather yourself (`items`, from ironSupplies); `iron`
  *            is true on them and on training steps that are only there for those items.
  *   done:    titles of goals already complete
@@ -2096,10 +2105,11 @@ export function planRoute(snap, goals = []) {
   // Ironman: the quest items they can't buy (IRON_SUPPLIES) become a step before the quest, and
   // the skills or quests the usual way of getting them needs become steps before that, even when
   // the quest itself doesn't ask for them ("Train Woodcutting to 75" for Desert Treasure I's logs).
-  const addSupplies = (qn, q, seen) => {
-    const sup = ironSupplies(q, snap);
+  // `qn` is the quest's (or diary tier goal's) node and `q` the name the steps use for it; diary
+  // tiers pass their own `sup` (ironDiarySupplies) and key (`iron:diary:<region>:<tier>`).
+  const addSupplies = (qn, q, seen, sup = ironSupplies(q, snap), key = `iron:quest:${q}`) => {
     if (!sup.length) return;
-    const g = node(`iron:quest:${q}`, {
+    const g = node(key, {
       kind: "iron", iron: true, items: sup, title: `Get your own supplies for ${q}`,
       note: `Ironman: ${sup.map(supplyLine).join("; ")}.`,
     });
@@ -2179,6 +2189,7 @@ export function planRoute(snap, goals = []) {
         const req = DIARY_REQS[g.region]?.[g.tier];
         if (req) addReqs(root, { skills: req.skills, quests: req.quests, questPoints: req.questPoints });
         else unknown.add(title);
+        if (iron) addSupplies(root, title, new Set(), ironDiarySupplies(g.region, g.tier, snap), `iron:diary:${g.region}:${g.tier}`);
         const questsLeft = (snap.quests ?? []).filter((q) => q.state !== "FINISHED").length;
         if (req?.allQuests && questsLeft) {
           need(root, node("allquests", { kind: "quest", title: `Finish every remaining quest (${questsLeft} left)`, note: "For the Quest point cape." }));
