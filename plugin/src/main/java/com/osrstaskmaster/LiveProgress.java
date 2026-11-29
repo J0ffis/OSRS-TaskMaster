@@ -83,9 +83,15 @@ final class LiveProgress
 			Map<String, Object> g = goalsById.get(key.substring("goal:".length()));
 			return g != null && goalDone(g);
 		}
+		// "reach:quest:X" suggestions and an Ironman's "iron:quest:X" route step (the quest items
+		// they make themselves) are done once the quest or diary behind them is.
 		if (key.startsWith("reach:"))
 		{
 			return isDone(key.substring("reach:".length()));
+		}
+		if (key.startsWith("iron:"))
+		{
+			return isDone(key.substring("iron:".length()));
 		}
 		return PickProgress.isDone(key, profile);
 	}

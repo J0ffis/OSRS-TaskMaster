@@ -111,6 +111,11 @@ public class LiveProgressTest
 		assertTrue(LIVE.isDone("reach:quest:Dragon Slayer II"));
 		assertFalse(LIVE.isDone("reach:diary:Ardougne:hard"));
 		assertTrue(LIVE.isDone("reach:diary:Ardougne:medium"));
+		// An Ironman's supplies step is done with its quest.
+		assertTrue(LIVE.isDone(step("iron:quest:Dragon Slayer II", "Get your own supplies for Dragon Slayer II")));
+		assertFalse(LIVE.isDone(step("iron:quest:Not A Quest", "Get your own supplies for Not A Quest")));
+		assertTrue(LIVE.isDone(step("iron:diary:Ardougne:medium", "Get your own supplies for Ardougne Medium diary")));
+		assertFalse(LIVE.isDone(step("iron:diary:Ardougne:hard", "Get your own supplies for Ardougne Hard diary")));
 		assertTrue(LIVE.isDone(step("qp", "Reach 40 quest points")));
 		assertFalse(LIVE.isDone(step("qp", "Reach 41 quest points")));
 		assertTrue(LIVE.isDone(step("combat", "Reach combat level 70")));

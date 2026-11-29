@@ -1756,10 +1756,25 @@ function stepHTML(s, { showFor = true } = {}) {
   const needed = (s.neededBy ?? []).filter((n) => !s.completes.includes(n));
   const neededText = needed.length && !needed.every((n) => s.forGoals.includes(n)) ? `Needed for ${needed.join(", ")}` : "";
   const forText = showFor && !(s.completes.length && s.forGoals.length === 1) && !(neededText && s.forGoals.every((g) => needed.includes(g))) ? `For: ${s.forGoals.join(", ")}` : "";
-  const sub = [neededText, forText, s.note].filter(Boolean).join(". ");
-  return `<span class="pt">${title}</span>${s.completes.length ? " ✓ goal" : ""}${s.shared ? `<span class="shared" title="${esc(s.forGoals.join(", "))}">shared by ${s.forGoals.length}</span>` : ""}
+  // Ironman supply steps list their items (with what's still missing) instead of the one-line note.
+  const items = s.items?.length ? `<ul class="pitems">${s.items.map(supplyHTML).join("")}</ul>` : "";
+  // A training step for an Ironman's items: "Needed for Runite bar for Song of the Elves" already
+  // says what its note says (the note is for the RuneLite panel, which doesn't show `neededBy`).
+  const note = items ? "Ironman: you can't buy these, so make or gather them before you start"
+    : s.iron && s.kind === "skill" && neededText ? null : s.note;
+  const sub = [neededText, forText, note].filter(Boolean).join(". ");
+  return `<span class="pt">${title}</span>${s.iron ? `<span class="ironstep" title="Only on Ironman routes: for quest items you can't buy">Ironman</span>` : ""}${s.completes.length ? " ✓ goal" : ""}${s.shared ? `<span class="shared" title="${esc(s.forGoals.join(", "))}">shared by ${s.forGoals.length}</span>` : ""}
     ${s.hours ? `<span class="ph">· ${esc(hoursRangeText(s.hours))}</span>` : ""}
-    ${sub ? `<span class="pf">${esc(sub)}</span>` : ""}`;
+    ${sub ? `<span class="pf">${esc(sub)}</span>` : ""}${items}`;
+}
+
+/** One item on an Ironman supply step: "12 × Magic logs: cut magic trees (Woodcutting 75, you need it), or ...". */
+function supplyHTML(i) {
+  // Each level or quest the usual way needs: bold while missing, ticked once you have it.
+  const lv = [...Object.entries(i.skills ?? {}).map(([k, l]) => `${cap(k)} ${l}`), ...(i.quests ?? [])]
+    .map((x) => (i.missing?.includes(x) ? `<b title="You don't have this yet">${esc(x)}</b>` : `${esc(x)} ✓`));
+  const name = i.qty > 1 ? `${i.qty} × ${i.item}` : i.item;
+  return `<li><a href="${esc(wikiPage(i.item))}" target="_blank" rel="noopener noreferrer" title="Open ${esc(i.item)} on the OSRS Wiki">${esc(name)}</a>: ${esc(i.how ?? "make or gather it")}${lv.length ? ` (${lv.join(", ")})` : ""}${i.alt ? `, or ${esc(i.alt)}` : ""}</li>`;
 }
 
 /** "About 3–5 hours for the 2 training steps with a time; 7 steps without a time estimate". */
@@ -1776,7 +1791,7 @@ function planNotes(plan) {
     ${plan.unchecked?.length ? `<p class="plannote">Not in this profile, so not planned (if you haven't done them, copy a fresh profile from the plugin): ${esc(plan.unchecked.join(", "))}.</p>` : ""}
     ${plan.unknown.length ? `<p class="plannote">Not in our requirement tables, so their own requirements aren't included (check the wiki): ${esc(plan.unknown.join(", "))}.</p>` : ""}
     ${plan.skipped.length ? `<p class="plannote">Custom goals aren't planned: ${esc(plan.skipped.join(", "))}.</p>` : ""}
-    <p class="plannote">Quest requirements are from the OSRS Wiki, down every prerequisite chain. Times use the wiki training guides' XP rates and assume you start each skill where you are now. Boosts, quest XP rewards and items you already own aren't counted.</p>`;
+    <p class="plannote">Quest requirements are from the OSRS Wiki, down every prerequisite chain. Times use the wiki training guides' XP rates and assume you start each skill where you are now. Boosts, quest XP rewards and items you already own aren't counted.${accountKind(state.snap).iron ? " As an Ironman, quest and diary items you can't buy are steps of their own (only the quests and diary tiers we've checked so far)." : ""}</p>`;
 }
 
 function renderPlan() {
@@ -1844,6 +1859,10 @@ function stepDone(key, stillPlanned) {
   if (kind === "skill") return (s.skills?.[rest[0]]?.xp ?? 0) >= Number(rest[1]);
   if (kind === "quest") return (s.quests ?? []).some((q) => q.name === id && q.state === "FINISHED");
   if (kind === "goal") { const g = state.goals.find((x) => x.id === id); return !!g && goalProgress(g, s).done; }
+  // An Ironman's supplies ("iron:quest:<name>", "iron:diary:<region>:<tier>"): done once the
+  // quest or diary tier is.
+  if (kind === "iron") return stepDone(id, stillPlanned);
+  if (kind === "diary") return !!s.diaries?.[rest[0]]?.[rest[1]];
   return !stillPlanned.has(key);
 }
 

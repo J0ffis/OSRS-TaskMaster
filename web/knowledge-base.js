@@ -352,6 +352,69 @@ export const IRON_PRIORITIES = {
     "Ardougne": { boost: 5, why: "Ardougne cloak teleports and better pickpocketing for an Ironman's cash" },
   },
 };
+// Quest items an Ironman can't just buy from a shop, and how they usually get them. A main buys
+// these on the Grand Exchange; an Ironman has to make or gather them, which can need a skill the
+// quest itself doesn't ask for (Desert Treasure I needs no Woodcutting, but its magic logs need
+// Woodcutting 75). For Ironman accounts the route planner adds a "Get your own supplies" step
+// before the quest or diary tier, with these skills as steps before it.
+//   skills: what the usual way (`how`) needs; quests: quests it needs; alt: other ways, shown
+//   but not planned.
+// Items an Ironman can buy from a shop, pick up, or get during the quest aren't listed.
+// Read from each item's and quest's OSRS Wiki page on 2026-11-29 (oldschool.runescape.wiki/w/<name>).
+// Only the quests and diary tiers in IRON_SUPPLIES have been checked so far. Left out until a
+// page states the level: soul runes (Kourend elite), magic pyre logs (Morytania elite), the
+// digsite pendant (Varrock medium).
+export const IRON_ITEMS = {
+  "Unfired bowl": { skills: { crafting: 8 }, how: "spin soft clay on a potter's wheel" },
+  "Magic logs": { skills: { woodcutting: 75 }, how: "cut magic trees", alt: "Nature implings (Hunter 58) or Wintertodt rewards" },
+  "Steel bar": { skills: { smithing: 30 }, how: "smelt iron ore with 2 coal" },
+  "Molten glass": { how: "sand and soda ash at a furnace" },
+  "Silver sickle": { skills: { crafting: 18 }, how: "silver bar in a sickle mould" },
+  "Swamp tar": { how: "pick it up in Lumbridge Swamp" },
+  "Runite bar": { skills: { smithing: 85 }, how: "smelt runite ore with 8 coal", alt: "magpie implings (Hunter 65)" },
+  "Holy symbol": { skills: { prayer: 31 }, how: "Brother Jered in Edgeville Monastery blesses one" },
+  "Polished buttons": { skills: { thieving: 15 }, how: "pickpocket H.A.M. members", alt: "kill H.A.M. guards" },
+  "Harralander": { skills: { herblore: 20 }, how: "clean a grimy one from chaos druids" },
+  "Ranarr weed": { how: "grimy ranarr from chaos druids", alt: "Sorceress's Garden (Thieving 45)" },
+  "Gold bowl": { skills: { smithing: 50 }, how: "smith 2 gold bars with Gujuo's sketch" },
+  "Unpowered orb": { skills: { crafting: 46 }, how: "blow molten glass" },
+  // For diaries (each diary's task table and Ironman footnotes, plus the item pages, 2026-11-29).
+  "Mith grapple": { skills: { smithing: 59, fletching: 59 }, how: "smith a grapple tip from a mithril bar, then fletch the grapple", alt: "drops in the Ancient Cavern" },
+  "Yew logs": { skills: { woodcutting: 60 }, how: "cut yew trees", alt: "noted drops from the King Black Dragon or Giant Mole" },
+  "Mahogany logs": { skills: { woodcutting: 50 }, how: "cut mahogany trees", alt: "Managing Miscellania or Wintertodt rewards" },
+  "Dashing kebbit fur": { skills: { hunter: 69 }, how: "catch dashing kebbits with a gyr falcon" },
+  "Torstol": { skills: { farming: 85 }, how: "grow it in a herb patch", alt: "grimy torstol drops (Herblore 75 to clean)" },
+  "Adamantite bar": { skills: { mining: 70, smithing: 70 }, how: "mine adamantite ore and smelt it with 6 coal" },
+  "Fishbowl": { skills: { crafting: 42 }, how: "blow molten glass", alt: "Mogre drops or the Rum Deal quest" },
+  "Irit leaf": { skills: { farming: 44 }, how: "grow it in a herb patch", alt: "grimy irit drops from chaos druids" },
+};
+// Which quests need which IRON_ITEMS, and how many (each quest page's "Items required", 2026-11-29).
+export const IRON_SUPPLIES = {
+  quests: {
+    "Dragon Slayer I": { "Unfired bowl": 1 },
+    "Desert Treasure I": { "Magic logs": 12, "Steel bar": 6, "Molten glass": 6 },
+    "Nature Spirit": { "Silver sickle": 1 },
+    "Horror from the Deep": { "Swamp tar": 1, "Molten glass": 1 },
+    "Eadgar's Ruse": { "Ranarr weed": 1 },
+    "Legends' Quest": { "Gold bowl": 1, "Unpowered orb": 1 },
+    "One Small Favour": { "Steel bar": 4, "Harralander": 1 },
+    "Animal Magnetism": { "Holy symbol": 1, "Polished buttons": 1 },
+    "Song of the Elves": { "Runite bar": 1 },
+  },
+  // Diary tiers: region -> tier -> { item: qty }, for the tier's own tasks (each diary's wiki page).
+  // Items whose level the tier already asks for are listed too: the planner only adds training
+  // for levels you lack, and the supplies step reminds you to bring them.
+  diaries: {
+    "Ardougne": { medium: { "Mith grapple": 1, "Yew logs": 1 } },
+    "Falador": { medium: { "Mith grapple": 1 } },
+    "Kandarin": { easy: { "Fishbowl": 1 }, medium: { "Mith grapple": 1, "Irit leaf": 1 }, hard: { "Unpowered orb": 1 }, elite: { "Magic logs": 1 } },
+    "Karamja": { hard: { "Mith grapple": 1 } },
+    "Lumbridge & Draynor": { medium: { "Mith grapple": 1 } },
+    "Varrock": { medium: { "Mahogany logs": 20 }, hard: { "Dashing kebbit fur": 2 }, elite: { "Torstol": 1 } },
+    "Western Provinces": { elite: { "Magic logs": 1 } },
+    "Wilderness": { hard: { "Adamantite bar": 2 } },
+  },
+};
 // Group Ironman: team content is a natural fit for the group. Applied to collection log pages
 // on the Raids tab and to the team bosses below (and their combat achievements).
 export const GROUP_CONTENT_BOOST = 5;

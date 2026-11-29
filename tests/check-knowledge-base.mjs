@@ -183,6 +183,37 @@ for (const [region, r] of Object.entries(KB.IRON_PRIORITIES?.diaries ?? {})) {
   if (!(r.boost > 0) || !r.why) err(`IRON_PRIORITIES.diaries "${region}"`, "needs a boost above 0 and a why.");
 }
 for (const p of KB.TEAM_PAGES ?? []) needPage("TEAM_PAGES", p);
+// Ironman supplies: quests and skills must exist, every item must be described in IRON_ITEMS,
+// and every described item must be used (item names themselves aren't in the game names file).
+for (const [item, i] of Object.entries(KB.IRON_ITEMS ?? {})) {
+  const where = `IRON_ITEMS "${item}"`;
+  if (!i.how) err(where, "needs a `how` (the usual way an Ironman gets it).");
+  needSkills(where, i.skills);
+  for (const l of Object.values(i.skills ?? {})) if (!(Number.isInteger(l) && l >= 1 && l <= 99)) err(where, `level ${l} should be 1-99.`);
+  for (const q of i.quests ?? []) needQuest(where, q);
+}
+const usedIronItems = new Set();
+const needSupplies = (where, items) => {
+  for (const [item, qty] of Object.entries(items ?? {})) {
+    usedIronItems.add(item);
+    if (!KB.IRON_ITEMS?.[item]) err(where, `"${item}" isn't in IRON_ITEMS.${hint(item, Object.keys(KB.IRON_ITEMS ?? {}))}`);
+    if (!(Number.isInteger(qty) && qty > 0)) err(where, `"${item}" needs a whole number above 0.`);
+  }
+};
+for (const [q, items] of Object.entries(KB.IRON_SUPPLIES?.quests ?? {})) {
+  needQuest("IRON_SUPPLIES.quests", q);
+  needSupplies(`IRON_SUPPLIES.quests "${q}"`, items);
+}
+for (const [region, tiers] of Object.entries(KB.IRON_SUPPLIES?.diaries ?? {})) {
+  if (!diaries.has(region)) err("IRON_SUPPLIES.diaries", `"${region}" isn't a diary region.${hint(region, diaries)}`);
+  for (const [tier, items] of Object.entries(tiers)) {
+    if (!DIARY_TIERS.includes(tier)) err(`IRON_SUPPLIES.diaries ${region}`, `tier should be one of ${DIARY_TIERS.join(", ")}.`);
+    needSupplies(`IRON_SUPPLIES.diaries ${region} ${tier}`, items);
+  }
+}
+for (const item of Object.keys(KB.IRON_ITEMS ?? {})) {
+  if (!usedIronItems.has(item)) warn("IRON_ITEMS", `"${item}" isn't used by any quest or diary in IRON_SUPPLIES.`);
+}
 
 // ---- XP rates ---------------------------------------------------------------------------------
 needSkills("XP_RATES", KB.XP_RATES);
