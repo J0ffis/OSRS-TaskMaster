@@ -35,13 +35,37 @@ $items = Join-Path $root 'tests\fixtures\game-names.json'
 $gradlew = Join-Path $root 'plugin\gradlew.bat'
 $project = Join-Path $root 'tools\game-icons'
 
-# Start clean so icons the game removed don't linger.
-if (Test-Path $out) { Remove-Item -Recurse -Force $out }
-New-Item -ItemType Directory -Force $out | Out-Null
+# Export into a new, empty folder (so icons the game removed don't linger), and only swap it in
+# for web\icons\game once the export has worked: a failed export leaves the icons as they were.
+# The folder is in the icon tool's build output (ignored by Git), on the same drive as web\, so
+# the swap is two quick renames.
+$work = Join-Path $project 'build\icon-export'
+$new = Join-Path $work 'game'
+$old = Join-Path $work 'previous'
+if (Test-Path $work) { Remove-Item -Recurse -Force $work }
+New-Item -ItemType Directory -Force $new | Out-Null
 
-& $gradlew -p $project run --console=plain -q --args="--cache `"$Cache`" --out `"$out`" --items `"$items`""
-if ($LASTEXITCODE -ne 0) { throw "Exporting icons failed (exit code $LASTEXITCODE)." }
+& $gradlew -p $project run --console=plain -q --args="--cache `"$Cache`" --out `"$new`" --items `"$items`""
+$code = $LASTEXITCODE
+$count = @(Get-ChildItem (Join-Path $new 'items') -Filter *.png -ErrorAction SilentlyContinue).Count
+if ($code -ne 0 -or $count -eq 0 -or -not (Test-Path (Join-Path $new 'index.json'))) {
+  Remove-Item -Recurse -Force $work
+  if ($code -ne 0) { throw "Exporting icons failed (exit code $code). web\icons\game wasn't changed." }
+  throw "The export made no item icons or no index.json. web\icons\game wasn't changed."
+}
 
-$count = (Get-ChildItem (Join-Path $out 'items') -Filter *.png).Count
+# [IO.Directory]::Move is one rename: it moves the whole folder or nothing. (Move-Item can move
+# some files and then stop at one that's open, e.g. in an editor or a local web server.)
+try {
+  if (Test-Path $out) { [IO.Directory]::Move($out, $old) }
+  [IO.Directory]::Move($new, $out)
+} catch {
+  if ((Test-Path $old) -and -not (Test-Path $out)) { [IO.Directory]::Move($old, $out) }
+  Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
+  $why = if ($_.Exception.InnerException) { $_.Exception.InnerException.Message } else { $_.Exception.Message }
+  throw "Couldn't put the new icons in place: $why Close anything that has a file in web\icons\game open and run this again. web\icons\game wasn't changed."
+}
+Remove-Item -Recurse -Force $work
+
 $size = [math]::Round(((Get-ChildItem $out -Recurse -File | Measure-Object Length -Sum).Sum) / 1KB)
 Write-Host "web\icons\game now holds $count item icons plus sprites ($size KB in all)."

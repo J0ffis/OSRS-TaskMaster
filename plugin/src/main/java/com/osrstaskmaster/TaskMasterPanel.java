@@ -37,6 +37,7 @@ import net.runelite.client.ui.PluginPanel;
  * The sidebar panel: Copy my profile, Open website and Show profile file buttons, plus a status
  * line. It holds no logic of its own; the buttons call back into {@link TaskMasterPlugin}.
  */
+@SuppressWarnings("serial") // a Swing panel: never serialized
 class TaskMasterPanel extends PluginPanel
 {
 	interface Actions

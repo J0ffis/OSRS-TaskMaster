@@ -40,7 +40,7 @@ isn't live for everyone yet, which is why it only works through **Test Auto-Uplo
 3. A black window opens and walks you through setup:
    - **Java:** if it asks to download Java, type **Y** and press Enter. This is a private copy
      (about 190 MB) that only TaskMaster uses. It doesn't install anything system-wide or need
-     admin rights.
+     admin rights, and it's checked against the checksum its publisher lists before it's used.
    - **Login:** if you have a **Jagex account** (you log in through the Jagex Launcher), follow
      the steps it shows once:
      1. Open the Start menu and search for **RuneLite (configure)**.

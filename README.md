@@ -150,7 +150,11 @@ npm test              # the checker's tests, the suggestion snapshots and the da
 npm run test:update   # accept intended changes to the suggestions, then review the snapshot diff
 ```
 
-The publish workflow runs the same checks first and doesn't publish if they fail. The data guards
+The publish workflow runs the same checks first and doesn't publish if they fail. Two more
+workflows run when their part changes: [`plugin.yml`](.github/workflows/plugin.yml) builds and
+tests the plugin (after checking the Gradle wrapper jar), and
+[`upload-service.yml`](.github/workflows/upload-service.yml) runs the upload service's tests. The
+plugin tests run locally with `plugin\gradlew.bat -p plugin test` (Java 17 as above). The data guards
 (`tests/guards.test.mjs`) fail if any suggestion shows "undefined", "NaN" or a progress outside
 0–100%, and check that `profileIssues` flags impossible profiles (a level that doesn't match its XP,
 combat achievement points that don't add up); the website then tells the player their
@@ -166,9 +170,10 @@ By hand:
 ```powershell
 cd sync
 npm install
+npm run test:local # end-to-end tests against a throwaway service (its own empty database)
 npm run db:local   # once
 npm run dev        # http://127.0.0.1:8789
-npm test           # end-to-end tests, in a second terminal
+npm test           # end-to-end tests against the service above, in a second terminal
 ```
 
 Set the plugin's **Upload server** setting to `http://127.0.0.1:8789` to test against it (the
@@ -288,7 +293,9 @@ exported from the game cache RuneLite keeps on your PC:
 
 It reads `%USERPROFILE%\.runelite\jagexcache\oldschool\LIVE` with RuneLite's cache library
 (`tools/game-icons`, a small Java tool run through the plugin's Gradle wrapper) and writes the
-icons plus `index.json`. Nothing is downloaded apart from that library on the first run. Run it by
+icons plus `index.json`. It exports into a new folder first and only then swaps it in, so a failed
+export leaves `web/icons/game` as it was. Nothing is downloaded apart from that library on the
+first run. Run it by
 hand after a game update that adds collection log items (refresh `tests/fixtures/game-names.json`
 first with `npm run game-names`), then commit `web/icons/game`; `npm test` fails if an item has no
 icon. The website only loads these local files, and shows text where an icon is missing.

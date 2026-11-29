@@ -1,0 +1,33 @@
+// The service's settings, checked without running it: what gets deployed (wrangler.toml) allows
+// only the live website, and both ways of running the service on this PC (npm run dev and
+// Test Auto-Upload.bat) allow the same local test websites.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const sync = join(dirname(fileURLToPath(import.meta.url)), "..");
+const read = (f) => readFileSync(join(sync, f), "utf8");
+const list = (s) => s.split(",").map((o) => o.trim()).filter(Boolean);
+
+test("config: the deployed service allows only https websites", () => {
+  const value = read("wrangler.toml").match(/^ALLOWED_ORIGINS = "([^"]*)"/m)?.[1];
+  assert.ok(value, "wrangler.toml sets ALLOWED_ORIGINS under [vars]");
+  for (const origin of list(value)) {
+    assert.match(origin, /^https:\/\//, `${origin} would be allowed on the live service: pass it with --var instead`);
+  }
+});
+
+test("config: npm run dev and Test Auto-Upload.bat allow the same local websites", () => {
+  const dev = JSON.parse(read("package.json")).scripts.dev.match(/--var ALLOWED_ORIGINS:(\S+)/)?.[1];
+  const script = read("../scripts/Start-AutoUploadTest.ps1");
+  const launcher = script.match(/^\$Origins = "([^"]+)"/m)?.[1];
+  assert.ok(dev, "the dev script in package.json passes --var ALLOWED_ORIGINS:...");
+  assert.ok(launcher, 'Start-AutoUploadTest.ps1 sets $Origins = "..."');
+  assert.ok(script.includes('"--var", "ALLOWED_ORIGINS:$Origins"'), "Start-AutoUploadTest.ps1 passes $Origins to wrangler dev");
+  assert.deepEqual(list(launcher), list(dev));
+  assert.ok(list(dev).includes("http://127.0.0.1:8790"), "the one-click test's website");
+  assert.ok(list(dev).includes("https://j0ffis.github.io"), "the end-to-end tests send this Origin");
+});

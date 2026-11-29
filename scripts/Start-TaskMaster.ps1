@@ -2,7 +2,8 @@
 # Run it by double-clicking "Start TaskMaster.bat" in the project folder.
 #
 # What it does, in order:
-#   1. Finds Java 17 (or offers to download a private copy; no admin rights, nothing installed system-wide).
+#   1. Finds Java 17 (or offers to download a private copy, checked against Adoptium's published
+#      checksum; no admin rights, nothing installed system-wide).
 #   2. Checks the one-time Jagex account step (RuneLite needs it to log in from a test build).
 #   3. Opens the OSRS TaskMaster website in your browser.
 #   4. Starts RuneLite with the plugin. Close RuneLite to stop.
@@ -30,6 +31,11 @@ function Write-Info($text) { Write-Host "   $text" }
 function Read-YesNo($question) {
   $a = Read-Host "   $question [Y/n]"
   return ($a -eq "" -or $a -match "^(y|yes)$")
+}
+# A download is only unpacked if it matches the SHA-256 checksum its publisher lists for it.
+function Assert-Checksum($file, $expected) {
+  $actual = (Get-FileHash -Algorithm SHA256 -Path $file).Hash
+  if ($actual -ne "$expected".Trim()) { throw "the download doesn't match its published SHA-256 checksum, so it wasn't used (expected $expected, got $actual)" }
 }
 function Stop-Launcher($text) {
   Write-Host ""
@@ -73,8 +79,16 @@ if (-not $javaHome) {
   try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $ProgressPreference = "SilentlyContinue" # the progress bar makes downloads much slower
-    Write-Info "Downloading... (this can take a few minutes)"
-    Invoke-WebRequest -UseBasicParsing -Uri "https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jdk/hotspot/normal/eclipse" -OutFile $zip
+    # Adoptium's list of the newest Java 17 builds gives the zip's address and its checksum.
+    # (In brackets: Windows PowerShell passes a JSON list down the pipe as one object otherwise.)
+    $release = (Invoke-RestMethod -UseBasicParsing -Uri "https://api.adoptium.net/v3/assets/latest/17/hotspot?architecture=x64&image_type=jdk&os=windows&vendor=eclipse") |
+      Select-Object -First 1
+    $package = $release.binary.package
+    if (-not $package.link -or -not $package.checksum) { throw "Adoptium's list has no Java 17 zip for Windows" }
+    Write-Info "Downloading $($release.release_name)... (this can take a few minutes)"
+    Invoke-WebRequest -UseBasicParsing -Uri $package.link -OutFile $zip
+    Write-Info "Checking the download..."
+    Assert-Checksum $zip $package.checksum
     Write-Info "Unpacking..."
     if (Test-Path $unpack) { Remove-Item $unpack -Recurse -Force }
     Expand-Archive -Path $zip -DestinationPath $unpack -Force
