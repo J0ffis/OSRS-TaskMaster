@@ -22,4 +22,19 @@ public class ProgressStoreTest
 		assertEquals(25_000L, last.at);
 		assertNull("a task that wasn't seen", last.name);
 	}
+
+	@Test
+	public void savedProgressIsReadBackAndUnreadableProgressIsRecognised()
+	{
+		com.google.gson.Gson gson = new com.google.gson.Gson();
+		ProgressStore.Saved s = ProgressStore.read(gson,
+			"{\"clogItems\":{\"4151\":1},\"killCounts\":{\"Zulrah\":87},\"slayerTasksDone\":3,\"wealth\":{\"total\":1}}");
+		assertEquals(Integer.valueOf(1), s.clogItems.get(4151));
+		assertEquals(Integer.valueOf(87), s.killCounts.get("Zulrah"));
+		assertEquals(3, s.slayerTasksDone);
+		// load() keeps these aside instead of saving an empty store over them.
+		assertNull("damaged", ProgressStore.read(gson, "{\"clogItems\":{\"4151\":"));
+		assertNull("another shape", ProgressStore.read(gson, "{\"clogItems\":[1,2,3]}"));
+		assertNull("not an object", ProgressStore.read(gson, "\"text\""));
+	}
 }

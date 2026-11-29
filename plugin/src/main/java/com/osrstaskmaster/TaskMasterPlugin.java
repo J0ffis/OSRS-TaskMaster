@@ -1,6 +1,7 @@
 package com.osrstaskmaster;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 import com.google.inject.Provides;
 import java.awt.image.BufferedImage;
 import java.awt.Toolkit;
@@ -24,6 +25,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.inject.Inject;
+import javax.inject.Named;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
@@ -156,11 +158,20 @@ public class TaskMasterPlugin extends Plugin
 	// Set by "Test Auto-Upload.bat" for that run of RuneLite only (see build.gradle's run task): the
 	// local test service and website, with Automatic upload on, without changing saved settings, so
 	// Start TaskMaster.bat and a normal RuneLite never upload to the test service, or the test to
-	// the live one.
-	private static final String LAUNCH_UPLOAD_SERVER = System.getProperty("osrstaskmaster.uploadServer", "").trim();
-	private static final String LAUNCH_WEBSITE = System.getProperty("osrstaskmaster.website", "").trim();
+	// the live one. Only read in developer mode (gradlew run passes --developer-mode), so a normal
+	// RuneLite never takes an upload address from outside its settings.
+	@Inject @Named("developerMode") private boolean developerMode;
+	private String launchUploadServer = "";
+	private String launchWebsite = "";
 	/** On for a test run until the tester switches Automatic upload off or deletes their data. */
-	private volatile boolean launchUpload = !LAUNCH_UPLOAD_SERVER.isEmpty();
+	private volatile boolean launchUpload;
+	/**
+	 * Bumped when the plugin stops: replies to requests sent before then are ignored where they
+	 * would only refresh the panel or the alerts (key and setting changes still apply).
+	 */
+	private volatile int session;
+	/** A link reset or a delete is on its way: the current id is about to stop working. */
+	private volatile boolean linksChanging;
 
 	@Provides
 	TaskMasterConfig provideConfig(ConfigManager configManager)
@@ -173,6 +184,9 @@ public class TaskMasterPlugin extends Plugin
 	@Override
 	protected void startUp()
 	{
+		launchUploadServer = developerMode ? System.getProperty("osrstaskmaster.uploadServer", "").trim() : "";
+		launchWebsite = developerMode ? System.getProperty("osrstaskmaster.website", "").trim() : "";
+		launchUpload = !launchUploadServer.isEmpty();
 		panel = new TaskMasterPanel(new TaskMasterPanel.Actions()
 		{
 			@Override public void copyProfile() { clientThread.invokeLater(TaskMasterPlugin.this::copyProfile); }
@@ -209,12 +223,18 @@ public class TaskMasterPlugin extends Plugin
 	{
 		clientToolbar.removeNavigation(navButton);
 		overlayManager.remove(completionOverlay);
+		session++;
 		resetCompletions();
 		loadedAccount = -1;
 		settle.reset();
 		firstSyncPending = false;
 		pending = null;
 		retry = null;
+		retryScheduled = false;
+		dirty = false;
+		clogRetryTitle = null;
+		// inFlight stays: a request still on its way clears it when its reply comes, and until
+		// then nothing may start another (a delete must not race an upload).
 	}
 
 	@Subscribe
@@ -528,6 +548,10 @@ public class TaskMasterPlugin extends Plugin
 			return;
 		}
 		String msg = Text.removeTags(e.getMessage());
+		if (isOwnChatLine(msg))
+		{
+			return; // "TaskMaster: Suggestion completed: … collection log" would start another check
+		}
 		if (MAYBE_DONE.matcher(msg).find())
 		{
 			scheduleCompletionCheck();
@@ -711,9 +735,16 @@ public class TaskMasterPlugin extends Plugin
 		{
 			return null;
 		}
+		long started = System.nanoTime();
 		Map<String, Object> snapshot = collector.collect();
 		snapshot.put("collectionLog", collectionLog());
-		snapshot.put("killCounts", store.killCounts);
+		// A copy, because the profile becomes JSON off the client thread while chat messages keep
+		// changing the store's map. Everything else in the profile is built fresh for it.
+		snapshot.put("killCounts", new LinkedHashMap<>(store.killCounts));
+		if (log.isDebugEnabled())
+		{
+			log.debug("OSRS TaskMaster: profile read in {} ms", (System.nanoTime() - started) / 1_000_000);
+		}
 		return snapshot;
 	}
 
@@ -731,23 +762,73 @@ public class TaskMasterPlugin extends Plugin
 	}
 
 	/**
-	 * Saves the profile to .runelite/osrs-taskmaster/<name>.json, off the client thread. The name
-	 * comes from the profile, so this also works after logging out.
+	 * Saves the profile to .runelite/osrs-taskmaster/<name>.json. Runs on the executor, never the
+	 * client thread. The name comes from the profile, so this also works after logging out.
 	 */
-	private void writeExport(String json, String name)
+	private void writeFile(String json, String name)
 	{
 		String file = (name == null ? "profile" : name.replaceAll("[^A-Za-z0-9 _-]", "_")) + ".json";
+		try
+		{
+			File dir = exportDir();
+			Files.createDirectories(dir.toPath());
+			Files.write(new File(dir, file).toPath(), json.getBytes(StandardCharsets.UTF_8));
+		}
+		catch (IOException ex)
+		{
+			log.warn("OSRS TaskMaster: could not save the profile file", ex);
+		}
+	}
+
+	/**
+	 * The profile as JSON, made once and off the client thread (a full profile is a few hundred
+	 * KB): saved to the file, uploaded when {@code u} is given, and with {@code apply} judged for
+	 * the panel and the completion alerts back on the client thread. Client thread.
+	 */
+	private void publish(Map<String, Object> snap, Upload u, boolean manual, boolean apply)
+	{
+		String name = nameOf(snap);
+		int s = session;
+		if (u != null)
+		{
+			uploading(manual);
+		}
 		executor.execute(() ->
 		{
 			try
 			{
-				File dir = exportDir();
-				Files.createDirectories(dir.toPath());
-				Files.write(new File(dir, file).toPath(), json.getBytes(StandardCharsets.UTF_8));
+				long started = System.nanoTime();
+				JsonObject tree = gson.toJsonTree(snap).getAsJsonObject();
+				String json = gson.toJson(tree);
+				if (log.isDebugEnabled())
+				{
+					log.debug("OSRS TaskMaster: profile JSON ({} KB) made in {} ms", json.length() / 1024, (System.nanoTime() - started) / 1_000_000);
+				}
+				writeFile(json, name);
+				if (apply)
+				{
+					clientThread.invokeLater(() ->
+					{
+						if (s == session)
+						{
+							applyProfile(tree);
+						}
+					});
+				}
+				if (u != null)
+				{
+					u.profileJson = json;
+					sendNow(u, manual);
+				}
 			}
-			catch (IOException ex)
+			catch (RuntimeException ex)
 			{
-				log.warn("OSRS TaskMaster: could not save the profile file", ex);
+				// Never leave uploads blocked behind one that didn't start.
+				log.warn("OSRS TaskMaster: couldn't save or upload the profile", ex);
+				if (u != null)
+				{
+					inFlight = false;
+				}
 			}
 		});
 	}
@@ -761,19 +842,23 @@ public class TaskMasterPlugin extends Plugin
 			panel.setStatus(client.getGameState() == GameState.LOGGED_IN ? notReadyText() : "Log in first, then copy your profile.", false);
 			return;
 		}
-		String json = gson.toJson(snap);
-		writeExport(json, nameOf(snap));
-		SwingUtilities.invokeLater(() ->
+		String name = nameOf(snap);
+		executor.execute(() ->
 		{
-			try
+			String json = gson.toJson(snap);
+			writeFile(json, name);
+			SwingUtilities.invokeLater(() ->
 			{
-				Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(json), null);
-				panel.setStatus("Copied at " + now() + ". Open the website and press Ctrl+V.", true);
-			}
-			catch (IllegalStateException ex)
-			{
-				panel.setStatus("Couldn't use the clipboard. Use Show profile file and load that file on the website instead.", false);
-			}
+				try
+				{
+					Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(json), null);
+					panel.setStatus("Copied at " + now() + ". Open the website and press Ctrl+V.", true);
+				}
+				catch (IllegalStateException ex)
+				{
+					panel.setStatus("Couldn't use the clipboard. Use Show profile file and load that file on the website instead.", false);
+				}
+			});
 		});
 	}
 
@@ -810,17 +895,21 @@ public class TaskMasterPlugin extends Plugin
 		dirty = false;
 		lastSyncAt = System.currentTimeMillis();
 		pending = null; // this one is newer
-		writeExport(gson.toJson(snap), nameOf(snap));
-		// The panel drops suggestions this profile shows finished, without waiting for the website.
-		applyProfile(gson.toJsonTree(snap).getAsJsonObject());
-		if (autoUpload())
-		{
-			upload(snap, manual);
-		}
-		else
+		Upload u = null;
+		if (!autoUpload())
 		{
 			panel.setStatus("Profile up to date (" + now() + "). Click Copy my profile to use it on the website.", true);
 		}
+		else if (inFlight)
+		{
+			dirty = true; // goes with the next one
+		}
+		else
+		{
+			u = new Upload(uploadKey(true), configManager.getRSProfileKey(), client.getAccountHash(), config.publicProfile(), snap);
+		}
+		// The panel drops suggestions this profile shows finished, without waiting for the website.
+		publish(snap, u, manual, true);
 	}
 
 	/** The panel's Upload now button. Client thread. */
@@ -840,12 +929,14 @@ public class TaskMasterPlugin extends Plugin
 		final Map<String, Object> snap;
 		/** This account's upload key, or null when Automatic upload was off. */
 		final String key;
+		final String profileKey;
 		final long account;
 
-		Pending(Map<String, Object> snap, String key, long account)
+		Pending(Map<String, Object> snap, String key, String profileKey, long account)
 		{
 			this.snap = snap;
 			this.key = key;
+			this.profileKey = profileKey;
 			this.account = account;
 		}
 	}
@@ -860,7 +951,7 @@ public class TaskMasterPlugin extends Plugin
 		}
 		pendingAt = System.currentTimeMillis();
 		// The key is read now: once logged out, the account's own settings may not be readable.
-		pending = new Pending(snap, autoUpload() ? uploadKey(true) : null, client.getAccountHash());
+		pending = new Pending(snap, autoUpload() ? uploadKey(true) : null, configManager.getRSProfileKey(), client.getAccountHash());
 	}
 
 	/**
@@ -878,16 +969,20 @@ public class TaskMasterPlugin extends Plugin
 		}
 		dirty = false;
 		lastSyncAt = System.currentTimeMillis();
-		writeExport(gson.toJson(p.snap), nameOf(p.snap));
+		Upload u = null;
 		if (p.key != null && autoUpload())
 		{
 			if (inFlight)
 			{
 				dirty = true; // goes out after the next login
-				return;
 			}
-			send(prepareUpload(p.snap, p.key, p.account), false);
+			else
+			{
+				u = new Upload(p.key, p.profileKey, p.account, config.publicProfile(), p.snap);
+			}
 		}
+		// Not judged for alerts: the player has just left the world.
+		publish(p.snap, u, false, false);
 	}
 
 	// ---- Completion alerts -----------------------------------------------------------------
@@ -924,10 +1019,23 @@ public class TaskMasterPlugin extends Plugin
 	private void checkCompletions()
 	{
 		Map<String, Object> snap = snapshot();
-		if (snap != null)
+		if (snap == null)
 		{
-			applyProfile(gson.toJsonTree(snap).getAsJsonObject());
+			return;
 		}
+		// The JSON is made off the client thread, then judged back on it.
+		int s = session;
+		executor.execute(() ->
+		{
+			JsonObject tree = gson.toJsonTree(snap).getAsJsonObject();
+			clientThread.invokeLater(() ->
+			{
+				if (s == session)
+				{
+					applyProfile(tree);
+				}
+			});
+		});
 	}
 
 	/** New progress: the panel drops what it shows finished, and anything just finished is announced. */
@@ -968,12 +1076,20 @@ public class TaskMasterPlugin extends Plugin
 		}
 	}
 
+	private static final String CHAT_PREFIX = "TaskMaster: ";
+
+	/** One of this plugin's own chat lines (tags removed): never read as game progress. */
+	static boolean isOwnChatLine(String message)
+	{
+		return message != null && message.startsWith(CHAT_PREFIX);
+	}
+
 	/** "TaskMaster: <text>" in the chat box. */
 	private void chatLine(String text)
 	{
 		String message = new ChatMessageBuilder()
 			.append(ChatColorType.HIGHLIGHT)
-			.append("TaskMaster: ")
+			.append(CHAT_PREFIX)
 			.append(ChatColorType.NORMAL)
 			.append(text)
 			.build();
@@ -1045,7 +1161,7 @@ public class TaskMasterPlugin extends Plugin
 
 	private String serverUrl()
 	{
-		String server = LAUNCH_UPLOAD_SERVER.isEmpty() ? config.uploadServer() : LAUNCH_UPLOAD_SERVER;
+		String server = launchUploadServer.isEmpty() ? config.uploadServer() : launchUploadServer;
 		return server.trim().replaceAll("/+$", "");
 	}
 
@@ -1057,43 +1173,77 @@ public class TaskMasterPlugin extends Plugin
 
 	private String websiteUrl()
 	{
-		return LAUNCH_WEBSITE.isEmpty() ? config.websiteUrl().trim() : LAUNCH_WEBSITE;
+		return launchWebsite.isEmpty() ? config.websiteUrl().trim() : launchWebsite;
 	}
 
-	private void upload(Map<String, Object> snap, boolean manual)
-	{
-		if (inFlight)
-		{
-			dirty = true;
-			return;
-		}
-		send(prepareUpload(snap, uploadKey(true), client.getAccountHash()), manual);
-	}
-
-	/** An upload ready to send: built while logged in, so it can still go after logging out. */
+	/**
+	 * An upload ready to send: built while logged in (the key and the account can't be read once
+	 * logged out), so it can still go after logging out. The profile is a map nothing changes any
+	 * more; its JSON is made once, off the client thread.
+	 */
 	private static final class Upload
 	{
 		final String key;
+		/** The account's RuneLite profile key, so the upload key can be checked after logging out. */
+		final String profileKey;
 		final long account;
-		final String body;
+		final boolean isPublic;
+		final Map<String, Object> snap;
+		/** The profile as JSON, once made (by publish, or by body()). */
+		volatile String profileJson;
 
-		Upload(String key, long account, String body)
+		Upload(String key, String profileKey, long account, boolean isPublic, Map<String, Object> snap)
 		{
 			this.key = key;
+			this.profileKey = profileKey;
 			this.account = account;
-			this.body = body;
+			this.isPublic = isPublic;
+			this.snap = snap;
+		}
+
+		/** The request body. Off the client thread: it may have to make the profile's JSON. */
+		String body(Gson gson)
+		{
+			String p = profileJson;
+			if (p == null)
+			{
+				profileJson = p = gson.toJson(snap);
+			}
+			return uploadBody(gson, p, isPublic, account);
 		}
 	}
 
-	private Upload prepareUpload(Map<String, Object> snap, String key, long account)
+	/**
+	 * {"profile": ..., "public": ..., "account": "..."} around profile JSON already made, so the
+	 * profile isn't turned into JSON twice. The account lets the server keep a public name with the
+	 * account that owns it; the server stores only a hash of it, never the value itself.
+	 */
+	static String uploadBody(Gson gson, String profileJson, boolean isPublic, long account)
 	{
-		Map<String, Object> body = new LinkedHashMap<>();
-		body.put("profile", snap);
-		body.put("public", config.publicProfile());
-		// Lets the server keep a public name with the account that owns it. Sent only as a hash input;
-		// the server stores a hash of it, never the value itself.
-		body.put("account", String.valueOf(account));
-		return new Upload(key, account, gson.toJson(body));
+		return "{\"profile\":" + profileJson + ",\"public\":" + isPublic + ",\"account\":" + gson.toJson(String.valueOf(account)) + "}";
+	}
+
+	/** The upload key kept under a RuneLite profile key (readable after logging out too), or null. Any thread. */
+	private String storedKey(String profileKey)
+	{
+		String k = profileKey == null ? null : configManager.getConfiguration(TaskMasterConfig.GROUP, profileKey, KEY_UPLOAD);
+		return k == null || k.isEmpty() ? null : k;
+	}
+
+	/** Something must go out again later: noted on the client thread, where `dirty` is read. Any thread. */
+	private void markDirty()
+	{
+		clientThread.invokeLater(() ->
+		{
+			dirty = true;
+		});
+	}
+
+	/** An upload is starting: nothing else may start until its reply. Any thread. */
+	private void uploading(boolean manual)
+	{
+		inFlight = true;
+		panel.setStatus(manual ? "Uploading..." : "Auto-uploading...", true);
 	}
 
 	/** Seconds to wait from a reply's Retry-After header: 1 to 120, 30 when it's missing or odd. */
@@ -1146,31 +1296,62 @@ public class TaskMasterPlugin extends Plugin
 		}
 	}
 
+	/** Send an upload made earlier (a retry). Client thread. */
 	private void send(Upload u, boolean manual)
 	{
+		uploading(manual);
+		executor.execute(() ->
+		{
+			try
+			{
+				sendNow(u, manual);
+			}
+			catch (RuntimeException ex)
+			{
+				log.warn("OSRS TaskMaster: couldn't send the upload", ex);
+				inFlight = false;
+			}
+		});
+	}
+
+	/**
+	 * Build the request and send it; the caller has already called uploading(). On the executor:
+	 * the body may have to be made into JSON first. Network replies change plugin state only
+	 * through the client thread (markDirty, fetchPicks, retryLater).
+	 */
+	private void sendNow(Upload u, boolean manual)
+	{
+		// Links reset or data deleted since this upload was made (a retry, or the one kept for
+		// logging out): its key no longer belongs to the account, and sending it would bring the
+		// old profile back under links that were meant to stop working.
+		if (u.profileKey != null && !u.key.equals(storedKey(u.profileKey)))
+		{
+			inFlight = false;
+			return;
+		}
 		Request request;
 		try
 		{
 			request = new Request.Builder()
 				.url(serverUrl() + "/v1/profile")
 				.header("Authorization", "Bearer " + u.key)
-				.put(RequestBody.create(JSON, u.body))
+				.put(RequestBody.create(JSON, u.body(gson)))
 				.build();
 		}
 		catch (IllegalArgumentException ex)
 		{
+			inFlight = false;
 			panel.setStatus("The Upload server address in the plugin settings isn't valid.", false);
 			return;
 		}
-		inFlight = true;
-		panel.setStatus(manual ? "Uploading..." : "Auto-uploading...", true);
+		int s = session;
 		httpClient.newCall(request).enqueue(new Callback()
 		{
 			@Override
 			public void onFailure(Call call, IOException ex)
 			{
 				inFlight = false;
-				dirty = true;
+				markDirty();
 				// Name the address: a wrong or not-yet-running Upload server setting is the usual cause.
 				panel.setStatus("Couldn't reach the upload server (" + serverUrl() + "). Your profile is saved on this PC and will upload later.", false);
 			}
@@ -1185,7 +1366,10 @@ public class TaskMasterPlugin extends Plugin
 					{
 						// Too soon after the last upload: this one goes once the server says it can.
 						int wait = retryAfterSeconds(r.header("Retry-After"));
-						retryLater(u, wait);
+						if (s == session)
+						{
+							retryLater(u, wait);
+						}
 						panel.setStatus("Uploaded a moment ago, so your latest progress follows in " + wait + " s.", true);
 						return;
 					}
@@ -1197,13 +1381,16 @@ public class TaskMasterPlugin extends Plugin
 						boolean isPublic = Boolean.TRUE.equals(reply.get("public"));
 						panel.setStatus(note instanceof String ? (String) note
 							: "Uploaded at " + now() + (isPublic ? " (public)." : " (private: only your link can see it)."), note == null);
-						fetchPicks();
+						if (s == session)
+						{
+							clientThread.invokeLater(TaskMasterPlugin.this::fetchPicks);
+						}
 					}
 					else
 					{
 						if (r.code() >= 500)
 						{
-							dirty = true;
+							markDirty();
 						}
 						Object err = reply.get("error");
 						panel.setStatus("Upload failed: " + (err instanceof String ? err : "server error " + r.code()), false);
@@ -1211,7 +1398,7 @@ public class TaskMasterPlugin extends Plugin
 				}
 				catch (IOException ex)
 				{
-					dirty = true;
+					markDirty();
 					panel.setStatus("Upload failed while reading the server's reply.", false);
 				}
 			}
@@ -1286,7 +1473,9 @@ public class TaskMasterPlugin extends Plugin
 	{
 		lastPicksFetchAt = System.currentTimeMillis();
 		String key = autoUpload() ? uploadKey(false) : null;
-		if (key == null)
+		// While links are being reset or the data deleted, the old id is on its way out: a 404
+		// for it would empty the panel for nothing.
+		if (key == null || linksChanging)
 		{
 			return;
 		}
@@ -1299,6 +1488,7 @@ public class TaskMasterPlugin extends Plugin
 		{
 			return;
 		}
+		int s = session;
 		httpClient.newCall(request).enqueue(new Callback()
 		{
 			@Override
@@ -1312,6 +1502,11 @@ public class TaskMasterPlugin extends Plugin
 			{
 				try (Response r = response)
 				{
+					// A reply for a stopped plugin, another account or links reset since: not ours.
+					if (s != session || linksChanging || !key.equals(uploadKey(false)))
+					{
+						return;
+					}
 					if (r.code() == 404)
 					{
 						panel.setPicks(null, 0); // nothing uploaded yet
@@ -1497,13 +1692,18 @@ public class TaskMasterPlugin extends Plugin
 			panel.setStatus("The Upload server address in the plugin settings isn't valid.", false);
 			return;
 		}
+		// The key is written for this account even if the player logs out or switches account
+		// before the reply comes.
+		String profileKey = configManager.getRSProfileKey();
 		inFlight = true;
+		linksChanging = true;
 		panel.setStatus("Resetting your links...", true);
 		httpClient.newCall(request).enqueue(new Callback()
 		{
 			@Override
 			public void onFailure(Call call, IOException ex)
 			{
+				linksChanging = false;
 				inFlight = false;
 				panel.setStatus("Couldn't reach the upload server, so your links weren't changed. Try again later.", false);
 			}
@@ -1511,14 +1711,16 @@ public class TaskMasterPlugin extends Plugin
 			@Override
 			public void onResponse(Call call, Response response)
 			{
+				boolean reset = false;
 				try (Response r = response)
 				{
 					if (r.isSuccessful() || r.code() == 404)
 					{
-						// 404: nothing on the server yet, so a new key alone gives new links.
-						configManager.setRSProfileConfiguration(TaskMasterConfig.GROUP, KEY_UPLOAD, newKey);
+						// 404: nothing on the server yet, so a new key alone gives new links. Kept
+						// before uploads can start again, so none goes out under the old key.
+						setStoredKey(profileKey, newKey);
+						reset = true;
 						panel.setStatus("Your links were reset. Old links no longer work; use Open website and Copy share link for the new ones.", true);
-						fetchPicks();
 					}
 					else
 					{
@@ -1527,10 +1729,54 @@ public class TaskMasterPlugin extends Plugin
 				}
 				finally
 				{
+					linksChanging = false;
 					inFlight = false;
+				}
+				if (reset)
+				{
+					clientThread.invokeLater(TaskMasterPlugin.this::fetchPicks);
 				}
 			}
 		});
+	}
+
+	/** Store (or with null, remove) the upload key under a RuneLite profile key. Any thread. */
+	private void setStoredKey(String profileKey, String key)
+	{
+		if (profileKey == null)
+		{
+			if (key == null)
+			{
+				configManager.unsetRSProfileConfiguration(TaskMasterConfig.GROUP, KEY_UPLOAD);
+			}
+			else
+			{
+				configManager.setRSProfileConfiguration(TaskMasterConfig.GROUP, KEY_UPLOAD, key);
+			}
+		}
+		else if (key == null)
+		{
+			configManager.unsetConfiguration(TaskMasterConfig.GROUP, profileKey, KEY_UPLOAD);
+		}
+		else
+		{
+			configManager.setConfiguration(TaskMasterConfig.GROUP, profileKey, KEY_UPLOAD, key);
+		}
+	}
+
+	/**
+	 * Uploaded data deleted, Automatic upload switched off or the server changed: the goals,
+	 * suggestions and route from the server no longer apply. Slayer alerts stay (they need no
+	 * upload). Client thread.
+	 */
+	private void forgetUploadedState()
+	{
+		completions.setTracked(Collections.emptyList());
+		live = live.withGoals(null);
+		panel.setProgress(live);
+		panel.setPicks(null, 0);
+		pending = null;
+		retry = null;
 	}
 
 	/** Delete uploaded data: removes it from the server, turns uploads off and retires the key. */
@@ -1560,12 +1806,15 @@ public class TaskMasterPlugin extends Plugin
 			panel.setStatus("An upload is in progress. Try Delete uploaded data again in a moment.", false);
 			return;
 		}
+		String profileKey = configManager.getRSProfileKey();
 		inFlight = true;
+		linksChanging = true;
 		httpClient.newCall(request).enqueue(new Callback()
 		{
 			@Override
 			public void onFailure(Call call, IOException ex)
 			{
+				linksChanging = false;
 				inFlight = false;
 				panel.setStatus("Couldn't reach the upload server, so nothing was deleted. Try again later.", false);
 			}
@@ -1584,12 +1833,20 @@ public class TaskMasterPlugin extends Plugin
 					// A new key next time means old links stop working, even if uploads are switched back on.
 					launchUpload = false;
 					configManager.setConfiguration(TaskMasterConfig.GROUP, "autoUpload", false);
-					configManager.unsetRSProfileConfiguration(TaskMasterConfig.GROUP, KEY_UPLOAD);
+					setStoredKey(profileKey, null);
+					// Straight to the panel and the alerts: the setting may not have changed (a test
+					// run has it off already), so no ConfigChanged would do it.
+					clientThread.invokeLater(() ->
+					{
+						forgetUploadedState();
+						panel.setUploadEnabled(false);
+					});
 					panel.setStatus("Your uploaded profile and goals were deleted, and Automatic upload is off.", true);
 				}
 				finally
 				{
 					// Only now: uploads are off and the key is gone, so none can recreate the profile.
+					linksChanging = false;
 					inFlight = false;
 				}
 			}
@@ -1616,6 +1873,23 @@ public class TaskMasterPlugin extends Plugin
 			{
 				clientThread.invokeLater(() -> sync(true));
 			}
+			else if ("autoUpload".equals(e.getKey()))
+			{
+				// Goal and suggestion alerts come with the uploaded list: switched off, they stop.
+				clientThread.invokeLater(this::forgetUploadedState);
+			}
+		}
+		else if ("uploadServer".equals(e.getKey()))
+		{
+			// Another server: its list (or none) replaces the old one's.
+			clientThread.invokeLater(() ->
+			{
+				forgetUploadedState();
+				if (autoUpload())
+				{
+					fetchPicks();
+				}
+			});
 		}
 	}
 

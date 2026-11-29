@@ -9,12 +9,14 @@ import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
 import javax.inject.Singleton;
+import lombok.extern.slf4j.Slf4j;
 import net.runelite.client.config.ConfigManager;
 
 /**
  * Data that is only visible at certain moments (collection log open, kill-count chat messages)
  * is remembered here, per RuneScape account, in RuneLite's own profile config.
  */
+@Slf4j
 @Singleton
 public class ProgressStore
 {
@@ -77,8 +79,11 @@ public class ProgressStore
 		public List<Integer> items = new ArrayList<>();
 	}
 
+	/** Where saved progress this version couldn't read is set aside, so it's never lost. */
+	static final String KEY_UNREADABLE = "progressUnreadable";
+
 	// Only these fields are saved; anything else in old saves (such as wealth) is dropped.
-	private static class Saved
+	static class Saved
 	{
 		Map<Integer, Integer> clogItems;
 		Map<String, Page> clogPages;
@@ -86,6 +91,20 @@ public class ProgressStore
 		StoredTask storedSlayer;
 		int slayerTasksDone;
 		List<FinishedTask> slayerFinished;
+	}
+
+	/** Saved progress read back, or null when it can't be read (damaged, or a format this version doesn't know). */
+	static Saved read(Gson gson, String json)
+	{
+		try
+		{
+			Type t = new TypeToken<Saved>(){}.getType();
+			return gson.fromJson(json, t);
+		}
+		catch (RuntimeException e)
+		{
+			return null;
+		}
 	}
 
 	public void load()
@@ -102,21 +121,21 @@ public class ProgressStore
 		{
 			return;
 		}
-		try
+		Saved s = read(gson, json);
+		if (s == null)
 		{
-			Type t = new TypeToken<Saved>(){}.getType();
-			Saved s = gson.fromJson(json, t);
-			if (s.clogItems != null) clogItems = s.clogItems;
-			if (s.clogPages != null) clogPages = s.clogPages;
-			if (s.killCounts != null) killCounts = s.killCounts;
-			storedSlayer = s.storedSlayer;
-			slayerTasksDone = Math.max(0, s.slayerTasksDone);
-			if (s.slayerFinished != null) slayerFinished = s.slayerFinished;
+			// Starting fresh would overwrite it on the next save (a collection log page, a kill
+			// count). Keep the unreadable copy apart, so a fix or a newer version can still read it.
+			log.warn("OSRS TaskMaster: saved progress couldn't be read; kept a copy under '{}' and started fresh", KEY_UNREADABLE);
+			configManager.setRSProfileConfiguration(TaskMasterConfig.GROUP, KEY_UNREADABLE, json);
+			return;
 		}
-		catch (Exception ignored)
-		{
-			// corrupt or old format: start fresh
-		}
+		if (s.clogItems != null) clogItems = s.clogItems;
+		if (s.clogPages != null) clogPages = s.clogPages;
+		if (s.killCounts != null) killCounts = s.killCounts;
+		storedSlayer = s.storedSlayer;
+		slayerTasksDone = Math.max(0, s.slayerTasksDone);
+		if (s.slayerFinished != null) slayerFinished = s.slayerFinished;
 		// Re-save so any fields from older versions (e.g. wealth) are dropped.
 		save();
 	}
