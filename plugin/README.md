@@ -26,7 +26,7 @@ uploaded.
 | Combat achievements | Points, reward tiers and completed tasks |
 | Collection log | Totals, the page layout from the game cache, and obtained items when you click Search |
 | Pets | The collection log's "All Pets" page |
-| Kill counts | "Your X kill count is: N" chat messages, and the kill count shown at the top of a boss's collection log page when you open it |
+| Kill counts | The game's kill-count chat messages (bosses, raids, Wintertodt and the like), and the kill count shown at the top of a boss's collection log page when you open it |
 
 **Never read:** your bank, inventory, equipment or anything about your wealth.
 

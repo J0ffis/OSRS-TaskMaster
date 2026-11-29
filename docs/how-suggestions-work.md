@@ -12,7 +12,7 @@ Nothing is fetched from the internet.
    | Category | Generator | Examples |
    |---|---|---|
    | Levels | `levelCandidates` | Next milestone (70, 80, 99...) for a skill, XP past 99 |
-   | Quests | `questCandidates` | Notable quests from `QUESTS`, started quests, the last few for the cape |
+   | Quests | `questCandidates` | Notable quests from `QUESTS`, started quests, the last few for the cape. Each is checked against every requirement the wiki lists (levels, combat level, quest points, prerequisite quests): a quest you haven't started with anything missing is *hidden until unlocked*; a started one stays and says what finishing it needs |
    | Achievement diaries | `diaryCandidates` | The next tier of each region |
    | Combat achievements | `combatCandidates` | Single tasks, or "every Easy task at a boss" |
    | Collection log | `clogCandidates` | Finish a page, get a missing item or a group of similar items |
@@ -230,7 +230,9 @@ Cards show a short counter beside the bar. Combat achievements that ask for a nu
 ("Kill Vorkath 50 times") compare against the synced kill count (`?/50 kills` when it hasn't
 synced). The plugin records kill counts from kill-count chat messages and from the header of a
 boss's collection log page when it's opened, so opening the page is enough for old kills. Tasks
-that need kills in one trip, in a row or under conditions don't. Other combat
+that need kills in one trip, in a row or under conditions don't. A task's boss can count under
+another name in those messages ("Corrupted Hunllef" tasks count the Corrupted Gauntlet): those
+are listed in `KC_CA_NAMES`. Other combat
 achievements show how much of their tier is done; collection log cards show slots, diaries tiers.
 
 ## Tuning it
@@ -241,8 +243,9 @@ Most changes only need [`web/knowledge-base.js`](../web/knowledge-base.js), whic
   ```js
   "Lost City": { why: "Zanaris access and dragon longsword/dagger.", reqs: { crafting: 31, woodcutting: 36 }, weight: 6 },
   ```
-  `why` is shown on the card, `reqs` are the main skill requirements, and `weight` is how
-  important it is (about 3–10).
+  `why` is shown on the card, `reqs` are the main skill requirements (only used when the wiki
+  snapshot, `web/data/quest-reqs.json`, isn't loaded), and `weight` is how important it is
+  (about 3–10).
 - **Make a collection log page feel easier:** add it to `CLOG_EASE` with a bonus score.
 - **A boss is slower or faster than assumed:** change its minutes in `MINUTES_PER_ATTEMPT`.
 - **Hide content until a requirement is met:** add a line to `CONTENT_REQS`.

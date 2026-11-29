@@ -1,5 +1,5 @@
 exports[`full test account, default filters 1`] = `
-791 suggestions (Quick 99, Medium 241, Long 441, Challenge 10)
+790 suggestions (Quick 99, Medium 240, Long 441, Challenge 10)
 
 == Quick: top 15 of 99
 Quick     levels    87  Train Crafting to 62  | 61 → 62: 12K XP to go. Under an hour.
@@ -18,9 +18,9 @@ Quick     combat    42  The Demonic Punching Bag  | Bloodveld: Kill a Bloodveld.
 Quick     combat    42  Obor Novice  | Obor: Open Obor's chest once.
 Quick     combat    42  Master of Buckets  | Tempoross: Extinguish at least 5 fires during a single Tempoross fight.
 
-== Medium: top 15 of 241
-Medium    quests   100  Finish Recipe for Disaster  | You meet the main skill requirements.
-Medium    quests    68  Finish A Kingdom Divided  | You meet the main skill requirements.
+== Medium: top 15 of 240
+Medium    quests   100  Finish Recipe for Disaster  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    68  Finish A Kingdom Divided  | Pick up where you left off: you meet its level and quest requirements.
 Medium    levels    61  Train Construction to 70  | 62 → 70: 386K XP to go.
 Medium    diaries   61  Western Provinces Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
 Medium    levels    61  Train Hunter to 70  | 63 → 70: 345K XP to go.
@@ -29,10 +29,10 @@ Medium    diaries   57  Fremennik Medium diary  | 1 of 4 tiers done. Open the di
 Medium    levels    55  Train Slayer to 80  | 78 → 80: 320K XP to go.
 Medium    clog      55  Complete the Cyclopes log  | 6/8 slots. Missing: Steel defender, Adamant defender.
 Medium    clog      54  Get Tanzanite fang  | From the Zulrah collection log page (Bosses tab).
-Medium    quests    53  Finish Enakhra's Lament  | Pick up where you left off.
-Medium    quests    53  Finish Getting Ahead  | Pick up where you left off.
-Medium    quests    53  Finish Mage Arena II  | Pick up where you left off.
-Medium    quests    53  Finish Tears of Guthix  | Pick up where you left off.
+Medium    quests    53  Finish Enakhra's Lament  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Getting Ahead  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Mage Arena II  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Tears of Guthix  | Pick up where you left off: you meet its level and quest requirements.
 Medium    clog      52  Complete the Amoxliatl log  | 3/4 slots. Missing: Frozen tear.
 
 == Long: top 15 of 441
@@ -93,14 +93,15 @@ Cerberus: 91 Slayer (10)
 Corrupted Hunllef: Song of the Elves (10)
 Crystalline Hunllef: Song of the Elves (10)
 Demonic Gorilla: Monkey Madness II (3)
-Desert Treasure II - The Fallen Empire: 70 Thieving, 60 Runecraft (1)
-Dragon Slayer II: 70 Smithing, 62 Crafting (1)
+Desert Treasure II - The Fallen Empire: 60 Runecraft, 70 Thieving, Secrets of the North, Enakhra's Lament, His Faithful Servants (1)
+Dragon Slayer II: 62 Crafting, 70 Smithing, 200 quest points, Dream Mentor, A Tail of Two Cats, Ghosts Ahoy, Barbarian Training (1)
 Duke Sucellus: Desert Treasure II - The Fallen Empire (17)
 Kraken: 87 Slayer (5)
-Monkey Madness II: 70 Crafting (1)
+Monkey Madness II: 70 Crafting, Enlightened Journey, Watchtower (1)
 Moons of Peril: Perilous Moons (15)
 Phantom Muspah: Secrets of the North (16)
-Song of the Elves: 70 Construction, 70 Herblore, 70 Hunter, 70 Smithing (1)
+Secrets of the North: Making Friends with My Arm, Hazeel Cult (1)
+Song of the Elves: 70 Smithing, 70 Herblore, 70 Hunter, 70 Construction, Mourning's End Part II, Making History (1)
 The Gauntlet: Song of the Elves (1)
 The Leviathan: Desert Treasure II - The Fallen Empire (13)
 The Whisperer: Desert Treasure II - The Fallen Empire (11)
@@ -113,7 +114,7 @@ Zalcano: Song of the Elves (7)
 `;
 
 exports[`full test account, minigames, Wilderness and clues on 1`] = `
-1131 suggestions (Quick 161, Medium 424, Long 532, Challenge 14)
+1130 suggestions (Quick 161, Medium 423, Long 532, Challenge 14)
 
 == Quick: top 15 of 161
 Quick     levels    87  Train Crafting to 62  | 61 → 62: 12K XP to go. Under an hour.
@@ -132,9 +133,9 @@ Quick     clog      48  Get any missing black piece  | 5 still missing from Easy
 Quick     clog      47  Get any missing piece of Black trimmed armour  | 4 still missing from Easy Treasure Trails: Black full helm (t), Black platebody (t), Black platelegs (t), Black plateskirt (t)
 Quick     clog      47  Get any missing piece of Iron trimmed armour  | 4 still missing from Easy Treasure Trails: Iron platebody (t), Iron platelegs (t), Iron plateskirt (t), Iron kiteshield (t)
 
-== Medium: top 15 of 424
-Medium    quests   100  Finish Recipe for Disaster  | You meet the main skill requirements.
-Medium    quests    68  Finish A Kingdom Divided  | You meet the main skill requirements.
+== Medium: top 15 of 423
+Medium    quests   100  Finish Recipe for Disaster  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    68  Finish A Kingdom Divided  | Pick up where you left off: you meet its level and quest requirements.
 Medium    levels    61  Train Construction to 70  | 62 → 70: 386K XP to go.
 Medium    diaries   61  Western Provinces Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
 Medium    levels    61  Train Hunter to 70  | 63 → 70: 345K XP to go.
@@ -144,10 +145,10 @@ Medium    levels    55  Train Slayer to 80  | 78 → 80: 320K XP to go.
 Medium    clog      55  Complete the Fishing Trawler log  | 3/4 slots. Missing: Angler top.
 Medium    clog      55  Complete the Cyclopes log  | 6/8 slots. Missing: Steel defender, Adamant defender.
 Medium    clog      54  Get Tanzanite fang  | From the Zulrah collection log page (Bosses tab).
-Medium    quests    53  Finish Enakhra's Lament  | Pick up where you left off.
-Medium    quests    53  Finish Getting Ahead  | Pick up where you left off.
-Medium    quests    53  Finish Mage Arena II  | Pick up where you left off.
-Medium    quests    53  Finish Tears of Guthix  | Pick up where you left off.
+Medium    quests    53  Finish Enakhra's Lament  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Getting Ahead  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Mage Arena II  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Tears of Guthix  | Pick up where you left off: you meet its level and quest requirements.
 
 == Long: top 15 of 532
 Long      diaries   69  Lumbridge & Draynor Hard diary  | 2 of 4 tiers done. Open the diary in-game for the exact task list.
@@ -211,14 +212,15 @@ Cerberus: 91 Slayer (10)
 Corrupted Hunllef: Song of the Elves (10)
 Crystalline Hunllef: Song of the Elves (10)
 Demonic Gorilla: Monkey Madness II (3)
-Desert Treasure II - The Fallen Empire: 70 Thieving, 60 Runecraft (1)
-Dragon Slayer II: 70 Smithing, 62 Crafting (1)
+Desert Treasure II - The Fallen Empire: 60 Runecraft, 70 Thieving, Secrets of the North, Enakhra's Lament, His Faithful Servants (1)
+Dragon Slayer II: 62 Crafting, 70 Smithing, 200 quest points, Dream Mentor, A Tail of Two Cats, Ghosts Ahoy, Barbarian Training (1)
 Duke Sucellus: Desert Treasure II - The Fallen Empire (17)
 Kraken: 87 Slayer (5)
-Monkey Madness II: 70 Crafting (1)
+Monkey Madness II: 70 Crafting, Enlightened Journey, Watchtower (1)
 Moons of Peril: Perilous Moons (15)
 Phantom Muspah: Secrets of the North (16)
-Song of the Elves: 70 Construction, 70 Herblore, 70 Hunter, 70 Smithing (1)
+Secrets of the North: Making Friends with My Arm, Hazeel Cult (1)
+Song of the Elves: 70 Smithing, 70 Herblore, 70 Hunter, 70 Construction, Mourning's End Part II, Making History (1)
 The Gauntlet: Song of the Elves (1)
 The Leviathan: Desert Treasure II - The Fallen Empire (13)
 The Whisperer: Desert Treasure II - The Fallen Empire (11)
@@ -231,7 +233,7 @@ Zalcano: Song of the Elves (7)
 `;
 
 exports[`sample account \"gim\", default filters 1`] = `
-929 suggestions (Quick 85, Medium 278, Long 554, Challenge 12)
+927 suggestions (Quick 85, Medium 275, Long 555, Challenge 12)
 
 == Quick: top 15 of 85
 Quick     levels    56  Train Sailing to 50  | 45 → 50: 37K XP to go. About 2 hours.
@@ -250,24 +252,24 @@ Quick     clog      32  Get any missing defender  | 8 still missing from Cyclope
 Quick     clog      32  Get Guild hunter headwear  | From the Hunter Guild collection log page (Other tab).
 Quick     clog      32  Get Guild hunter top  | From the Hunter Guild collection log page (Other tab).
 
-== Medium: top 15 of 278
-Medium    quests    65  Complete Desert Treasure II - The Fallen Empire  | You meet the main skill requirements.
+== Medium: top 15 of 275
 Medium    goals     60  Goal: Dragon Slayer II  | Currently in progress.
-Medium    quests    53  Finish A Porcine of Interest  | Pick up where you left off.
-Medium    quests    53  Finish Fallen From Grace  | Pick up where you left off.
-Medium    quests    53  Finish Recipe for Disaster - Wartface & Bentnoze  | Pick up where you left off.
-Medium    quests    53  Finish The Ides of Milk  | Pick up where you left off.
-Medium    quests    53  Finish Vale Totems  | Pick up where you left off.
+Medium    quests    53  Finish A Porcine of Interest  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Recipe for Disaster - Wartface & Bentnoze  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish The Ides of Milk  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Vale Totems  | Pick up where you left off: you meet its level and quest requirements.
 Medium    clog      50  Complete the Hunter Guild log  | 3/6 slots. Missing: Guild hunter headwear, Guild hunter top (plus the pet).
 Medium    clog      47  Complete the Hespori log  | 2/4 slots. Missing: Bottomless compost bucket, Attas seed.
-Medium    quests    45  Complete Secrets of the North  | You meet the main skill requirements.
 Medium    clog      40  Complete the Bryophyta log  | 0/1 slots. Missing: Bryophyta's essence.
 Medium    clog      40  Complete the Scurrius log  | 0/2 slots. Missing: Scurrius' spine (plus the pet).
 Medium    levels    40  Train Runecraft to 70  | 66 → 70: 217K XP to go. About 3–4 hours.
 Medium    clog      38  Get any missing piece of Chompy bird set  | 13 still missing from Chompy Bird Hunting: Chompy bird hat, Chompy bird hat, Chompy bird hat, Chompy bird hat…
 Medium    combat    38  Zulrah Adept  | Zulrah: Kill Zulrah 25 times.
+Medium    combat    38  Novice Tomb Explorer  | Tombs of Amascut: Entry Mode: Complete the Tombs of Amascut in Entry mode (or above) once.
+Medium    combat    38  Confident Raider  | Tombs of Amascut: Entry Mode: Complete a Tombs of Amascut raid at level 100 or above.
+Medium    clog      38  Complete the Shooting Stars log  | 0/2 slots. Missing: Celestial ring (uncharged), Star fragment.
 
-== Long: top 15 of 554
+== Long: top 15 of 555
 Long      diaries   63  Lumbridge & Draynor Elite diary  | 3 of 4 tiers done. Open the diary in-game for the exact task list.
 Long      diaries   62  Ardougne Elite diary  | 3 of 4 tiers done. Open the diary in-game for the exact task list.
 Long      diaries   59  Kandarin Elite diary  | 3 of 4 tiers done. Open the diary in-game for the exact task list.
@@ -300,11 +302,11 @@ Challenge clog       8  Complete the Theatre of Blood log  | 1/17 slots. Missing
 
 == Picks (no shuffle)
 Quick: Train Sailing to 50 / Get any missing Spirit piece / Perfect Scurrius
-Medium: Complete Desert Treasure II - The Fallen Empire / Goal: Dragon Slayer II / Complete the Hunter Guild log
+Medium: Goal: Dragon Slayer II / Finish A Porcine of Interest / Complete the Hunter Guild log
 Long: Lumbridge & Draynor Elite diary / Get Metamorphic dust / Goal: Chambers of Xeric collection log
-Mixed: Train Sailing to 50 / Get any missing Spirit piece / Complete Desert Treasure II - The Fallen Empire / Goal: Dragon Slayer II / Zulrah Adept / Lumbridge & Draynor Elite diary / Hunt Olmlet
+Mixed: Train Sailing to 50 / Get any missing Spirit piece / Goal: Dragon Slayer II / Finish A Porcine of Interest / Zulrah Adept / Lumbridge & Draynor Elite diary / Hunt Olmlet
 Challenge: Complete the Fortis Colosseum log
-Shuffled once (seed 7919): Complete Desert Treasure II - The Fallen Empire / Goal: Dragon Slayer II / Complete the Hespori log
+Shuffled once (seed 7919): Goal: Dragon Slayer II / Finish The Ides of Milk / Complete the Hunter Guild log
 
 == Slayer: Slayer task: 150 Gargoyles left (Medium)
 
@@ -321,10 +323,12 @@ Secrets of the North  | missing: Making Friends with My Arm, The General's Shado
 Alchemical Hydra: 95 Slayer (19)
 Araxxor: 92 Slayer (21)
 Cerberus: 91 Slayer (15)
+Desert Treasure II - The Fallen Empire: Secrets of the North (1)
 Duke Sucellus: Desert Treasure II - The Fallen Empire (18)
 Kraken: 87 Slayer (9)
 Moons of Peril: Perilous Moons (11)
 Phantom Muspah: Secrets of the North (19)
+Secrets of the North: Making Friends with My Arm, The General's Shadow (1)
 The Leviathan: Desert Treasure II - The Fallen Empire (16)
 The Whisperer: Desert Treasure II - The Fallen Empire (16)
 Thermonuclear Smoke Devil: 93 Slayer (8)
@@ -334,7 +338,7 @@ Vorkath: Dragon Slayer II (20)
 `;
 
 exports[`sample account \"hcgim\", default filters 1`] = `
-954 suggestions (Quick 114, Medium 291, Long 538, Challenge 11)
+950 suggestions (Quick 114, Medium 287, Long 538, Challenge 11)
 
 == Quick: top 15 of 114
 Quick     levels    59  Train Hunter to 70  | 68 → 70: 79K XP to go.
@@ -353,22 +357,22 @@ Quick     combat    35  Deranged Archaeologist Champion  | Deranged Archaeologis
 Quick     combat    35  Mage of the Swamp  | Deranged Archaeologist: Kill the Deranged Archaeologist with only magical attacks.
 Quick     combat    35  I'd Rather Be Illiterate  | Deranged Archaeologist: Kill the Deranged Archaeologist without anyone being hit by his "Learn to Read" attack.
 
-== Medium: top 15 of 291
-Medium    quests    70  Complete Dragon Slayer II  | You meet the main skill requirements.
-Medium    quests    66  Complete Monkey Madness II  | You meet the main skill requirements.
-Medium    quests    65  Complete Desert Treasure II - The Fallen Empire  | You meet the main skill requirements.
+== Medium: top 15 of 287
 Medium    goals     60  Goal: Recipe for Disaster  | Currently in progress.
-Medium    quests    53  Finish Getting Ahead  | Pick up where you left off.
-Medium    quests    53  Finish Mage Arena II  | Pick up where you left off.
-Medium    quests    53  Finish My Arm's Big Adventure  | Pick up where you left off.
-Medium    quests    53  Finish Recipe for Disaster - Sir Amik Varze  | Pick up where you left off.
-Medium    quests    53  Finish Watchtower  | Pick up where you left off.
+Medium    quests    53  Finish Getting Ahead  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Mage Arena II  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish My Arm's Big Adventure  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Recipe for Disaster - Sir Amik Varze  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Watchtower  | Pick up where you left off: you meet its level and quest requirements.
 Medium    clog      52  Complete the Brutus log  | 2/4 slots. Missing: Mooleta (plus the pet).
-Medium    quests    50  Complete Sins of the Father  | You meet the main skill requirements.
-Medium    quests    45  Complete Secrets of the North  | You meet the main skill requirements.
+Medium    quests    50  Complete Sins of the Father  | You meet its level and quest requirements.
 Medium    combat    40  Finish every Medium task at Deranged Archaeologist  | Tasks: “Deranged Archaeologist Champion”, “Mage of the Swamp”, “I'd Rather Be Illiterate”
 Medium    combat    40  Finish every Medium task at Royal Titans  | Tasks: “Royal Titan Champion”, “Royal Titan Adept”, “It takes too long”
 Medium    clog      40  Complete the Bryophyta log  | 0/1 slots. Missing: Bryophyta's essence.
+Medium    clog      40  Complete the Obor log  | 0/1 slots. Missing: Hill giant club.
+Medium    clog      40  Complete the Scurrius log  | 0/2 slots. Missing: Scurrius' spine (plus the pet).
+Medium    levels    40  Train Runecraft to 70  | 60 → 70: 441K XP to go. About 7 hours.
+Medium    combat    38  Just Like That  | Barrows: Kill Karil using only damage dealt by special attacks.
 
 == Long: top 15 of 538
 Long      diaries   69  Lumbridge & Draynor Hard diary  | 2 of 4 tiers done. Open the diary in-game for the exact task list.
@@ -402,11 +406,11 @@ Challenge clog       4  Complete the Tombs of Amascut log  | 1/27 slots. Missing
 
 == Picks (no shuffle)
 Quick: Train Hunter to 70 / Barrows Champion / Get Bolt rack
-Medium: Complete Dragon Slayer II / Goal: Recipe for Disaster / Complete the Brutus log
+Medium: Goal: Recipe for Disaster / Finish Getting Ahead / Complete the Brutus log
 Long: Lumbridge & Draynor Hard diary / Get Metamorphic dust / Hunt Olmlet
-Mixed: Train Hunter to 70 / Barrows Champion / Complete Dragon Slayer II / Goal: Recipe for Disaster / Complete the Brutus log / Lumbridge & Draynor Hard diary / Hunt Olmlet
+Mixed: Train Hunter to 70 / Barrows Champion / Goal: Recipe for Disaster / Finish Getting Ahead / Complete the Brutus log / Lumbridge & Draynor Hard diary / Hunt Olmlet
 Challenge: Complete the Nex log
-Shuffled once (seed 7919): Complete Dragon Slayer II / Goal: Recipe for Disaster / Complete the Brutus log
+Shuffled once (seed 7919): Goal: Recipe for Disaster / Finish My Arm's Big Adventure / Finish every Medium task at Royal Titans
 
 == Slayer: Slayer task: 110 Dust devils left (Quick)
 
@@ -430,11 +434,15 @@ Cerberus: 91 Slayer (14)
 Corrupted Hunllef: Song of the Elves (14)
 Crystalline Hunllef: Song of the Elves (12)
 Demonic Gorilla: Monkey Madness II (3)
+Desert Treasure II - The Fallen Empire: Secrets of the North, Temple of the Eye, His Faithful Servants (1)
+Dragon Slayer II: Dream Mentor, Barbarian Training (1)
 Duke Sucellus: Desert Treasure II - The Fallen Empire (19)
 Kraken: 87 Slayer (11)
+Monkey Madness II: Enlightened Journey, The Eyes of Glouphrie, Recipe for Disaster - King Awowogei, Watchtower (1)
 Moons of Peril: Perilous Moons (16)
 Phantom Muspah: Secrets of the North (23)
-Song of the Elves: 70 Hunter (1)
+Secrets of the North: Making Friends with My Arm (1)
+Song of the Elves: 70 Hunter, Mourning's End Part II (1)
 The Gauntlet: Song of the Elves (2)
 The Leviathan: Desert Treasure II - The Fallen Empire (16)
 The Whisperer: Desert Treasure II - The Fallen Empire (17)
@@ -448,7 +456,7 @@ Zalcano: Song of the Elves (9)
 `;
 
 exports[`sample account \"hcim\", default filters 1`] = `
-1011 suggestions (Quick 145, Medium 314, Long 539, Challenge 13)
+1011 suggestions (Quick 145, Medium 311, Long 542, Challenge 13)
 
 == Quick: top 15 of 145
 Quick     levels    70  Train Runecraft to 50  | 40 → 50: 61K XP to go. About 1–2 hours.
@@ -467,28 +475,29 @@ Quick     combat    52  Obor Novice  | Obor: Open Obor's chest once.
 Quick     combat    52  Sleeping Giant  | Obor: Kill Obor whilst he is immobilized.
 Quick     combat    52  Fighting as Intended  | Obor: Kill Obor on a free to play world.
 
-== Medium: top 15 of 314
+== Medium: top 15 of 311
 Medium    diaries   69  Morytania Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
 Medium    diaries   65  Kourend & Kebos Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
 Medium    levels    62  Train Construction to 60  | 50 → 60: 165K XP to go.
 Medium    clog      62  Complete the Wintertodt log  | 8/10 slots. Missing: Dragon axe (plus the pet).
 Medium    diaries   61  Western Provinces Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
-Medium    goals     60  Goal: Recipe for Disaster  | Currently in progress.
 Medium    diaries   57  Desert Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
 Medium    diaries   57  Fremennik Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
 Medium    levels    55  Train Mining to 68  | 60 → 68: 331K XP to go. About 4–5 hours.
 Medium    levels    55  Train Magic to 75  | 70 → 75: 412K XP to go.
 Medium    levels    55  Train Woodcutting to 70  | 66 → 70: 227K XP to go. About 3–5 hours.
 Medium    levels    55  Train Slayer to 69  | 60 → 69: 386K XP to go.
-Medium    quests    53  Finish A Ruff Situation  | Pick up where you left off.
-Medium    quests    53  Finish A Soul's Bane  | Pick up where you left off.
-Medium    quests    53  Finish Fallen From Grace  | Pick up where you left off.
+Medium    quests    53  Finish A Ruff Situation  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish A Soul's Bane  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Tale of the Righteous  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish The Enchanted Key  | Pick up where you left off: you meet its level and quest requirements.
 
-== Long: top 15 of 539
+== Long: top 15 of 542
 Long      diaries   69  Lumbridge & Draynor Hard diary  | 2 of 4 tiers done. Open the diary in-game for the exact task list.
 Long      diaries   68  Ardougne Hard diary  | 2 of 4 tiers done. Open the diary in-game for the exact task list.
 Long      diaries   65  Kandarin Hard diary  | 2 of 4 tiers done. Open the diary in-game for the exact task list.
 Long      diaries   64  Varrock Hard diary  | 2 of 4 tiers done. Open the diary in-game for the exact task list.
+Long      goals     60  Goal: Recipe for Disaster  | Currently in progress.
 Long      diaries   55  Falador Hard diary  | 2 of 4 tiers done. Open the diary in-game for the exact task list.
 Long      diaries   55  Karamja Hard diary  | 2 of 4 tiers done. Open the diary in-game for the exact task list.
 Long      clog      48  Complete the Giant Mole log  | 1/4 slots. Missing: Mole claw, Immaculate mole skin (plus the pet).
@@ -499,7 +508,6 @@ Long      combat    40  Finish every Hard task at Tombs of Amascut: Entry Mode  
 Long      combat    40  Finish every Hard task at Amoxliatl  | Tasks: “Amoxliatl Adept”, “Amoxliatl Speed-Trialist”, “Nagua Negation” and 2 more
 Long      combat    40  Finish every Hard task at Royal Titans  | Tasks: “Perfect Royal Titans”, “Royal Titan Speed-Runner”, “Titan Killer” and 1 more
 Long      clog      39  Get any missing champion scroll  | 7 still missing from Champion's Challenge: Giant champion scroll, Goblin champion scroll, Hobgoblin champion scroll, Imp champion scroll…
-Long      clog      39  Complete the Tempoross log  | 5/12 slots. Missing: Spirit angler headband, Spirit angler boots, Tome of Water (empty), Tackle box and 2 more (plus the pet).
 
 == Challenge: top 13 of 13
 Challenge clog      38  Complete the Barrows Chests log  | 9/25 slots. Missing: Karil's coif, Dharok's helm, Guthan's helm, Verac's helm and 12 more.
@@ -519,10 +527,10 @@ Challenge clog     -14  Complete the Chambers of Xeric log  | 0/23 slots. Missin
 == Picks (no shuffle)
 Quick: Train Runecraft to 50 / Fighting as Intended II / Get any missing Spirit piece
 Medium: Morytania Medium diary / Train Construction to 60 / Complete the Wintertodt log
-Long: Lumbridge & Draynor Hard diary / Complete the Giant Mole log / Finish every Hard task at K'ril Tsutsaroth
-Mixed: Train Runecraft to 50 / Fighting as Intended II / Morytania Medium diary / Complete the Wintertodt log / Goal: Recipe for Disaster / Hunt Phoenix / Lumbridge & Draynor Hard diary
+Long: Lumbridge & Draynor Hard diary / Goal: Recipe for Disaster / Complete the Giant Mole log
+Mixed: Train Runecraft to 50 / Fighting as Intended II / Morytania Medium diary / Complete the Wintertodt log / Finish A Ruff Situation / Goal: Recipe for Disaster / Hunt Phoenix
 Challenge: Complete the Barrows Chests log
-Shuffled once (seed 7919): Morytania Medium diary / Complete the Wintertodt log / Goal: Recipe for Disaster
+Shuffled once (seed 7919): Morytania Medium diary / Complete the Wintertodt log / Train Woodcutting to 70
 
 == Slayer: Slayer task: 64 Fire giants left (Medium)
 
@@ -534,7 +542,7 @@ Desert Medium diary  | missing: Spirits of the Elid
 Fremennik Medium diary  | missing: Between a Rock...
 
 == Hidden until unlocked
-A Kingdom Divided: 50 Herblore (1)
+A Kingdom Divided: 50 Herblore, The Depths of Despair, The Ascent of Arceuus, The Forsaken Tower, Tale of the Righteous (1)
 Abyssal Sire: 85 Slayer (16)
 Alchemical Hydra: 95 Slayer (21)
 Araxxor: 92 Slayer (22)
@@ -542,18 +550,18 @@ Cerberus: 91 Slayer (16)
 Corrupted Hunllef: Song of the Elves (14)
 Crystalline Hunllef: Song of the Elves (12)
 Demonic Gorilla: Monkey Madness II (3)
-Desert Treasure II - The Fallen Empire: 75 Firemaking, 75 Magic, 70 Thieving, 62 Herblore, 60 Runecraft, 60 Construction (1)
-Dragon Slayer II: 75 Magic, 70 Smithing, 68 Mining, 62 Crafting, 60 Agility, 60 Thieving (1)
+Desert Treasure II - The Fallen Empire: 75 Firemaking, 75 Magic, 60 Construction, 62 Herblore, 70 Thieving, 60 Runecraft, Secrets of the North, Temple of the Eye, Below Ice Mountain (1)
+Dragon Slayer II: 75 Magic, 60 Agility, 60 Thieving, 62 Crafting, 68 Mining, 70 Smithing, 200 quest points, Dream Mentor, A Tail of Two Cats, Barbarian Training (1)
 Duke Sucellus: Desert Treasure II - The Fallen Empire (20)
 Grotesque Guardians: 75 Slayer (23)
 Kraken: 87 Slayer (10)
 Lunar Diplomacy: 61 Crafting (1)
-Monkey Madness II: 69 Slayer, 70 Crafting, 60 Hunter (1)
+Monkey Madness II: 60 Hunter, 69 Slayer, 70 Crafting, Enlightened Journey, The Eyes of Glouphrie (1)
 Moons of Peril: Perilous Moons (20)
 Phantom Muspah: Secrets of the North (22)
-Secrets of the North: 69 Agility, 64 Thieving, 56 Hunter (1)
-Sins of the Father: 56 Crafting (1)
-Song of the Elves: 70 Agility, 70 Construction, 70 Farming, 70 Herblore, 70 Hunter, 70 Mining, 70 Smithing, 70 Woodcutting (1)
+Secrets of the North: 56 Hunter, 64 Thieving, 69 Agility, Making Friends with My Arm, Hazeel Cult (1)
+Sins of the Father: 56 Crafting, Vampyre Slayer, A Taste of Hope (1)
+Song of the Elves: 70 Woodcutting, 70 Mining, 70 Agility, 70 Farming, 70 Hunter, 70 Construction, 70 Smithing, 70 Herblore, Mourning's End Part II (1)
 The Gauntlet: Song of the Elves (4)
 The Leviathan: Desert Treasure II - The Fallen Empire (18)
 The Whisperer: Desert Treasure II - The Fallen Empire (18)
@@ -567,7 +575,7 @@ Zalcano: Song of the Elves (9)
 `;
 
 exports[`sample account \"iron\", default filters 1`] = `
-946 suggestions (Quick 103, Medium 295, Long 537, Challenge 11)
+945 suggestions (Quick 103, Medium 294, Long 537, Challenge 11)
 
 == Quick: top 15 of 103
 Quick     levels    87  Train Crafting to 62  | 61 → 62: 12K XP to go. Under an hour.
@@ -586,9 +594,9 @@ Quick     clog      41  Get any missing Spirit piece  | 3 still missing from Tem
 Quick     clog      36  Get any missing Ancient page  | 23 still missing from My Notes: Ancient page, Ancient page, Ancient page, Ancient page…
 Quick     combat    35  Deranged Archaeologist Champion  | Deranged Archaeologist: Kill the Deranged Archaeologist 25 times.
 
-== Medium: top 15 of 295
-Medium    quests   100  Finish Recipe for Disaster  | You meet the main skill requirements.
-Medium    quests    68  Finish A Kingdom Divided  | You meet the main skill requirements.
+== Medium: top 15 of 294
+Medium    quests   100  Finish Recipe for Disaster  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    68  Finish A Kingdom Divided  | Pick up where you left off: you meet its level and quest requirements.
 Medium    levels    61  Train Construction to 70  | 62 → 70: 386K XP to go.
 Medium    diaries   61  Western Provinces Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
 Medium    levels    61  Train Hunter to 70  | 63 → 70: 345K XP to go.
@@ -596,10 +604,10 @@ Medium    clog      58  Complete the Giant Mole log  | 2/4 slots. Missing: Immac
 Medium    diaries   57  Desert Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
 Medium    diaries   57  Fremennik Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
 Medium    levels    55  Train Slayer to 80  | 78 → 80: 320K XP to go.
-Medium    quests    53  Finish Enakhra's Lament  | Pick up where you left off.
-Medium    quests    53  Finish Getting Ahead  | Pick up where you left off.
-Medium    quests    53  Finish Mage Arena II  | Pick up where you left off.
-Medium    quests    53  Finish Tears of Guthix  | Pick up where you left off.
+Medium    quests    53  Finish Enakhra's Lament  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Getting Ahead  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Mage Arena II  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Tears of Guthix  | Pick up where you left off: you meet its level and quest requirements.
 Medium    clog      53  Complete the Shooting Stars log  | 1/2 slots. Missing: Celestial ring (uncharged).
 Medium    clog      52  Complete the Amoxliatl log  | 2/4 slots. Missing: Frozen tear (plus the pet).
 
@@ -662,14 +670,15 @@ Cerberus: 91 Slayer (13)
 Corrupted Hunllef: Song of the Elves (14)
 Crystalline Hunllef: Song of the Elves (12)
 Demonic Gorilla: Monkey Madness II (3)
-Desert Treasure II - The Fallen Empire: 70 Thieving, 60 Runecraft (1)
-Dragon Slayer II: 70 Smithing, 62 Crafting (1)
+Desert Treasure II - The Fallen Empire: 60 Runecraft, 70 Thieving, Secrets of the North, Enakhra's Lament, His Faithful Servants (1)
+Dragon Slayer II: 62 Crafting, 70 Smithing, 200 quest points, Dream Mentor, A Tail of Two Cats, Ghosts Ahoy, Barbarian Training (1)
 Duke Sucellus: Desert Treasure II - The Fallen Empire (20)
 Kraken: 87 Slayer (7)
-Monkey Madness II: 70 Crafting (1)
+Monkey Madness II: 70 Crafting, Enlightened Journey, Watchtower (1)
 Moons of Peril: Perilous Moons (16)
 Phantom Muspah: Secrets of the North (23)
-Song of the Elves: 70 Construction, 70 Herblore, 70 Hunter, 70 Smithing (1)
+Secrets of the North: Making Friends with My Arm, Hazeel Cult (1)
+Song of the Elves: 70 Smithing, 70 Herblore, 70 Hunter, 70 Construction, Mourning's End Part II, Making History (1)
 The Gauntlet: Song of the Elves (3)
 The Leviathan: Desert Treasure II - The Fallen Empire (17)
 The Whisperer: Desert Treasure II - The Fallen Empire (17)
@@ -703,7 +712,7 @@ Quick     clog      32  Get Dark claw  | From the Skotizo collection log page (B
 Quick     clog      32  Get any missing piece of Dark mystic robes  | 4 still missing from Slayer: Mystic hat (dark), Mystic robe bottom (dark), Mystic gloves (dark), Mystic boots (dark)
 
 == Medium: top 15 of 238
-Medium    quests    83  Finish Desert Treasure II - The Fallen Empire  | You meet the main skill requirements.
+Medium    quests    83  Finish Desert Treasure II - The Fallen Empire  | Pick up where you left off: you meet its level and quest requirements.
 Medium    levels    55  Train Slayer to 95  | 93 → 95: 1.2M XP to go.
 Medium    clog      55  Complete the Dagannoth Kings log  | 6/10 slots. Missing: Seers ring (plus the pet).
 Medium    clog      52  Complete the Brutus log  | 2/4 slots. Missing: Cow slippers (plus the pet).
@@ -772,7 +781,7 @@ Vardorvis: Desert Treasure II - The Fallen Empire (17)
 `;
 
 exports[`sample account \"uim\", default filters 1`] = `
-972 suggestions (Quick 125, Medium 299, Long 536, Challenge 12)
+970 suggestions (Quick 125, Medium 296, Long 537, Challenge 12)
 
 == Quick: top 15 of 125
 Quick     levels    66  Train Smithing to 60  | 55 → 60: 96K XP to go. Under an hour.
@@ -791,26 +800,27 @@ Quick     combat    42  A Slow Death  | Bryophyta: Kill Bryophyta with either po
 Quick     combat    42  The Walking Volcano  | Fire Giant: Kill a Fire Giant.
 Quick     combat    42  Sleeping Giant  | Obor: Kill Obor whilst he is immobilized.
 
-== Medium: top 15 of 299
-Medium    quests   100  Finish Recipe for Disaster  | You meet the main skill requirements.
+== Medium: top 15 of 296
 Medium    clog      65  Complete the Tempoross log  | 10/12 slots. Missing: Spirit flakes (plus the pet).
 Medium    clog      65  Complete the Wintertodt log  | 8/10 slots. Missing: Pyromancer robe (plus the pet).
 Medium    levels    63  Train Farming to 70  | 58 → 70: 509K XP to go.
 Medium    diaries   61  Western Provinces Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
 Medium    goals     59  Goal: 80 Agility  | Currently 72/80 Agility.
 Medium    levels    55  Train Agility to 75  | 72 → 75: 296K XP to go. About 6 hours.
-Medium    quests    53  Finish Between a Rock...  | Pick up where you left off.
-Medium    quests    53  Finish Enlightened Journey  | Pick up where you left off.
-Medium    quests    53  Finish Tai Bwo Wannai Trio  | Pick up where you left off.
-Medium    quests    53  Finish Tears of Guthix  | Pick up where you left off.
-Medium    quests    53  Finish Temple of the Eye  | Pick up where you left off.
-Medium    quests    53  Finish The Birds and the Wasps  | Pick up where you left off.
-Medium    quests    53  Finish The Enchanted Key  | Pick up where you left off.
-Medium    quests    53  Finish The Forsaken Tower  | Pick up where you left off.
+Medium    quests    53  Finish Between a Rock...  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Enlightened Journey  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Tai Bwo Wannai Trio  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Tears of Guthix  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Temple of the Eye  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish The Birds and the Wasps  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish The Enchanted Key  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish The Forsaken Tower  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Wanted!  | Pick up where you left off: you meet its level and quest requirements.
 
-== Long: top 15 of 536
+== Long: top 15 of 537
 Long      diaries   69  Lumbridge & Draynor Hard diary  | 2 of 4 tiers done. Open the diary in-game for the exact task list.
 Long      diaries   68  Ardougne Hard diary  | 2 of 4 tiers done. Open the diary in-game for the exact task list.
+Long      quests    68  Finish Recipe for Disaster  | To finish it you still need 175 quest points (you: 150).
 Long      diaries   64  Varrock Hard diary  | 2 of 4 tiers done. Open the diary in-game for the exact task list.
 Long      diaries   63  Morytania Hard diary  | 2 of 4 tiers done. Open the diary in-game for the exact task list.
 Long      diaries   59  Kourend & Kebos Hard diary  | 2 of 4 tiers done. Open the diary in-game for the exact task list.
@@ -823,7 +833,6 @@ Long      clog      42  Complete the Amoxliatl log  | 1/4 slots. Missing: Glacia
 Long      clog      42  Complete the Prison of Ræun log  | 1/3 slots. Missing: Sunken treasure, Fremennik graceful ornament kit.
 Long      combat    40  Finish every Hard task at K'ril Tsutsaroth  | Tasks: “K'ril Tsutsaroth Adept”, “Yarr No More”, “Demonic Showdown” and 1 more
 Long      combat    40  Finish every Hard task at Amoxliatl  | Tasks: “Amoxliatl Speed-Trialist”, “Nagua Negation”, “Kemo Makti” and 1 more
-Long      combat    40  Finish every Hard task at Royal Titans  | Tasks: “Perfect Royal Titans”, “Royal Titan Speed-Runner”, “Titan Killer” and 1 more
 
 == Challenge: top 12 of 12
 Challenge clog      33  Complete the Barrows Chests log  | 5/25 slots. Missing: Karil's coif, Ahrim's hood, Guthan's helm, Torag's helm and 16 more.
@@ -841,11 +850,11 @@ Challenge clog     -14  Complete the Chambers of Xeric log  | 0/23 slots. Missin
 
 == Picks (no shuffle)
 Quick: Train Smithing to 60 / Master of Buckets / Get any missing Ancient page
-Medium: Finish Recipe for Disaster / Complete the Tempoross log / Train Farming to 70
-Long: Lumbridge & Draynor Hard diary / Goal: Hallowed Sepulchre collection log / Complete the Amoxliatl log
-Mixed: Train Smithing to 60 / Master of Buckets / Finish Recipe for Disaster / Complete the Tempoross log / Western Provinces Medium diary / Goal: Hallowed Sepulchre collection log / Hunt Tiny tempor
+Medium: Complete the Tempoross log / Train Farming to 70 / Western Provinces Medium diary
+Long: Lumbridge & Draynor Hard diary / Finish Recipe for Disaster / Goal: Hallowed Sepulchre collection log
+Mixed: Train Smithing to 60 / Master of Buckets / Complete the Tempoross log / Western Provinces Medium diary / Goal: 80 Agility / Finish Recipe for Disaster / Hunt Tiny tempor
 Challenge: Complete the Barrows Chests log
-Shuffled once (seed 7919): Finish Recipe for Disaster / Complete the Tempoross log / Train Farming to 70
+Shuffled once (seed 7919): Complete the Wintertodt log / Western Provinces Medium diary / Finish Tears of Guthix
 
 == Slayer: Slayer task: 90 Kurask left (Medium)
 
@@ -854,6 +863,7 @@ Wilderness Medium diary
 Western Provinces Medium diary  | missing: Eagles' Peak
 
 == Hidden until unlocked
+A Kingdom Divided: The Depths of Despair, The Ascent of Arceuus, The Forsaken Tower (1)
 Abyssal Sire: 85 Slayer (15)
 Alchemical Hydra: 95 Slayer (20)
 Araxxor: 92 Slayer (22)
@@ -861,15 +871,16 @@ Cerberus: 91 Slayer (15)
 Corrupted Hunllef: Song of the Elves (14)
 Crystalline Hunllef: Song of the Elves (12)
 Demonic Gorilla: Monkey Madness II (3)
-Desert Treasure II - The Fallen Empire: 62 Herblore, 60 Construction (1)
-Dragon Slayer II: 70 Smithing (1)
+Desert Treasure II - The Fallen Empire: 62 Herblore, 60 Construction, Secrets of the North, Temple of the Eye, The Garden of Death (1)
+Dragon Slayer II: 70 Smithing, 200 quest points, Dream Mentor, A Tail of Two Cats, Ghosts Ahoy, Barbarian Training (1)
 Duke Sucellus: Desert Treasure II - The Fallen Empire (22)
 Grotesque Guardians: 75 Slayer (21)
 Kraken: 87 Slayer (10)
-Monkey Madness II: 69 Slayer, 70 Crafting (1)
+Monkey Madness II: 69 Slayer, 70 Crafting, Enlightened Journey, Watchtower (1)
 Moons of Peril: Perilous Moons (19)
 Phantom Muspah: Secrets of the North (22)
-Song of the Elves: 70 Construction, 70 Farming, 70 Herblore, 70 Smithing (1)
+Secrets of the North: Making Friends with My Arm, Devious Minds, Hazeel Cult (1)
+Song of the Elves: 70 Herblore, 70 Farming, 70 Construction, 70 Smithing, Mourning's End Part II (1)
 The Gauntlet: Song of the Elves (4)
 The Leviathan: Desert Treasure II - The Fallen Empire (17)
 The Whisperer: Desert Treasure II - The Fallen Empire (18)

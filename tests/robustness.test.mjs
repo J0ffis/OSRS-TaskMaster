@@ -132,6 +132,42 @@ test("kill-count combat achievements: how many kills, and which tasks don't coun
   assert.equal(t("Kill Vorkath 1 times."), null, "a single kill isn't a counter");
 });
 
+test("kill-count combat achievements find counts kept under the kill-count messages' names", () => {
+  // Task wording and boss names as the game's task list has them (tests/fixtures/game-names.json).
+  const snap = { killCounts: {
+    "Corrupted Gauntlet": 3, Gauntlet: 14, "Chambers of Xeric": 50, "chambers of xeric challenge mode": 4,
+    Nightmare: 7, "Phosani's Nightmare": 2, "Sol Heredit": 1, Lunar: 9,
+    "Tombs of Amascut: Entry Mode": 2, "Tombs of Amascut": 10, "Tombs of Amascut: Expert Mode": 1,
+  } };
+  const have = (monster, description) => caKillProgress({ monster, description }, snap)?.have;
+  assert.equal(have("Corrupted Hunllef", "Complete the Corrupted Gauntlet 5 times."), 3);
+  assert.equal(have("Crystalline Hunllef", "Complete the Gauntlet 5 times."), 14);
+  assert.equal(have("Chambers of Xeric: CM", "Complete the Chambers of Xeric: Challenge Mode 10 times."), 4, "CM only: Normal raids don't count");
+  assert.equal(have("The Nightmare", "Kill The Nightmare 25 times."), 7, "a leading The, and Phosani's apart");
+  assert.equal(have("Fortis Colosseum", "Defeat Sol Heredit 10 times."), 1);
+  assert.equal(have("Moons of Peril", "Open the Reward Chest 5 times."), 9);
+  assert.equal(have("Tombs of Amascut: Entry Mode", "Complete the Tombs of Amascut in Entry mode (or above) 25 times."), 13, "every mode adds up");
+  assert.equal(have("Tombs of Amascut: Expert Mode", "Complete the Tombs of Amascut (Expert mode) 25 times."), 1);
+});
+
+test("quest cards judge every requirement the wiki lists, not just the main skills", () => {
+  // Hardcore Group Ironman sample: the skills for Dragon Slayer II are there, two prerequisite quests aren't.
+  const hcgim = sampleAccount("hcgim");
+  const ids = new Set(candidates(hcgim, [], ALL).map((c) => c.id));
+  assert.ok(!ids.has("quest:Dragon Slayer II"), "not offered as ready");
+  const locked = lockedContent(hcgim, ALL).find((l) => l.content === "Dragon Slayer II");
+  assert.ok(locked, "hidden until unlocked instead");
+  assert.ok(locked.needs.includes("Dream Mentor") && locked.needs.includes("Barbarian Training"), locked.needs.join(", "));
+  assert.deepEqual(locked.goals, [{ type: "quest", quest: "Dragon Slayer II" }], "its own goal: the planner adds the chain");
+  // Ultimate Ironman sample: a quest already started stays, and says what finishing it needs.
+  const rfd = candidates(sampleAccount("uim"), [], ALL).find((c) => c.id === "quest:Recipe for Disaster");
+  assert.ok(rfd, "a started quest isn't hidden");
+  assert.equal(rfd.effort, "Long");
+  assert.match(rfd.detail, /^To finish it you still need 175 quest points \(you: \d+\)\.$/);
+  // Its own parts (Recipe for Disaster - ...) aren't listed as requirements.
+  assert.doesNotMatch(rfd.detail, /Recipe for Disaster - /);
+});
+
 test("quest requirements: the wiki snapshot first, the hand tables when it isn't loaded", () => {
   const wiki = questRequirements("Dragon Slayer II");
   assert.equal(wiki.known, true);

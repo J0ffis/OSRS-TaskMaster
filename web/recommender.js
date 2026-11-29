@@ -23,7 +23,7 @@ import {
   SLAYER_KILLS_PER_HOUR, SLAYER_DEFAULT_KILLS_PER_HOUR, SLAYER_EFFORT_MINUTES,
   MINUTES_PER_ATTEMPT, TAB_MINUTES, EFFORT_HOURS, EFFORT_FALLBACK_HOURS, SOURCE_RULES, ITEM_EFFORT,
   QUEST_PREREQS, DIARY_REQS, IRON_PRIORITIES, GROUP_CONTENT_BOOST, TEAM_PAGES, XP_RATES,
-  SKILL_UNLOCK_QUESTS, KC_PAGE_NAMES, IRON_ITEMS, IRON_SUPPLIES,
+  SKILL_UNLOCK_QUESTS, KC_PAGE_NAMES, KC_CA_NAMES, IRON_ITEMS, IRON_SUPPLIES,
 } from "./knowledge-base.js";
 
 // Item names are matched without caring about capitalisation.
@@ -312,6 +312,26 @@ function levelCandidates(snap, a) {
   return out;
 }
 
+/**
+ * A quest's requirements checked against the profile (requirementList: levels, combat level,
+ * quest points, prerequisite quests), from the wiki snapshot, or the hand tables when it isn't
+ * loaded. A quest's own parts (Recipe for Disaster's subquests) are doing it, not requirements.
+ * Prerequisites the profile doesn't list can't be checked and don't count as missing.
+ */
+function questReqList(snap, a, name) {
+  const req = questRequirements(name);
+  return { known: req.known, reqs: requirementList(snap, a, { ...req, quests: req.quests.filter((q) => !q.startsWith(`${name} - `)) }) };
+}
+
+/** "62 Sailing (you: 50)", "Combat level 85 (you: 80)", "175 quest points (you: 150)", "Dream Mentor (started)". */
+const needText = (r) => (r.kind === "quest" ? `${r.label}${r.have === "IN_PROGRESS" ? " (started)" : ""}` : `${r.label} (you: ${r.have ?? "?"})`);
+
+/** "A, B and C", or "A, B, C, D and 3 more" past `max`. */
+function andList(items, max = Infinity) {
+  const shown = items.length > max ? [...items.slice(0, max), `${items.length - max} more`] : items;
+  return shown.length > 1 ? `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}` : (shown[0] ?? "");
+}
+
 function questCandidates(snap, a) {
   const out = [];
   const qp = snap.questPoints ?? 0;
@@ -319,10 +339,14 @@ function questCandidates(snap, a) {
   const nearCape = unfinished.length > 0 && unfinished.length <= 10;
   for (const q of unfinished) {
     const questInfo = QUESTS[q.name];
-    const missing = questInfo ? a.missingReqs(questInfo.reqs) : [];
     const inProgress = q.state === "IN_PROGRESS";
     // Keep the list focused on notable or started quests, unless only a handful are left.
     if (!questInfo && !inProgress && !nearCape) continue;
+    // Every requirement the wiki lists (levels, combat level, quest points, prerequisite quests),
+    // not just the hand table's main skills. A quest not started with anything missing is hidden
+    // until unlocked (lockOf); a started one stays, saying what finishing it still needs.
+    const { known, reqs } = questReqList(snap, a, q.name);
+    const missing = reqs.filter((r) => !r.met);
     const why = [];
     if (questInfo) why.push(questInfo.why);
     if (inProgress) why.push("You've already started it");
@@ -331,15 +355,18 @@ function questCandidates(snap, a) {
     let base = (questInfo?.weight ?? 3) * 5 + (inProgress ? 18 : 0) + (nearCape ? 12 : 0);
     let detail;
     if (missing.length === 0) {
-      detail = questInfo ? "You meet the main skill requirements." : inProgress ? "Pick up where you left off." : "Not started yet.";
-      base += 20;
+      detail = !known ? "Its requirements aren't in our tables: check the wiki before you start."
+        : inProgress ? "Pick up where you left off: you meet its level and quest requirements."
+        : "You meet its level and quest requirements.";
+      if (known) base += 20;
     } else {
-      const gap = missing.reduce((s, m) => s + (m.level - m.have), 0);
-      detail = "Needs " + missing.map((m) => `${m.level} ${cap(m.skill)} (you: ${m.have})`).join(", ") + ".";
+      const gap = missing.reduce((s, r) => s + (r.kind === "quest" ? 5 : r.kind === "questPoints" ? r.gap / 3 : r.gap), 0);
+      detail = `${inProgress ? "To finish it you still need" : "Needs"} ${andList(missing.map(needText), 4)}.`;
       base -= Math.min(40, gap * 1.5);
     }
-    const reqCount = questInfo ? Object.keys(questInfo.reqs).length : 0;
-    const progress = reqCount ? (reqCount - missing.length) / reqCount : inProgress ? 0.5 : null;
+    // How many of the requirements it can check are met (quests missing from the profile can't be).
+    const checked = reqs.filter((r) => !r.unknown);
+    const progress = checked.length ? (checked.length - missing.length) / checked.length : inProgress ? 0.5 : null;
     out.push({
       id: `quest:${q.name}`,
       category: "quests",
@@ -347,7 +374,7 @@ function questCandidates(snap, a) {
       detail, why, progress,
       effort: missing.length === 0 ? "Medium" : "Long",
       base,
-      meta: { quest: q.name, missing },
+      meta: { quest: q.name, missing, inProgress },
     });
   }
   if (!out.length && (snap.quests ?? []).length) {
@@ -467,11 +494,22 @@ function combatCandidates(snap, a) {
   return out;
 }
 
-/** The synced kill count for a boss or monster (any capitalisation), or null if not synced. */
+/**
+ * A kill count name as combat achievements compare it: kcName (no capitals, leading "The" or
+ * curly apostrophes) without colons, with "CM" read as Challenge Mode. "Chambers of Xeric: CM"
+ * is "Chambers of Xeric Challenge Mode"; "The Nightmare" is "Nightmare".
+ */
+const kcKey = (s) => kcName(s).replace(/:/g, "").replace(/\bcm$/, "challenge mode").replace(/\s+/g, " ").trim();
+
+/**
+ * The synced kill count for a combat achievement's boss, or null if none has synced: counts under
+ * its own name and its KC_CA_NAMES, added up. Raid modes count apart unless listed there.
+ * (Collection log pages add up their counts with pageKillCounts instead.)
+ */
 function killCountOf(snap, monster) {
-  const kc = snap.killCounts ?? {};
-  const key = Object.keys(kc).find((k) => k.toLowerCase() === String(monster ?? "").toLowerCase());
-  return key ? kc[key] : null;
+  const wanted = new Set([monster, ...(KC_CA_NAMES[monster] ?? [])].map(kcKey));
+  const hits = Object.entries(snap.killCounts ?? {}).filter(([k, n]) => Number.isFinite(n) && wanted.has(kcKey(k)));
+  return hits.length ? hits.reduce((t, [, n]) => t + n, 0) : null;
 }
 
 // Tasks that need N kills within one trip, in a row, or under conditions aren't counted by the
@@ -485,7 +523,8 @@ const NOT_CUMULATIVE = /\b(in (one|a single) (trip|run|kill|attempt)|in a row|wi
  */
 export function caKillProgress(task, snap) {
   const d = String(task?.description ?? "");
-  if (!/\b(kill|defeat|complete|subdue|finish|loot)\b/i.test(d) || NOT_CUMULATIVE.test(d)) return null;
+  // "open": chest tasks ("Open the Barrows chest 10 times", "Open the Reward Chest 5 times").
+  if (!/\b(kill|defeat|complete|subdue|finish|loot|open)\b/i.test(d) || NOT_CUMULATIVE.test(d)) return null;
   const m = d.match(/\b(\d[\d,]*)\s+times\b/i);
   const need = m ? parseInt(m[1].replace(/,/g, ""), 10) : null;
   if (!need || need < 2) return null;
@@ -855,7 +894,8 @@ function petCandidates(snap) {
     // Pets from content you've otherwise finished rank higher: you're likely farming it anyway.
     const others = page ? page.items.filter((i) => i.id !== pet.id) : [];
     const otherRatio = others.length ? others.filter((i) => i.quantity > 0).length / others.length : 0;
-    const kills = pet.source ? killCountOf(snap, pet.source) : null;
+    // The pet's page, with every count that belongs to it (all raid modes, both Gauntlets).
+    const kills = pet.source ? pageKillCounts(snap, [pet.source]).pages[pet.source]?.kc ?? null : null;
     const why = ["Pets are rare drops: plan for a long haul"];
     if (page && otherRatio === 1) why.push(`It's the last slot on your ${pet.source} log`);
     else if (page && otherRatio >= 0.5) why.push(`You have ${Math.round(otherRatio * 100)}% of the rest of that log`);
@@ -1230,7 +1270,10 @@ function advances(c, g, a) {
     case "xp": return m.skill === g.skill;
     case "quest": {
       if (m.quest === g.quest) return true;
-      const need = QUESTS[g.quest]?.reqs?.[m.skill] ?? 0;
+      // A prerequisite quest, or a level the quest needs (wiki requirements, as the quest cards).
+      const req = questRequirements(g.quest);
+      if (m.quest && req.quests.includes(m.quest)) return true;
+      const need = req.skills[m.skill] ?? 0;
       return !!m.skill && a.lvl(m.skill) < need;
     }
     case "diary": return m.region === g.region;
@@ -1281,7 +1324,7 @@ function goalEffort(g, snap, a, byId, byItem) {
   switch (g.type) {
     case "skill": return xpGapEffort(xpForLevel(g.level) - (snap.skills?.[g.skill]?.xp ?? 0));
     case "xp": return xpGapEffort(g.xp - (snap.skills?.[g.skill]?.xp ?? 0), true);
-    case "quest": return a.missingReqs(QUESTS[g.quest]?.reqs).length ? "Long" : "Medium";
+    case "quest": return questReqList(snap, a, g.quest).reqs.some((r) => !r.met) ? "Long" : "Medium";
     case "diary": return DIARY_TIER_EFFORT[g.tier] ?? "Long";
     // Reaching a reward tier takes many tasks: Hard and above are long hauls.
     case "ca": return { Easy: "Quick", Medium: "Medium" }[g.tier] ?? "Long";
@@ -1669,9 +1712,10 @@ function contentTag(c, snap) {
 function lockOf(c, a) {
   const m = c.meta ?? {};
   // `goals`: what to aim for to unlock it. A quest is its own goal (the planner adds its
-  // requirements); other content gets a goal per missing quest or skill level.
-  if (m.quest && m.missing?.length) {
-    return { content: m.quest, needs: m.missing.map((x) => `${x.level} ${cap(x.skill)}`), goals: [{ type: "quest", quest: m.quest }] };
+  // requirements); other content gets a goal per missing quest or skill level. A quest already
+  // started stays on the list (its card says what finishing it still needs).
+  if (m.quest && m.missing?.length && !m.inProgress) {
+    return { content: m.quest, needs: m.missing.map((x) => x.label), goals: [{ type: "quest", quest: m.quest }] };
   }
   const name = m.page ?? m.monster;
   if (!name) return null;

@@ -118,6 +118,13 @@ function needMatches(where, re, names) {
 // ---- Tiers ------------------------------------------------------------------------------
 for (const [k, v] of Object.entries(KB.PAGE_EFFORT)) { needPage(`PAGE_EFFORT`, k); needTier(`PAGE_EFFORT "${k}"`, v); }
 for (const [k, v] of Object.entries(KB.MONSTER_EFFORT)) { needMonster(`MONSTER_EFFORT`, k); needTier(`MONSTER_EFFORT "${k}"`, v); }
+// Kill-count CA aliases: each key must be a combat achievement boss with a kill-count task.
+for (const [k, names] of Object.entries(KB.KC_CA_NAMES)) {
+  if (!game.combatAchievements.some((t) => t.monster === k && /\b\d[\d,]*\s+times\b/i.test(t.description ?? ""))) {
+    err(`KC_CA_NAMES`, `"${k}" has no "N times" combat achievement task.${hint(k, monsters)}`);
+  }
+  if (!Array.isArray(names) || !names.length || names.some((n) => typeof n !== "string" || !n.trim())) err(`KC_CA_NAMES "${k}"`, "needs a list of kill-count names.");
+}
 for (const [k, v] of Object.entries(KB.ITEM_EFFORT)) {
   needItem(`ITEM_EFFORT`, k);
   needTier(`ITEM_EFFORT "${k}"`, v?.effort);

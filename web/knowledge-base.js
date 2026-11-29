@@ -181,6 +181,21 @@ export const KC_PAGE_NAMES = {
   "Vet'ion and Calvar'ion": ["Vet'ion", "Calvar'ion"],
 };
 
+// Kill-count combat achievements ("Complete the Corrupted Gauntlet 5 times") whose boss, as the
+// game names it in the task list, counts under other names in the kill-count messages: those
+// counts add up for the task. The names come from each task's own wording. Matching ignores
+// capitals, a leading "The" and a colon, and reads "CM" as "Challenge Mode", so "The Nightmare"
+// (Nightmare) and "Theatre of Blood: Hard Mode" need no entry. Unlike KC_PAGE_NAMES, modes don't
+// add up unless listed: a Normal raid doesn't count for a Challenge Mode task.
+export const KC_CA_NAMES = {
+  "Corrupted Hunllef": ["Corrupted Gauntlet"], // "Complete the Corrupted Gauntlet 5 times."
+  "Crystalline Hunllef": ["Gauntlet"], // "Complete the Gauntlet 5 times."
+  "Fortis Colosseum": ["Sol Heredit"], // "Defeat Sol Heredit 10 times."
+  "Moons of Peril": ["Lunar", "Lunar Chest", "Lunar Chests"], // "Open the Reward Chest 5 times."
+  // "Complete the Tombs of Amascut in Entry mode (or above) 25 times": every mode counts.
+  "Tombs of Amascut: Entry Mode": ["Tombs of Amascut", "Tombs of Amascut: Expert Mode"],
+};
+
 // Items with duplicate protection (you always get a piece you're missing): always Balanced.
 export const PROTECTED_ITEMS = [
   /^Bludgeon (spine|claw|axon)$/i, // Abyssal Sire / Unsired

@@ -101,8 +101,6 @@ public class TaskMasterPlugin extends Plugin
 	private static final int PARAM_CLOG_TAB_PAGES = 683;
 	private static final int PARAM_CLOG_PAGE_NAME = 689;
 	private static final int PARAM_CLOG_PAGE_ITEMS = 690;
-	private static final Pattern KC_PATTERN = Pattern.compile(
-		"Your (?:completed )?(.+?) (?:kill|chest|completion|harvest|success|lap|subdued) count is:? ([\\d,]+)");
 
 	@Inject private Client client;
 	@Inject private ClientThread clientThread;
@@ -556,13 +554,12 @@ public class TaskMasterPlugin extends Plugin
 		{
 			scheduleCompletionCheck();
 		}
-		Matcher m = KC_PATTERN.matcher(msg);
-		if (m.find())
+		Map.Entry<String, Integer> kc = ClogKillCounts.parseChat(msg);
+		if (kc != null)
 		{
 			// The chat message is always the latest count; merge only keeps one entry per boss
 			// whatever the capitalisation (a collection log page may have added it first).
-			int count = Integer.parseInt(m.group(2).replace(",", ""));
-			ClogKillCounts.merge(store.killCounts, m.group(1), count);
+			ClogKillCounts.merge(store.killCounts, kc.getKey(), kc.getValue());
 			store.save();
 			dirty = true;
 		}

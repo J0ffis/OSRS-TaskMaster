@@ -78,4 +78,41 @@ public class ClogKillCountsTest
 		assertTrue(ClogKillCounts.merge(kc, "Vorkath", 12));
 		assertEquals(Integer.valueOf(12), kc.get("Vorkath"));
 	}
+
+	private static void assertChat(String message, String name, int count)
+	{
+		Map.Entry<String, Integer> e = ClogKillCounts.parseChat(message);
+		assertEquals(message, name, e == null ? null : e.getKey());
+		assertEquals(message, Integer.valueOf(count), e.getValue());
+	}
+
+	@Test
+	public void readsEveryKindOfKillCountChatMessage()
+	{
+		// The game's wording (colour tags already removed), as RuneLite's chat commands plugin reads it.
+		assertChat("Your Zulrah kill count is: 87.", "Zulrah", 87);
+		assertChat("Your Barrows chest count is: 1,214.", "Barrows", 1214);
+		assertChat("Your Gauntlet completion count is: 12.", "Gauntlet", 12);
+		assertChat("Your Corrupted Gauntlet completion count is: 3.", "Corrupted Gauntlet", 3);
+		// Missed before: raids, Wintertodt, Tombs of Amascut modes and the Lunar Chest.
+		assertChat("Your completed Chambers of Xeric count is: 51.", "Chambers of Xeric", 51);
+		assertChat("Your completed Chambers of Xeric Challenge Mode count is: 4.", "Chambers of Xeric Challenge Mode", 4);
+		assertChat("Your completed Theatre of Blood: Hard Mode count is: 2.", "Theatre of Blood: Hard Mode", 2);
+		assertChat("Your subdued Wintertodt count is: 160.", "Wintertodt", 160);
+		assertChat("Your completion count for Tombs of Amascut: Expert Mode is: 3.", "Tombs of Amascut: Expert Mode", 3);
+		assertChat("Your Lunar Chest count is: 9.", "Lunar", 9);
+		// Names as the collection log page gives them, so both fill one entry ("Lunar Chests opened: 9").
+		assertEquals("Lunar", ClogKillCounts.parse("Lunar Chests opened: 9").getKey());
+		assertEquals("Wintertodt", ClogKillCounts.parse("Wintertodt subdued: 160").getKey());
+	}
+
+	@Test
+	public void otherChatMessagesAreNotKillCounts()
+	{
+		assertNull(ClogKillCounts.parseChat("Fight duration: 1:23. Personal best: 1:10"));
+		assertNull(ClogKillCounts.parseChat("You have a funny feeling like you're being followed."));
+		assertNull(ClogKillCounts.parseChat("Your reward is: 5 coins."));
+		assertNull(ClogKillCounts.parseChat("New item added to your collection log: Tanzanite fang"));
+		assertNull(ClogKillCounts.parseChat(null));
+	}
 }
