@@ -507,6 +507,86 @@ test("planner: quest points are made up with quests on the route, then the quick
   assert.ok(plan.steps.findIndex((s) => s.key === "quest:Heroes' Quest") > qpAt);
 });
 
+// ---- Ironman supplies on a route ---------------------------------------------------------------
+
+// freshAccount is the Iron sample with levels capped at 40; these set the type on purpose.
+const ironAccount = (type = "Ironman") => {
+  const snap = freshAccount();
+  snap.player = { ...snap.player, accountType: type };
+  return snap;
+};
+const mainAccount = () => ironAccount("Normal");
+
+test("planner: an Ironman gets a supplies step, and the skills its items need, before the quest", async () => {
+  const { planRoute } = await import("../web/recommender.js");
+  const plan = planRoute(ironAccount(), [{ id: "q", type: "quest", quest: "Desert Treasure I" }]);
+  const keys = plan.steps.map((s) => s.key);
+  const at = (k) => keys.indexOf(k);
+  const sup = plan.steps[at("iron:quest:Desert Treasure I")];
+  assert.ok(sup, "there's a supplies step");
+  assert.equal(sup.kind, "iron");
+  assert.ok(sup.iron);
+  assert.deepEqual(sup.items.map((i) => [i.item, i.qty]), [["Magic logs", 12], ["Steel bar", 6], ["Molten glass", 6]]);
+  assert.deepEqual(sup.items[0].missing, ["Woodcutting 75"]);
+  assert.match(sup.note, /^Ironman: 12 × Magic logs: cut magic trees \(Woodcutting 75\), or Nature implings/);
+  assert.ok(sup.neededBy.includes("Desert Treasure I"));
+  // Woodcutting isn't a quest requirement, so the step is there only for the logs.
+  const wc = plan.steps.find((s) => s.key.startsWith("skill:woodcutting:"));
+  assert.equal(wc.title, "Train Woodcutting to 75");
+  assert.ok(wc.iron);
+  assert.deepEqual(wc.neededBy, ["Magic logs for Desert Treasure I"]);
+  assert.match(wc.note, /^Ironman: to get your own magic logs for Desert Treasure I\.$/);
+  // Order: training, then supplies, then the quest.
+  assert.ok(at(wc.key) < at(sup.key) && at(sup.key) < at("quest:Desert Treasure I"));
+  // Prerequisite quests on the chain get theirs too (Priest in Peril has none listed).
+  assert.ok(plan.steps.every((s) => s.kind !== "iron" || s.items.length));
+});
+
+test("planner: supplies steps are for Ironmen only, and every Ironman type", async () => {
+  const { planRoute } = await import("../web/recommender.js");
+  const goal = [{ id: "q", type: "quest", quest: "Dragon Slayer I" }];
+  const main = planRoute(mainAccount(), goal);
+  assert.ok(!main.steps.some((s) => s.kind === "iron" || s.iron), "a normal account buys its items");
+  for (const type of ["Ironman", "Hardcore Ironman", "Ultimate Ironman", "Group Ironman", "Hardcore Group Ironman"]) {
+    const plan = planRoute(ironAccount(type), goal);
+    assert.ok(plan.steps.some((s) => s.key === "iron:quest:Dragon Slayer I"), type);
+  }
+});
+
+test("planner: a skill the quest needs anyway isn't an Ironman step, and met levels add none", async () => {
+  const { planRoute, xpForLevel } = await import("../web/recommender.js");
+  // One Small Favour asks for Smithing 30 itself, which also covers its steel bars.
+  const snap = ironAccount();
+  const plan = planRoute(snap, [{ id: "q", type: "quest", quest: "One Small Favour" }]);
+  const smith = plan.steps.find((s) => s.key === `skill:smithing:${xpForLevel(30)}`);
+  if (smith) {
+    assert.ok(!smith.iron, "needed by the quest too");
+    assert.ok(smith.neededBy.includes("One Small Favour"));
+  }
+  // Woodcutting 75 already: the supplies step stays as a reminder, with no training before it.
+  const high = ironAccount();
+  high.skills.woodcutting = { level: 75, xp: xpForLevel(75) };
+  const dt = planRoute(high, [{ id: "q", type: "quest", quest: "Desert Treasure I" }]);
+  assert.ok(!dt.steps.some((s) => s.key.startsWith("skill:woodcutting:")));
+  const sup = dt.steps.find((s) => s.kind === "iron" && s.key === "iron:quest:Desert Treasure I");
+  assert.deepEqual(sup.items[0].missing, []);
+});
+
+test("Ironman quest cards say what they'll make themselves", async () => {
+  const { ironSupplies } = await import("../web/recommender.js");
+  const snap = ironAccount();
+  snap.skills.crafting = { level: 10, xp: 1154 };
+  assert.deepEqual(ironSupplies("Nature Spirit", snap).map((s) => [s.item, s.missing]), [["Silver sickle", ["Crafting 18"]]]);
+  assert.deepEqual(ironSupplies("Cook's Assistant", snap), []);
+  const list = candidates(snap);
+  const card = list.find((c) => c.meta?.quest === "Nature Spirit" && c.category === "quests");
+  if (card) assert.ok(card.why.some((w) => w === "Ironman: you'll make your own silver sickle (Crafting 18)"));
+  const mainSnap = mainAccount();
+  mainSnap.skills.crafting = { level: 10, xp: 1154 };
+  const mainCard = candidates(mainSnap).find((c) => c.meta?.quest === "Nature Spirit" && c.category === "quests");
+  if (mainCard) assert.ok(!mainCard.why.some((w) => w.startsWith("Ironman:")));
+});
+
 // ---- Showcase: kill counts under the game's own names ---------------------------------------
 
 test("showcase KC: every page in KC_PAGE_NAMES is a real boss or raid page", async () => {

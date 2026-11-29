@@ -352,6 +352,45 @@ export const IRON_PRIORITIES = {
     "Ardougne": { boost: 5, why: "Ardougne cloak teleports and better pickpocketing for an Ironman's cash" },
   },
 };
+// Quest items an Ironman can't just buy from a shop, and how they usually get them. A main buys
+// these on the Grand Exchange; an Ironman has to make or gather them, which can need a skill the
+// quest itself doesn't ask for (Desert Treasure I needs no Woodcutting, but its magic logs need
+// Woodcutting 75). For Ironman accounts the route planner adds a "Get your own supplies" step
+// before the quest, with these skills as steps before it.
+//   skills: what the usual way (`how`) needs; quests: quests it needs; alt: other ways, shown
+//   but not planned.
+// Items an Ironman can buy from a shop, pick up, or get during the quest aren't listed.
+// Read from each item's and quest's OSRS Wiki page on 2026-11-29 (oldschool.runescape.wiki/w/<name>).
+// Only the quests in IRON_SUPPLIES have been checked so far; diaries aren't covered yet.
+export const IRON_ITEMS = {
+  "Unfired bowl": { skills: { crafting: 8 }, how: "spin soft clay on a potter's wheel" },
+  "Magic logs": { skills: { woodcutting: 75 }, how: "cut magic trees", alt: "Nature implings (Hunter 58) or Wintertodt rewards" },
+  "Steel bar": { skills: { smithing: 30 }, how: "smelt iron ore with 2 coal" },
+  "Molten glass": { how: "sand and soda ash at a furnace" },
+  "Silver sickle": { skills: { crafting: 18 }, how: "silver bar in a sickle mould" },
+  "Swamp tar": { how: "pick it up in Lumbridge Swamp" },
+  "Runite bar": { skills: { smithing: 85 }, how: "smelt runite ore with 8 coal", alt: "magpie implings (Hunter 65)" },
+  "Holy symbol": { skills: { prayer: 31 }, how: "Brother Jered in Edgeville Monastery blesses one" },
+  "Polished buttons": { skills: { thieving: 15 }, how: "pickpocket H.A.M. members", alt: "kill H.A.M. guards" },
+  "Harralander": { skills: { herblore: 20 }, how: "clean a grimy one from chaos druids" },
+  "Ranarr weed": { how: "grimy ranarr from chaos druids", alt: "Sorceress's Garden (Thieving 45)" },
+  "Gold bowl": { skills: { smithing: 50 }, how: "smith 2 gold bars with Gujuo's sketch" },
+  "Unpowered orb": { skills: { crafting: 46 }, how: "blow molten glass" },
+};
+// Which quests need which IRON_ITEMS, and how many (each quest page's "Items required", 2026-11-29).
+export const IRON_SUPPLIES = {
+  quests: {
+    "Dragon Slayer I": { "Unfired bowl": 1 },
+    "Desert Treasure I": { "Magic logs": 12, "Steel bar": 6, "Molten glass": 6 },
+    "Nature Spirit": { "Silver sickle": 1 },
+    "Horror from the Deep": { "Swamp tar": 1, "Molten glass": 1 },
+    "Eadgar's Ruse": { "Ranarr weed": 1 },
+    "Legends' Quest": { "Gold bowl": 1, "Unpowered orb": 1 },
+    "One Small Favour": { "Steel bar": 4, "Harralander": 1 },
+    "Animal Magnetism": { "Holy symbol": 1, "Polished buttons": 1 },
+    "Song of the Elves": { "Runite bar": 1 },
+  },
+};
 // Group Ironman: team content is a natural fit for the group. Applied to collection log pages
 // on the Raids tab and to the team bosses below (and their combat achievements).
 export const GROUP_CONTENT_BOOST = 5;

@@ -23,7 +23,7 @@ import {
   SLAYER_KILLS_PER_HOUR, SLAYER_DEFAULT_KILLS_PER_HOUR, SLAYER_EFFORT_MINUTES,
   MINUTES_PER_ATTEMPT, TAB_MINUTES, EFFORT_HOURS, EFFORT_FALLBACK_HOURS, SOURCE_RULES, ITEM_EFFORT,
   QUEST_PREREQS, DIARY_REQS, IRON_PRIORITIES, GROUP_CONTENT_BOOST, TEAM_PAGES, XP_RATES,
-  SKILL_UNLOCK_QUESTS, KC_PAGE_NAMES,
+  SKILL_UNLOCK_QUESTS, KC_PAGE_NAMES, IRON_ITEMS, IRON_SUPPLIES,
 } from "./knowledge-base.js";
 
 // Item names are matched without caring about capitalisation.
@@ -1824,13 +1824,49 @@ export function accountKind(snap) {
 }
 
 /**
+ * What an Ironman has to make or gather for quest `q` themselves (IRON_SUPPLIES / IRON_ITEMS),
+ * with what the profile still lacks for the usual way: [{ item, qty, how, alt, skills, quests,
+ * missing: ["Woodcutting 75"] }]. Empty for quests with nothing listed. Without a profile every
+ * level counts as missing.
+ */
+export function ironSupplies(q, snap = null) {
+  const a = snap ? analyse(snap) : null;
+  return Object.entries(IRON_SUPPLIES.quests[q] ?? {}).map(([item, qty]) => {
+    const i = IRON_ITEMS[item] ?? {};
+    const missing = [
+      ...Object.entries(i.skills ?? {}).filter(([k, l]) => !a || a.lvl(k) < l).map(([k, l]) => `${cap(k)} ${l}`),
+      ...(i.quests ?? []).filter((x) => !a?.done(x)),
+    ];
+    return { item, qty, how: i.how ?? null, alt: i.alt ?? null, skills: i.skills ?? {}, quests: i.quests ?? [], missing };
+  });
+}
+/** "12 × Magic logs", or just "Unfired bowl" for one. */
+const supplyText = (s) => (s.qty > 1 ? `${s.qty} × ${s.item}` : s.item);
+/** "12 × Magic logs: cut magic trees (Woodcutting 75), or Nature implings (Hunter 58) ...". */
+function supplyLine(s) {
+  const lv = [...Object.entries(s.skills).map(([k, l]) => `${cap(k)} ${l}`), ...s.quests].join(", ");
+  return `${supplyText(s)}: ${s.how ?? "make or gather it"}${lv ? ` (${lv})` : ""}${s.alt ? `, or ${s.alt}` : ""}`;
+}
+
+/**
  * Ironman priorities (IRON_PRIORITIES) and Group Ironman team content (GROUP_CONTENT_BOOST):
- * extra score and a reason on the card. Hardcore accounts get the Hardcore Wilderness warning on
- * the website (app.js); their suggestions aren't changed here.
+ * extra score and a reason on the card. Quest cards also say what an Ironman has to make
+ * themselves (IRON_SUPPLIES). Hardcore accounts get the Hardcore Wilderness warning on the
+ * website (app.js); their suggestions aren't changed here.
  */
 function applyAccountType(list, snap) {
   const k = accountKind(snap);
   if (!k.iron) return;
+  for (const c of list) {
+    const q = c.category === "quests" && c.meta?.quest;
+    const sup = q ? ironSupplies(q, snap) : [];
+    if (!sup.length) continue;
+    const short = sup.filter((s) => s.missing.length);
+    // A late reason: it's a heads-up, not why the quest is worth doing.
+    c.why.push(short.length
+      ? `Ironman: you'll make your own ${short.map((s) => `${s.item.toLowerCase()} (${s.missing.join(", ")})`).join(" and ")}`
+      : `Ironman: bring your own ${sup.map((s) => supplyText(s).toLowerCase()).join(", ")}`);
+  }
   const pages = snap.collectionLog?.pages ?? {};
   // Cards show the first three reasons: put this one first, after a "Moves your goal" line.
   const addWhy = (c, text) => {
@@ -1961,7 +1997,7 @@ function mulberry32(a) {
 // guessed. Times come from XP_RATES (levels only).
 
 /** Rough internal cost (hours) for ordering steps that have no time estimate. Never shown. */
-const PLAN_ORDER_COST = { quest: 1.5, qp: 4, combat: 4, goal: 2, levelUnknown: 0.5 };
+const PLAN_ORDER_COST = { quest: 1.5, qp: 4, combat: 4, goal: 2, iron: 0.5, levelUnknown: 0.5 };
 /** The same for a quest by its wiki length, and the order lengths go in (shortest first). */
 const QUEST_LENGTH_COST = { "Very Short": 0.5, Short: 1, Medium: 2, Long: 4, "Very Long": 6 };
 const questLength = (q) => QUEST_REQS[q]?.length ?? null;
@@ -1969,10 +2005,14 @@ const questPointsOf = (q) => QUEST_REQS[q]?.points ?? 0;
 
 /**
  * planRoute(snap, goals) -> { steps, done, skipped, unknown, unchecked, total }
- *   steps:   [{ key, kind: "skill"|"quest"|"qp"|"combat"|"goal", title, forGoals: [title],
- *              shared, completes: [title], neededBy: [name], hours: {low, high}|null, note }] in order
+ *   steps:   [{ key, kind: "skill"|"quest"|"qp"|"combat"|"goal"|"iron", title, forGoals: [title],
+ *              shared, completes: [title], neededBy: [name], hours: {low, high}|null, note, iron,
+ *              items? }] in order
  *            `neededBy` names what asks for the step directly: a quest, a skill it unlocks, or a
  *            goal (so "Train Crafting to 49" says it's for The Hand in the Sand).
+ *            Ironman accounts only: "iron" steps (key `iron:quest:<name>`, just before the quest)
+ *            list the quest items to make or gather yourself (`items`, from ironSupplies); `iron`
+ *            is true on them and on training steps that are only there for those items.
  *   done:    titles of goals already complete
  *   skipped: titles of goals the planner can't plan (custom goals)
  *   unknown: quests whose requirements aren't in our tables (check the wiki)
@@ -1981,6 +2021,7 @@ const questPointsOf = (q) => QUEST_REQS[q]?.points ?? 0;
  */
 export function planRoute(snap, goals = []) {
   const a = analyse(snap);
+  const iron = accountKind(snap).iron;
   const nodes = new Map();
   const unknown = new Set(), unchecked = new Set();
   const node = (key, init) => {
@@ -2049,7 +2090,34 @@ export function planRoute(snap, goals = []) {
     if (!req.known) unknown.add(q);
     if (req.other.length) n.note = `Also needs: ${req.other.join("; ").replace(/\.$/, "")}.`;
     addReqs(n, req, new Set([...seen, q]));
+    if (iron) addSupplies(n, q, new Set([...seen, q]));
     return n;
+  };
+  // Ironman: the quest items they can't buy (IRON_SUPPLIES) become a step before the quest, and
+  // the skills or quests the usual way of getting them needs become steps before that, even when
+  // the quest itself doesn't ask for them ("Train Woodcutting to 75" for Desert Treasure I's logs).
+  const addSupplies = (qn, q, seen) => {
+    const sup = ironSupplies(q, snap);
+    if (!sup.length) return;
+    const g = node(`iron:quest:${q}`, {
+      kind: "iron", iron: true, items: sup, title: `Get your own supplies for ${q}`,
+      note: `Ironman: ${sup.map(supplyLine).join("; ")}.`,
+    });
+    need(qn, g);
+    for (const s of sup) {
+      const why = `${s.item} for ${q}`;
+      for (const [k, lvl] of Object.entries(s.skills)) {
+        const sn = levelNode(k, lvl);
+        if (!sn) continue;
+        g.deps.add(sn.key);
+        sn.neededBy.add(why);
+        (sn.ironFor ??= []).push(why);
+      }
+      for (const x of s.quests) {
+        const xn = questNode(x, seen);
+        if (xn) { g.deps.add(xn.key); xn.neededBy.add(why); }
+      }
+    }
   };
   const contentReqs = (name) => CONTENT_REQS.filter((r) => name && r.match.test(name));
 
@@ -2178,9 +2246,15 @@ export function planRoute(snap, goals = []) {
     ready.sort((x, y) => score(x) - score(y) || y.forGoals.length - x.forGoals.length || x.cost - y.cost || x.key.localeCompare(y.key));
     const n = ready[0];
     left.delete(n.key);
+    // A training step only there for an Ironman's supplies is an Ironman step too, and says so
+    // in its note (the RuneLite panel shows notes, not what needs a step).
+    const ironOnly = !!n.ironFor && !n.completes.length && [...n.neededBy].every((x) => n.ironFor.includes(x));
+    const ironNote = n.ironFor && `Ironman: to get your own ${n.ironFor.map((x) => x.replace(/^(\S)/, (c) => c.toLowerCase())).join(", ")}.`;
     steps.push({
       key: n.key, kind: n.kind, title: n.title, forGoals: n.forGoals, shared: n.forGoals.length > 1,
-      completes: n.completes, neededBy: [...n.neededBy], hours: n.hours ?? null, note: n.note ?? null,
+      completes: n.completes, neededBy: [...n.neededBy], hours: n.hours ?? null,
+      note: [n.note, ironNote].filter(Boolean).join(" ") || null,
+      iron: !!n.iron || ironOnly, ...(n.items ? { items: n.items } : {}),
     });
   }
   const timed = steps.filter((s) => s.hours);

@@ -208,6 +208,10 @@ main { max-width: 1160px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 40px) 8
 .planlist .pf { display: block; color: var(--muted); font-size: 12.5px; }
 .planlist .shared { color: var(--gold); font-size: 11.5px; border: 1px solid currentColor; border-radius: 6px; padding: 0 5px; margin-left: 6px; }
 .planlist li.goalstep .pt { color: var(--good); }
+/* Ironman supply steps: a grey tag (like the game's Ironman helm) and the items to get. */
+.planlist .ironstep { color: var(--muted); font-size: 11.5px; border: 1px solid currentColor; border-radius: 6px; padding: 0 5px; margin-left: 6px; }
+.planlist .pitems { margin: 2px 0 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
+.planlist .pitems b { color: var(--text); font-weight: 600; }
 .plannote { color: var(--muted); font-size: 12.5px; margin: 12px 0 0; }
 /* Combat achievement planner */
 .cacontrols { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 10px 0 8px; font-size: 13.5px; }

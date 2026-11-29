@@ -152,6 +152,16 @@ into one ordered list of steps (`planRoute` in `recommender.js`):
    goal it's on the way to.
    - A skill you can't train until a quest is done (`SKILL_UNLOCK_QUESTS`: Herblore needs Druidic
      Ritual, Sailing needs Pandemonium) gets that quest before its first training step.
+   - **Ironman accounts** (every type) can't buy quest items on the Grand Exchange, and making
+     them can need a skill the quest itself doesn't ask for (Desert Treasure I's magic logs need
+     Woodcutting 75). For the quests in `IRON_SUPPLIES` a **Get your own supplies** step goes
+     just before the quest, listing each item, the usual way to get it (`IRON_ITEMS`), other
+     ways, and which levels you still lack. Those levels become training steps before it, tagged
+     **Ironman** when nothing else on the route needs them. Quest cards for Ironmen get a line
+     too ("Ironman: you'll make your own magic logs (Woodcutting 75)"). Items and levels come
+     from the OSRS Wiki's quest and item pages; only the quests listed have been checked so far,
+     and diaries aren't covered yet. Items you can buy from a shop, pick up, or are given during
+     the quest are left out.
    - **Reach N quest points** counts the quests earlier on the route that don't wait for the
      points themselves, then adds the quickest quests you can start right now (every requirement
      met) for the rest: fewest hours per point by the wiki's quest length, more points first on
