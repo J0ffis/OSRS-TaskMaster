@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import javax.swing.SwingUtilities;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -129,10 +130,21 @@ public class TaskMasterPlugin extends Plugin
 	private NavigationButton navButton;
 
 	private long loadedAccount = -1;
-	private int ticksUntilLoginSync = -1;
-	/** After a world hop: ticks until the Slayer counts are read again. */
-	private int ticksUntilSlayerBaseline = -1;
+	/** Whether the login's varbits are in: no profile is taken before that (see LoginSettle). */
+	private final LoginSettle settle = new LoginSettle();
+	/** A new account's first profile goes out as soon as its login has settled. */
+	private boolean firstSyncPending;
 	private boolean dirty;
+	/**
+	 * While something has changed since the last update: a recent copy of the profile, taken at
+	 * most once a minute, which logging out or hopping sends (the game can't be read by then).
+	 */
+	private Pending pending;
+	private long pendingAt;
+	private static final long PENDING_EVERY_MS = 60_000L;
+	/** An upload the server asked to send again shortly (it came too soon after the last one). */
+	private volatile Upload retry;
+	private boolean retryScheduled;
 	private long lastSyncAt;
 	private volatile boolean inFlight;
 	/** The website saves a new list whenever it's open; the panel asks for it this often too. */
@@ -166,7 +178,7 @@ public class TaskMasterPlugin extends Plugin
 			@Override public void copyProfile() { clientThread.invokeLater(TaskMasterPlugin.this::copyProfile); }
 			@Override public void openWebsite() { clientThread.invokeLater(TaskMasterPlugin.this::openWebsite); }
 			@Override public void openFolder() { openExportFolder(); }
-			@Override public void uploadNow() { clientThread.invokeLater(() -> sync(true)); }
+			@Override public void uploadNow() { clientThread.invokeLater(TaskMasterPlugin.this::uploadNow); }
 			@Override public void copyShareLink() { clientThread.invokeLater(TaskMasterPlugin.this::copyShareLink); }
 			@Override public void deleteUploaded() { clientThread.invokeLater(TaskMasterPlugin.this::deleteUploadedData); }
 			@Override public void resetLinks() { clientThread.invokeLater(TaskMasterPlugin.this::resetLinks); }
@@ -199,6 +211,10 @@ public class TaskMasterPlugin extends Plugin
 		overlayManager.remove(completionOverlay);
 		resetCompletions();
 		loadedAccount = -1;
+		settle.reset();
+		firstSyncPending = false;
+		pending = null;
+		retry = null;
 	}
 
 	@Subscribe
@@ -213,14 +229,19 @@ public class TaskMasterPlugin extends Plugin
 			case LOGGING_IN:
 			case LOGIN_SCREEN:
 			case CONNECTION_LOST:
-				// The varbits are cleared and sent again: a Slayer count coming back isn't a task.
+				// Leaving the world: send what changed since the last update, from the copy kept
+				// while playing. Then the varbits are cleared and sent again, so a Slayer count
+				// coming back isn't a task, and nothing is read until the next login settles.
+				flushPending();
 				slayerWatch.pause();
+				settle.gameState(e.getGameState());
 				break;
 			default:
 				break;
 		}
 	}
 
+	/** LOGGED_IN: a login, the end of a hop, or just a loading screen inside the game. */
 	private void onLogin()
 	{
 		long account = client.getAccountHash();
@@ -229,24 +250,28 @@ public class TaskMasterPlugin extends Plugin
 			loadedAccount = account;
 			store.load();
 			resetCompletions();
-			// Varps arrive over the first few ticks after login; wait before the first snapshot.
-			ticksUntilLoginSync = 8;
+			pending = null;
+			firstSyncPending = true;
 		}
-		else if (ticksUntilLoginSync <= 0)
-		{
-			// Same account after a world hop: count Slayer tasks again once the varbits are back.
-			ticksUntilSlayerBaseline = 8;
-		}
+		// A real login or hop waits for the varbits; a loading screen changes nothing.
+		settle.gameState(GameState.LOGGED_IN);
 	}
 
 	@Subscribe
 	public void onGameTick(GameTick t)
 	{
-		readSlayerRewards();
-		if (ticksUntilSlayerBaseline > 0 && --ticksUntilSlayerBaseline == 0)
+		if (settle.tick())
 		{
-			baselineSlayer();
+			onSettled();
+			return;
 		}
+		// Nothing below may read progress before the login's varbits are in: quests, diaries and
+		// combat achievements would read as not done (and be uploaded, or announced later).
+		if (!settle.settled())
+		{
+			return;
+		}
+		readSlayerRewards();
 		if (ticksUntilCompletionCheck > 0 && --ticksUntilCompletionCheck == 0)
 		{
 			checkCompletions();
@@ -262,10 +287,33 @@ public class TaskMasterPlugin extends Plugin
 				dirty = true;
 			}
 		}
-		if (ticksUntilLoginSync > 0 && --ticksUntilLoginSync == 0)
+		long now = System.currentTimeMillis();
+		long minGap = config.minMinutesBetweenSyncs() * 60_000L;
+		if (dirty && config.autoSync() && now - lastSyncAt >= minGap)
 		{
-			// The login's varbits are in: from now on a higher task count is a finished task.
-			baselineSlayer();
+			sync(false);
+		}
+		// A list the website saved since the last upload (it was opened, or redrew its cards)
+		// would otherwise wait for the next upload or a Sync click.
+		else if (!inFlight && autoUpload() && now - lastPicksFetchAt >= PICKS_REFRESH_MS)
+		{
+			fetchPicks();
+		}
+		if (dirty && config.autoSync() && now - pendingAt >= PENDING_EVERY_MS)
+		{
+			keepPending();
+		}
+	}
+
+	/** The login's varbits are in: from now on profiles can be taken. */
+	private void onSettled()
+	{
+		// From now on a higher task count is a finished task.
+		baselineSlayer();
+		// After a hop or a reconnect nothing has changed, so only a new account's login sends one.
+		if (firstSyncPending)
+		{
+			firstSyncPending = false;
 			if (config.autoSync())
 			{
 				sync(false);
@@ -274,20 +322,15 @@ public class TaskMasterPlugin extends Plugin
 			{
 				fetchPicks();
 			}
-			return;
 		}
-		long minGap = config.minMinutesBetweenSyncs() * 60_000L;
-		if (dirty && config.autoSync() && System.currentTimeMillis() - lastSyncAt >= minGap)
-		{
-			sync(false);
-		}
-		// A list the website saved since the last upload (it was opened, or redrew its cards)
-		// would otherwise wait for the next upload or a Sync click.
-		else if (ticksUntilLoginSync <= 0 && !inFlight && autoUpload()
-			&& System.currentTimeMillis() - lastPicksFetchAt >= PICKS_REFRESH_MS)
-		{
-			fetchPicks();
-		}
+	}
+
+	/** What the panel says when a profile can't be taken yet. */
+	private String notReadyText()
+	{
+		return client.getGameState() == GameState.LOGGED_IN
+			? "Still loading your progress. Try again in a few seconds."
+			: "Log in first.";
 	}
 
 	// Bank, inventory and equipment are deliberately never read: no wealth data leaves the client.
@@ -511,14 +554,15 @@ public class TaskMasterPlugin extends Plugin
 	public void onVarbitChanged(VarbitChanged e)
 	{
 		// New task, a kill on the current one, or a task stored/swapped: the throttle in
-		// onGameTick keeps this from syncing on every kill.
+		// onGameTick keeps this from syncing on every kill. While a login settles these are the
+		// game sending the varps again, not progress (so a hop doesn't cause an upload).
 		int varp = e.getVarpId();
-		if (varp == VarPlayerID.SLAYER_COUNT || varp == VarPlayerID.SLAYER_TARGET
-			|| varp == VarPlayerID.SLAYER_AREA || varp == VarPlayerID.SLAYER_STORED_VARP)
+		boolean slayerVarp = varp == VarPlayerID.SLAYER_COUNT || varp == VarPlayerID.SLAYER_TARGET;
+		if (settle.settled() && (slayerVarp || varp == VarPlayerID.SLAYER_AREA || varp == VarPlayerID.SLAYER_STORED_VARP))
 		{
 			dirty = true;
 		}
-		if (varp == VarPlayerID.SLAYER_COUNT || varp == VarPlayerID.SLAYER_TARGET)
+		if (settle.settled() && slayerVarp)
 		{
 			noteSlayerTask();
 		}
@@ -536,7 +580,6 @@ public class TaskMasterPlugin extends Plugin
 	/** The varbits are in: from now on a count one higher is a finished task. */
 	private void baselineSlayer()
 	{
-		ticksUntilSlayerBaseline = -1;
 		slayerWatch.baseline(client.getVarbitValue(VarbitID.SLAYER_TASKS_COMPLETED),
 			client.getVarbitValue(VarbitID.SLAYER_WILDERNESS_TASKS_COMPLETED));
 		noteSlayerTask();
@@ -658,10 +701,13 @@ public class TaskMasterPlugin extends Plugin
 
 	// ---- Profile export ------------------------------------------------------------------
 
-	/** The profile, or null if not logged in. Must run on the client thread. */
+	/**
+	 * The profile, or null when it can't be read: not logged in, or the login's varbits aren't all
+	 * in yet (see LoginSettle). Must run on the client thread.
+	 */
 	private Map<String, Object> snapshot()
 	{
-		if (client.getGameState() != GameState.LOGGED_IN || client.getLocalPlayer() == null)
+		if (client.getGameState() != GameState.LOGGED_IN || client.getLocalPlayer() == null || !settle.settled())
 		{
 			return null;
 		}
@@ -676,10 +722,20 @@ public class TaskMasterPlugin extends Plugin
 		return new File(RuneLite.RUNELITE_DIR, "osrs-taskmaster");
 	}
 
-	/** Saves the profile to .runelite/osrs-taskmaster/<name>.json, off the client thread. */
-	private void writeExport(String json)
+	/** The player's name in a profile (null if it has none). */
+	private static String nameOf(Map<String, Object> snap)
 	{
-		String name = client.getLocalPlayer().getName();
+		Object player = snap.get("player");
+		Object name = player instanceof Map ? ((Map<?, ?>) player).get("name") : null;
+		return name instanceof String ? (String) name : null;
+	}
+
+	/**
+	 * Saves the profile to .runelite/osrs-taskmaster/<name>.json, off the client thread. The name
+	 * comes from the profile, so this also works after logging out.
+	 */
+	private void writeExport(String json, String name)
+	{
 		String file = (name == null ? "profile" : name.replaceAll("[^A-Za-z0-9 _-]", "_")) + ".json";
 		executor.execute(() ->
 		{
@@ -702,11 +758,11 @@ public class TaskMasterPlugin extends Plugin
 		Map<String, Object> snap = snapshot();
 		if (snap == null)
 		{
-			panel.setStatus("Log in first, then copy your profile.", false);
+			panel.setStatus(client.getGameState() == GameState.LOGGED_IN ? notReadyText() : "Log in first, then copy your profile.", false);
 			return;
 		}
 		String json = gson.toJson(snap);
-		writeExport(json);
+		writeExport(json, nameOf(snap));
 		SwingUtilities.invokeLater(() ->
 		{
 			try
@@ -753,7 +809,8 @@ public class TaskMasterPlugin extends Plugin
 		}
 		dirty = false;
 		lastSyncAt = System.currentTimeMillis();
-		writeExport(gson.toJson(snap));
+		pending = null; // this one is newer
+		writeExport(gson.toJson(snap), nameOf(snap));
 		// The panel drops suggestions this profile shows finished, without waiting for the website.
 		applyProfile(gson.toJsonTree(snap).getAsJsonObject());
 		if (autoUpload())
@@ -763,6 +820,73 @@ public class TaskMasterPlugin extends Plugin
 		else
 		{
 			panel.setStatus("Profile up to date (" + now() + "). Click Copy my profile to use it on the website.", true);
+		}
+	}
+
+	/** The panel's Upload now button. Client thread. */
+	private void uploadNow()
+	{
+		if (!settle.settled())
+		{
+			panel.setStatus(notReadyText(), false);
+			return;
+		}
+		sync(true);
+	}
+
+	/** A profile kept for when the player leaves the world, with what's needed to upload it then. */
+	private static final class Pending
+	{
+		final Map<String, Object> snap;
+		/** This account's upload key, or null when Automatic upload was off. */
+		final String key;
+		final long account;
+
+		Pending(Map<String, Object> snap, String key, long account)
+		{
+			this.snap = snap;
+			this.key = key;
+			this.account = account;
+		}
+	}
+
+	/** Keep a copy of the profile while something has changed since the last update. Client thread. */
+	private void keepPending()
+	{
+		Map<String, Object> snap = snapshot();
+		if (snap == null)
+		{
+			return;
+		}
+		pendingAt = System.currentTimeMillis();
+		// The key is read now: once logged out, the account's own settings may not be readable.
+		pending = new Pending(snap, autoUpload() ? uploadKey(true) : null, client.getAccountHash());
+	}
+
+	/**
+	 * Logging out, hopping or a lost connection: the progress made since the last update would
+	 * otherwise wait for the next login. Save and upload the copy kept while playing (at most a
+	 * minute old). Client thread.
+	 */
+	private void flushPending()
+	{
+		Pending p = pending;
+		pending = null;
+		if (p == null || !dirty || !config.autoSync())
+		{
+			return;
+		}
+		dirty = false;
+		lastSyncAt = System.currentTimeMillis();
+		writeExport(gson.toJson(p.snap), nameOf(p.snap));
+		if (p.key != null && autoUpload())
+		{
+			if (inFlight)
+			{
+				dirty = true; // goes out after the next login
+				return;
+			}
+			send(prepareUpload(p.snap, p.key, p.account), false);
 		}
 	}
 
@@ -943,20 +1067,94 @@ public class TaskMasterPlugin extends Plugin
 			dirty = true;
 			return;
 		}
-		String key = uploadKey(true);
+		send(prepareUpload(snap, uploadKey(true), client.getAccountHash()), manual);
+	}
+
+	/** An upload ready to send: built while logged in, so it can still go after logging out. */
+	private static final class Upload
+	{
+		final String key;
+		final long account;
+		final String body;
+
+		Upload(String key, long account, String body)
+		{
+			this.key = key;
+			this.account = account;
+			this.body = body;
+		}
+	}
+
+	private Upload prepareUpload(Map<String, Object> snap, String key, long account)
+	{
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("profile", snap);
 		body.put("public", config.publicProfile());
 		// Lets the server keep a public name with the account that owns it. Sent only as a hash input;
 		// the server stores a hash of it, never the value itself.
-		body.put("account", String.valueOf(client.getAccountHash()));
+		body.put("account", String.valueOf(account));
+		return new Upload(key, account, gson.toJson(body));
+	}
+
+	/** Seconds to wait from a reply's Retry-After header: 1 to 120, 30 when it's missing or odd. */
+	static int retryAfterSeconds(String header)
+	{
+		try
+		{
+			return Math.max(1, Math.min(120, Integer.parseInt(header == null ? "" : header.trim())));
+		}
+		catch (NumberFormatException e)
+		{
+			return 30;
+		}
+	}
+
+	/**
+	 * The server keeps uploads at least 30 seconds apart and says when to send again (429). Send
+	 * then: the latest progress if still playing on the same account, otherwise this upload as it
+	 * was (it may be the one from logging out). Any thread.
+	 */
+	private void retryLater(Upload u, int seconds)
+	{
+		retry = u;
+		clientThread.invokeLater(() ->
+		{
+			if (!retryScheduled)
+			{
+				retryScheduled = true;
+				executor.schedule(() -> clientThread.invokeLater(this::sendRetry), seconds, TimeUnit.SECONDS);
+			}
+		});
+	}
+
+	private void sendRetry()
+	{
+		retryScheduled = false;
+		Upload u = retry;
+		retry = null;
+		if (u == null || !autoUpload())
+		{
+			return;
+		}
+		if (settle.settled() && client.getAccountHash() == u.account)
+		{
+			sync(false);
+		}
+		else if (!inFlight)
+		{
+			send(u, false);
+		}
+	}
+
+	private void send(Upload u, boolean manual)
+	{
 		Request request;
 		try
 		{
 			request = new Request.Builder()
 				.url(serverUrl() + "/v1/profile")
-				.header("Authorization", "Bearer " + key)
-				.put(RequestBody.create(JSON, gson.toJson(body)))
+				.header("Authorization", "Bearer " + u.key)
+				.put(RequestBody.create(JSON, u.body))
 				.build();
 		}
 		catch (IllegalArgumentException ex)
@@ -983,6 +1181,14 @@ public class TaskMasterPlugin extends Plugin
 				inFlight = false;
 				try (Response r = response)
 				{
+					if (r.code() == 429)
+					{
+						// Too soon after the last upload: this one goes once the server says it can.
+						int wait = retryAfterSeconds(r.header("Retry-After"));
+						retryLater(u, wait);
+						panel.setStatus("Uploaded a moment ago, so your latest progress follows in " + wait + " s.", true);
+						return;
+					}
 					String text = r.body() == null ? "" : r.body().string();
 					Map<?, ?> reply = parse(text);
 					if (r.isSuccessful())
@@ -995,7 +1201,7 @@ public class TaskMasterPlugin extends Plugin
 					}
 					else
 					{
-						if (r.code() >= 500 || r.code() == 429)
+						if (r.code() >= 500)
 						{
 							dirty = true;
 						}
@@ -1065,7 +1271,7 @@ public class TaskMasterPlugin extends Plugin
 	 */
 	private void syncPicks()
 	{
-		if (client.getGameState() == GameState.LOGGED_IN && autoUpload())
+		if (settle.settled() && autoUpload())
 		{
 			sync(true);
 		}

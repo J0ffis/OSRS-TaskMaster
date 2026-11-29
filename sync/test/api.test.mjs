@@ -79,13 +79,31 @@ test("goals need the edit token", async () => {
   assert.deepEqual((await api("GET", `/v1/profile/${id}`)).data.goals, goals);
 });
 
-test("goals survive the next profile upload", async () => {
+// Takes about 30 seconds: it waits out the gap between uploads, as the plugin does.
+test("an upload within 30 s is refused with Retry-After; sent again then, it lands and keeps goals and picks", async () => {
   const key = newKey(), { id, edit } = await ids(key);
-  await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq()) } });
+  const name = uniq();
+  assert.equal((await api("PUT", "/v1/profile", { key, body: { profile: profile(name) } })).status, 200);
   await api("PUT", `/v1/goals/${id}`, { body: [{ id: "g", type: "custom", text: "Fire cape" }], headers: { "X-Edit-Token": edit } });
-  // Uploads closer than 30 s apart are skipped, so this checks the skip path keeps goals too.
-  await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq()) } });
-  assert.equal((await api("GET", `/v1/profile/${id}`)).data.goals.length, 1);
+  await api("PUT", `/v1/picks/${id}`, { body: { tiers: { Quick: [{ id: "keep", title: "Do keep" }] } }, headers: { "X-Edit-Token": edit } });
+
+  // "Show my profile publicly" switched on right after that upload: refused, not quietly dropped.
+  const soon = await api("PUT", "/v1/profile", { key, body: { profile: profile(name, { questPoints: 9 }), public: true } });
+  assert.equal(soon.status, 429);
+  const wait = Number(soon.headers.get("Retry-After"));
+  assert.ok(wait >= 1 && wait <= 30, `Retry-After ${wait}`);
+  assert.equal(soon.data.retryAfter, wait);
+  assert.equal((await api("GET", `/v1/public/${name}`)).status, 404, "still private");
+  assert.equal((await api("GET", `/v1/profile/${id}`)).data.profile.questPoints, undefined, "the refused profile isn't stored");
+
+  await new Promise((r) => setTimeout(r, wait * 1000 + 300));
+  const again = await api("PUT", "/v1/profile", { key, body: { profile: profile(name, { questPoints: 9 }), public: true } });
+  assert.equal(again.status, 200);
+  assert.equal(again.data.public, true);
+  const got = await api("GET", `/v1/public/${name}`);
+  assert.equal(got.data.profile.questPoints, 9);
+  assert.equal(got.data.goals.length, 1, "goals survive the upload");
+  assert.equal((await api("GET", `/v1/picks/${id}`)).data.picks.tiers.Quick[0].id, "keep", "picks survive the upload");
 });
 
 test("bad uploads are refused", async () => {
@@ -202,14 +220,6 @@ test("picks: the pinned route is saved for the panel, cleaned and capped", async
   assert.deepEqual(got.view.route, { goals: ["g1", "g2"], keys: ["quest:Q0"] }, "visitors get the goal ids");
   await api("PUT", `/v1/picks/${id}`, { body: { tiers: {}, route: "nonsense" }, headers: { "X-Edit-Token": edit } });
   assert.equal((await api("GET", `/v1/picks/${id}`)).data.picks.route, null, "unpinned or bad: no route");
-});
-
-test("picks: a new upload keeps them", async () => {
-  const key = newKey(), { id, edit } = await ids(key);
-  await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq()) } });
-  await api("PUT", `/v1/picks/${id}`, { body: { tiers: { Quick: [pick("keep")] } }, headers: { "X-Edit-Token": edit } });
-  await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq()) } });
-  assert.equal((await api("GET", `/v1/picks/${id}`)).data.picks.tiers.Quick[0].id, "keep");
 });
 
 test("make it a goal (panel): adds the goal the saved pick carries, once", async () => {

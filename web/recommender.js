@@ -1808,6 +1808,17 @@ export function profileIssues(snap, now = Date.now()) {
   if (kcBad.length) out.push({ key: "killCounts", text: `Kill counts that aren't whole numbers: ${kcBad.slice(0, 3).join(", ")}` });
   if (snap.questPoints != null && !(Number.isInteger(snap.questPoints) && snap.questPoints >= 0)) {
     out.push({ key: "questPoints", text: `Quest points of ${snap.questPoints}` });
+  } else if (snap.quests?.length && Number.isInteger(snap.questPoints)) {
+    // Quest points only come from finished quests, and every quest that isn't a miniquest gives
+    // some. One without the other is a profile taken before the game had sent everything after
+    // a login or hop, or a damaged one. (Points per quest come from the wiki snapshot.)
+    const finished = (snap.quests ?? []).filter((q) => q.state === "FINISHED");
+    const worthPoints = finished.filter((q) => questPointsOf(q.name) > 0).length;
+    if (snap.questPoints > 0 && !finished.length) {
+      out.push({ key: "quests", text: `${snap.questPoints} quest points, but no quest finished` });
+    } else if (snap.questPoints === 0 && worthPoints) {
+      out.push({ key: "quests", text: `No quest points, but ${worthPoints} finished quest${worthPoints === 1 ? "" : "s"} that give some` });
+    }
   }
   if (snap.syncedAt > now + 864e5) out.push({ key: "syncedAt", text: "A sync time in the future (check this PC's clock)" });
   return out;

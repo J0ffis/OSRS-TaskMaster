@@ -131,6 +131,8 @@ up instead of resetting it. When this browser hasn't seen a profile that old yet
 
 The page keeps a short history of compact profiles it has seen in `tm.history:*`
 (`compactProfile`): at most one every 30 minutes plus the newest, trimmed to the one 8 hours back.
+A profile with values that can't be right (`profileIssues`, for example quest points but no
+finished quest) is shown with its warning but not kept, so it can't make later progress look bigger.
 It compares synced profiles only, so progress marked by hand counts once a sync confirms it.
 
 ## Route planner

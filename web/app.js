@@ -498,7 +498,11 @@ function trackPrevious(name, raw, goals) {
   const cur = compactProfile(raw, goals);
   hist = hist.filter((h) => h.syncedAt <= cur.syncedAt).sort((x, y) => x.syncedAt - y.syncedAt);
   const last = hist[hist.length - 1];
-  if (!last || last.syncedAt < cur.syncedAt) {
+  // A profile with values that can't be right (profileIssues: e.g. one taken before the game had
+  // sent everything after a hop) isn't kept: compared with later, it would show progress that
+  // didn't happen ("+3 quests"). The page still shows it, with its warning.
+  const sound = !profileIssues(raw).length;
+  if (sound && (!last || last.syncedAt < cur.syncedAt)) {
     // Keep the newest sync, but don't let one every few minutes crowd the history: replace the
     // newest entry when it's less than 30 minutes after the one before it.
     const before = hist[hist.length - 2];

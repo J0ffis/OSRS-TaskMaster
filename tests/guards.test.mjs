@@ -61,6 +61,24 @@ test("profile issues: impossible values are named", () => {
   assert.deepEqual(profileIssues(short).map((i) => i.key), ["combatAchievements"]);
 });
 
+test("profile issues: a profile taken before the game sent everything is flagged (kept out of the 8-hour history)", () => {
+  // Quests not sent yet, quest points already in.
+  const quests = clone(sampleAccount());
+  for (const q of quests.quests) q.state = "NOT_STARTED";
+  assert.deepEqual(profileIssues(quests).map((i) => i.key), ["quests"]);
+  assert.match(profileIssues(quests)[0].text, /^\d+ quest points, but no quest finished$/);
+  // The other way round: quests in, quest points not yet.
+  const points = clone(sampleAccount());
+  points.questPoints = 0;
+  assert.deepEqual(profileIssues(points).map((i) => i.key), ["quests"]);
+  assert.match(profileIssues(points)[0].text, /^No quest points, but \d+ finished quests that give some$/);
+  // A brand-new account (no quest points, nothing finished) is fine.
+  const fresh = clone(sampleAccount());
+  fresh.questPoints = 0;
+  for (const q of fresh.quests) q.state = "NOT_STARTED";
+  assert.deepEqual(profileIssues(fresh), []);
+});
+
 test("stale game data is reported, fresh data isn't", async () => {
   const { staleData, STALE_DAYS } = await import("./check-knowledge-base.mjs");
   const now = Date.parse("2027-06-01T00:00:00Z");

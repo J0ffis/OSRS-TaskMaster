@@ -8,6 +8,7 @@
 // It never stores the upload key, and it doesn't log IP addresses.
 //
 //   PUT    /v1/profile            Authorization: Bearer <key>   upload { profile, public, account }
+//                                                               (429 + Retry-After within 30 s of the last)
 //   DELETE /v1/profile            Authorization: Bearer <key>   delete everything for this key
 //   POST   /v1/profile/rotate     Authorization: Bearer <old key>  { newKey }: move the profile,
 //                                                               goals and picks to a new key, so
@@ -39,7 +40,7 @@ const MAX_GOALS = 200;
 const PICK_TIERS = ["Quick", "Medium", "Long", "Challenge", "Clog"];
 // The Challenge tier used to be called "Bonus"; picks saved or sent under the old name still count.
 const withChallenge = (tiers) => (tiers && tiers.Bonus && !tiers.Challenge ? { ...tiers, Challenge: tiers.Bonus } : tiers);
-const MIN_UPLOAD_GAP_MS = 30_000;            // uploads closer together than this are skipped
+const MIN_UPLOAD_GAP_MS = 30_000;            // uploads closer together than this are refused (429, Retry-After)
 const NAME_HOLD_MS = 30 * 24 * 3600 * 1000;  // a public name stays with its account this long after its last upload
 const KEY_RE = /^[A-Za-z0-9_-]{32,128}$/;
 const ID_RE = /^[A-Za-z0-9_-]{22}$/;
@@ -106,8 +107,12 @@ async function upload(request, env) {
   const now = Date.now();
 
   const existing = await env.DB.prepare("SELECT updated_at FROM profiles WHERE id = ?").bind(id).first();
+  // Too soon: refused, not quietly dropped, so the plugin sends it again when Retry-After says.
+  // (A dropped one used to leave an older profile here while the plugin said "Uploaded", and a
+  // "Show my profile publicly" switched on right after another upload never took effect.)
   if (existing && now - existing.updated_at < MIN_UPLOAD_GAP_MS) {
-    return json({ ok: true, id, skipped: "Uploaded less than 30 seconds ago" }, 200);
+    const wait = Math.max(1, Math.ceil((MIN_UPLOAD_GAP_MS - (now - existing.updated_at)) / 1000));
+    return json({ error: "Uploaded less than 30 seconds ago. Send it again shortly.", retryAfter: wait }, 429, { "Retry-After": String(wait) });
   }
 
   // Public names: one account per name. Another account can take a name only once the

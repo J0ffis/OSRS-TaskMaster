@@ -41,7 +41,8 @@ The latest profile is also saved on your PC in `.runelite/osrs-taskmaster/<name>
 > (see the [tester guide](../TESTER-GUIDE.md#4-automatic-upload-test-auto-uploadbat)).
 
 Rather not copy and paste? Switch on **Automatic upload** in the plugin's settings. Your profile
-then uploads on login and as you play, and **Open website** shows your latest suggestions on any
+then uploads on login, as you play, and once more when you log out or hop worlds, and
+**Open website** shows your latest suggestions on any
 browser, with your goals.
 
 - **Your next grinds** appears in the panel: your suggestions per tier (Quick wins, Balanced,

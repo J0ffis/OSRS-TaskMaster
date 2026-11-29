@@ -96,7 +96,8 @@ only; nothing is sent anywhere else just yet.
    start, the black window shows why: send a screenshot of it.
 4. Log in to the game. Open the **OSRS TaskMaster** panel and click **Open website**. There's
    nothing to set up in RuneLite's settings, and the browser doesn't open until you click it.
-5. Just play. Your progress uploads by itself, at most every 5 minutes as it changes, and the
+5. Just play. Your progress uploads by itself, at most every 5 minutes as it changes and once more
+   when you log out or hop worlds, and the
    website picks it up when you switch back to it. **Your next grinds** in the panel fills in once
    you've opened the website; click **Sync** there to update it.
 
