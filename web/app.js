@@ -14,6 +14,7 @@ import {
 import { SKILLS, DIARIES, CA_TIERS } from "./knowledge-base.js";
 import { loadGameIcons, spriteUrl, itemUrl, iconImg, skullHTML, helmHTML } from "./game-icons.js";
 import { SYNC_API, UPLOAD_LIVE } from "./config.js";
+import { saveQueue } from "./save-queue.js";
 // Data guards (tests/guards.test.mjs): values a profile can't really have.
 import { profileIssues } from "./recommender.js";
 
@@ -152,6 +153,7 @@ const isReadOnly = () => state.source?.kind === "sync" && (!state.source.edit ||
 async function load(name, opts = {}) {
   showError(null);
   let source;
+  let sameUpload = false; // opts.refresh: the same upload as on screen, only its goals or settings changed
   const link = opts.id ? { id: opts.id, edit: opts.edit ?? links.byId(opts.id)?.edit ?? null }
     : name !== SAMPLE && !opts.local ? links.byName(name) : null;
   try {
@@ -164,10 +166,13 @@ async function load(name, opts = {}) {
       source = { kind: "sample" };
     } else if (link) {
       const r = await syncApi(`/v1/profile/${encodeURIComponent(link.id)}`);
+      // Back on the tab (opts.refresh) and nothing changed: the page stays exactly as it is.
+      if (opts.refresh && unchangedUpload(r)) return keepUpload();
+      sameUpload = opts.refresh && state.source?.id === link.id && r.updatedAt === state.source.updatedAt;
       state.snap = r.profile; state.goals = r.goals;
       // A share link (no edit token) opened in the owner's own browser still opens as the owner,
       // since this browser has their edit token; the page says so and offers the visitor view.
-      source = { kind: "sync", id: link.id, edit: link.edit ?? null, public: r.public, picksAt: r.picksAt ?? null, ownerViaShare: opts.ownerViaShare ?? !!(opts.id && !opts.edit && link.edit) };
+      source = { kind: "sync", id: link.id, edit: link.edit ?? null, public: r.public, picksAt: r.picksAt ?? null, updatedAt: r.updatedAt ?? null, ownerViaShare: opts.ownerViaShare ?? !!(opts.id && !opts.edit && link.edit) };
     } else if (!serverMode && local.get(name)) {
       state.snap = local.get(name);
       state.goals = local.goals(name);
@@ -175,15 +180,17 @@ async function load(name, opts = {}) {
     } else if (serverMode && await api(`/api/profile/${encodeURIComponent(name)}`).then((s) => (state.snap = s), () => null)) {
       state.goals = await api(`/api/goals/${encodeURIComponent(name)}`).catch(() => []);
       source = { kind: "server" };
+    } else if (!UPLOAD_LIVE) {
+      // Automatic upload isn't live yet, so there are no public profiles to look up.
+      throw Object.assign(new Error("not found"), { status: 404 });
     } else {
       const r = await syncApi(`/v1/public/${encodeURIComponent(name)}`);
       state.snap = r.profile; state.goals = r.goals;
-      source = { kind: "sync", id: r.id, edit: links.byId(r.id)?.edit ?? null, public: true, picksAt: r.picksAt ?? null };
+      source = { kind: "sync", id: r.id, edit: links.byId(r.id)?.edit ?? null, public: true, picksAt: r.picksAt ?? null, updatedAt: r.updatedAt ?? null };
     }
     // Samples keep SAMPLE as their name (storeName, the sample drop-down and #sample= rely on it).
     if (name !== SAMPLE) name = state.snap.player?.name ?? name;
-    // Wealth tracking was removed; drop any old net-worth goals.
-    state.goals = (state.goals ?? []).filter((g) => g.type !== "wealth");
+    state.goals = withoutWealth(state.goals);
     state.goalsSeen = new Set(state.goals.map((g) => g.id));
     delete state.snap.wealth;
     state.raw = state.snap;
@@ -223,8 +230,11 @@ async function load(name, opts = {}) {
   state.source = source;
   state.viewAsVisitor = !!(opts.viewAsVisitor && source.edit);
   state.loadedAt = Date.now();
-  state.seed = 0;
-  state.excluded.clear();
+  // The same upload keeps its Shuffle and Swaps; a new upload or another profile starts over.
+  if (!sameUpload) {
+    state.seed = 0;
+    state.excluded.clear();
+  }
   state.picks = [];
   if (source.kind === "sync") {
     links.put({ id: source.id, edit: source.edit, name });
@@ -356,15 +366,42 @@ function flash(card) {
   setTimeout(() => card.classList.remove("focus"), 2600);
 }
 
-/** Uploaded profiles: fetch the latest when the player comes back to the tab. */
+/** Wealth tracking was removed; drop any old net-worth goals. */
+const withoutWealth = (goals) => (goals ?? []).filter((g) => g.type !== "wealth");
+
+/**
+ * Uploaded profiles: fetch the latest when the player comes back to the tab. If nothing changed,
+ * the page stays as it is; the same upload with other goals keeps its Shuffle and Swaps.
+ */
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && state.source?.kind === "sync" && Date.now() - (state.loadedAt ?? 0) > 60_000) {
     // Same link as before: keep the edit token, how the page was opened, and the owner's preview of
     // the visitor view (otherwise the owner's page would claim it came from a share link).
     const { id, edit, ownerViaShare } = state.source;
-    load(state.name, { id, edit, ownerViaShare, viewAsVisitor: state.viewAsVisitor });
+    load(state.name, { id, edit, ownerViaShare, viewAsVisitor: state.viewAsVisitor, refresh: true });
   }
 });
+
+/**
+ * The reply to a refresh (GET /v1/profile/:id) has nothing the page doesn't: the same upload,
+ * goals and public setting, and the same saved picks (a visitor's view comes with them).
+ */
+function unchangedUpload(r) {
+  const s = state.source;
+  return s?.kind === "sync" && r.id === s.id && r.updatedAt === s.updatedAt && r.public === s.public
+    && (r.picksAt ?? null) === s.picksAt && JSON.stringify(withoutWealth(r.goals)) === JSON.stringify(state.goals);
+}
+
+/** Nothing new: the cards stay put, and only "Uploaded … ago" moves on. */
+function keepUpload() {
+  state.loadedAt = Date.now();
+  renderSummary();
+}
+
+// Goal saves for uploaded profiles go one at a time, newest last (save-queue.js says why).
+const goalSaves = saveQueue(({ id, edit, body }) => syncApi(`/v1/goals/${encodeURIComponent(id)}`, {
+  method: "PUT", headers: { "Content-Type": "application/json", "X-Edit-Token": edit }, body,
+}));
 
 async function saveGoals() {
   if (state.name === SAMPLE) return localStorage.setItem(`tm.sampleGoals:${state.sampleType}`, JSON.stringify(state.goals));
@@ -373,16 +410,20 @@ async function saveGoals() {
     // `known`: every goal this page has seen, so the service keeps goals added meanwhile from the
     // RuneLite panel instead of this (older) list wiping them.
     for (const g of state.goals) state.goalsSeen.add(g.id);
+    const { id, edit } = state.source;
     const body = JSON.stringify({ goals: state.goals, known: [...state.goalsSeen] });
-    return syncApi(`/v1/goals/${encodeURIComponent(state.source.id)}`, {
-      method: "PUT", headers: { "Content-Type": "application/json", "X-Edit-Token": state.source.edit }, body,
-    }).then((r) => {
-      if (!Array.isArray(r?.goals) || r.goals.length === state.goals.length) return;
-      state.goals = r.goals;
-      for (const g of r.goals) state.goalsSeen.add(g.id);
-      renderGoals();
-      renderCards(true);
-    }).catch(() => alert("Couldn't save goals: the OSRS TaskMaster upload service didn't respond. Your change will be lost when you leave this page."));
+    const r = await goalSaves(id, { id, edit, body });
+    // Skipped or overtaken: a newer change was made meanwhile, and its own save follows.
+    if (!r.current) return;
+    if (r.error) return alert("Couldn't save goals: the OSRS TaskMaster upload service didn't respond. Your change will be lost when you leave this page.");
+    // Goals the service kept that this page hadn't seen (added from the RuneLite panel meanwhile).
+    const goals = r.reply?.goals;
+    if (state.source?.id !== id || !Array.isArray(goals) || goals.length === state.goals.length) return;
+    state.goals = goals;
+    for (const g of goals) state.goalsSeen.add(g.id);
+    renderGoals();
+    renderCards(true);
+    return;
   }
   if (!serverMode) return local.saveGoals(state.name, state.goals);
   await api(`/api/goals/${encodeURIComponent(state.name)}`, {
@@ -2285,7 +2326,8 @@ function readHash() {
     const p = new URLSearchParams(raw);
     return { id: p.get("id"), edit: p.get("edit"), focus: p.get("focus") };
   }
-  return { name: decodeURIComponent(raw) };
+  // A broken address (#%E0) opens the page as if it had none.
+  try { return { name: decodeURIComponent(raw) }; } catch { return {}; }
 }
 
 window.addEventListener("hashchange", () => {

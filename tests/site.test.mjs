@@ -94,3 +94,21 @@ test("site: the page only ever loads its own files", () => {
   assert.ok(links.length > 5);
   for (const a of links) assert.match(a, /rel="noopener noreferrer"/, a);
 });
+
+test("site: the Content-Security-Policy allows the page's own files and the upload service, nothing else", () => {
+  const meta = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
+  assert.ok(meta, "index.html has a Content-Security-Policy meta tag");
+  assert.ok(html.indexOf(meta[0]) < html.indexOf("<link"), "it comes before anything the page loads");
+  const csp = Object.fromEntries(meta[1].split(";").map((d) => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v]));
+  assert.deepEqual(csp["default-src"], ["'self'"]);
+  assert.deepEqual(csp["script-src"], ["'self'"], "no inline scripts or eval");
+  assert.deepEqual(csp["img-src"], ["'self'"], "icons are this site's own files");
+  assert.deepEqual(csp["style-src"], ["'self'", "'unsafe-inline'"]);
+  assert.deepEqual(csp["base-uri"], ["'none'"]);
+  // The upload service: every address config.js can pick, and no other site.
+  const service = [...scripts["config.js"].matchAll(/"(https?:\/\/[^"]+)"/g)].map((m) => m[1]);
+  assert.equal(service.length, 2, "config.js has the local and the live service address");
+  assert.deepEqual(csp["connect-src"], ["'self'", ...service]);
+  // Cards set style attributes, which 'unsafe-inline' allows; inline event handlers it doesn't.
+  assert.doesNotMatch(html + app, /\son[a-z]+="/, "an inline event handler (onclick=...) would be blocked");
+});
