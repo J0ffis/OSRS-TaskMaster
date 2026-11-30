@@ -168,7 +168,7 @@ function Start-Background($name, $dir, $arguments) {
 # --var: the websites that may use this local service. wrangler.toml lists only the live website
 # (it's what gets deployed); this adds the local ones. Same list as the "dev" script in
 # sync\package.json (sync\test\config.test.mjs checks they match).
-$Origins = "https://j0ffis.github.io,http://127.0.0.1:8787,http://localhost:8787,http://127.0.0.1:8790"
+$Origins = "https://tasks.taskmasterhq.app,https://j0ffis.github.io,http://127.0.0.1:8787,http://localhost:8787,http://127.0.0.1:8790"
 $service = Start-Background "upload-service" $Sync @("`"$wrangler`"", "dev", "--ip", "127.0.0.1", "--port", $ServicePort,
   "--local", "--persist-to", "`"$State`"", "--var", "ALLOWED_ORIGINS:$Origins", "--show-interactive-dev-session=false")
 $website = Start-Background "website" $Root @("`"$(Join-Path $PSScriptRoot 'serve-website.mjs')`"", $WebPort)

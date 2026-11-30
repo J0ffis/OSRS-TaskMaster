@@ -31,3 +31,10 @@ test("config: npm run dev and Test Auto-Upload.bat allow the same local websites
   assert.ok(list(dev).includes("http://127.0.0.1:8790"), "the one-click test's website");
   assert.ok(list(dev).includes("https://j0ffis.github.io"), "the end-to-end tests send this Origin");
 });
+
+test("config: the deployed service allows the website's own address and the older GitHub Pages one", () => {
+  const value = read("wrangler.toml").match(/^ALLOWED_ORIGINS = "([^"]*)"/m)?.[1];
+  assert.deepEqual(list(value), ["https://tasks.taskmasterhq.app", "https://j0ffis.github.io"]);
+  const dev = JSON.parse(read("package.json")).scripts.dev.match(/--var ALLOWED_ORIGINS:(\S+)/)?.[1];
+  assert.ok(list(dev).includes("https://tasks.taskmasterhq.app"), "local runs allow the live address too");
+});

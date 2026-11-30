@@ -15,7 +15,7 @@ progress gets to the website:
 |---|---|---|
 | Start with | **Start TaskMaster.bat** | **Test Auto-Upload.bat** |
 | Getting your progress to the website | Click **Copy my profile** in RuneLite, press **Ctrl+V** on the website | Nothing to do: it uploads by itself as you play |
-| Website | The live site, **https://j0ffis.github.io/OSRS-TaskMaster/** | A test copy on your PC, **http://127.0.0.1:8790/** |
+| Website | The live site, **https://tasks.taskmasterhq.app/** | A test copy on your PC, **http://127.0.0.1:8790/** |
 | Where your profile goes | Your PC and your browser only | Also a small test server on your PC (nothing leaves your PC) |
 | Extra setup the first time | Java | Java, plus Node.js and a few tools (about 85 MB more) |
 | Black window | Stays open while RuneLite runs, and closes with it | The same, and it also runs the test server |

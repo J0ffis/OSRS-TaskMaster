@@ -1,11 +1,11 @@
 <div align="center">
-  <a href="https://j0ffis.github.io/OSRS-TaskMaster/">
+  <a href="https://tasks.taskmasterhq.app/">
     <img src="web/icon.svg" alt="OSRS TaskMaster" width="96" height="96">
   </a>
   <h1>OSRS TaskMaster</h1>
   <p>Not sure what to grind next? Get three suggestions picked for your account.</p>
 
-  <a href="https://j0ffis.github.io/OSRS-TaskMaster/"><img src="https://img.shields.io/badge/Website-GitHub%20Pages-blue" alt="Website"></a>
+  <a href="https://tasks.taskmasterhq.app/"><img src="https://img.shields.io/badge/Website-GitHub%20Pages-blue" alt="Website"></a>
   <a href="plugin/LICENSE"><img src="https://img.shields.io/badge/Plugin%20license-BSD--2--Clause-green" alt="Plugin license: BSD-2-Clause"></a>
 </div>
 
