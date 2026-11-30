@@ -14,6 +14,7 @@ import net.runelite.client.config.Range;
 public interface TaskMasterConfig extends Config
 {
 	String GROUP = "osrstaskmaster";
+	/** The website the panel opens and links to. Fixed, like the upload service (not a setting). */
 	String DEFAULT_WEBSITE = "https://j0ffis.github.io/OSRS-TaskMaster/";
 	/** The OSRS TaskMaster upload service (sync/ in the project). Set when it's deployed. */
 	String DEFAULT_UPLOAD_SERVER = "https://osrs-taskmaster-sync.j0ffis.workers.dev";
@@ -26,17 +27,6 @@ public interface TaskMasterConfig extends Config
 	 * Test Auto-Upload.bat turns uploading on for its run whatever this says.
 	 */
 	boolean UPLOAD_LIVE = false;
-
-	@ConfigItem(
-		keyName = "websiteUrl",
-		name = "Website",
-		description = "Opened by the panel's Open website button.",
-		position = 1
-	)
-	default String websiteUrl()
-	{
-		return DEFAULT_WEBSITE;
-	}
 
 	@ConfigItem(
 		keyName = "autoSync",

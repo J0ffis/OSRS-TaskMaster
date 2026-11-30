@@ -99,7 +99,6 @@ browser, with your goals.
 
 ## Settings
 
-- **Website**: the page opened by *Open website*.
 - **Keep profile up to date**: refresh your profile on login and when your progress changes.
 - **Chat message when done**, **Pop-up when done**: the *Completed!* alerts above. Both on by
   default. Goal and suggestion alerts need Automatic upload, because that's how the plugin gets

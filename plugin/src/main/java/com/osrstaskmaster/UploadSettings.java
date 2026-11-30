@@ -40,9 +40,10 @@ class UploadSettings
 		return server.trim().replaceAll("/+$", "");
 	}
 
+	/** The website to open and link to. Fixed: only developer mode can point it elsewhere. */
 	String websiteUrl()
 	{
-		return launchWebsite.isEmpty() ? config.websiteUrl().trim() : launchWebsite;
+		return launchWebsite.isEmpty() ? TaskMasterConfig.DEFAULT_WEBSITE : launchWebsite;
 	}
 
 	/** Automatic upload: switched on in settings, or for this run by Test Auto-Upload.bat. */

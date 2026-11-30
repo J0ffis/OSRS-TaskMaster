@@ -30,4 +30,26 @@ when the plugin is stable:
   [Going live](../README.md#going-live-one-switch). Submitting with it off is fine too; it then
   needs a later plugin update to switch on.
 - Automatic upload is the reason `runelite-plugin.properties` carries a `warning`: it's off by
-  default, and the warning tells players what's sent if they switch it on.
+  default, and the warning tells players what's sent if they switch it on. Keep the warning, the
+  plugin README's "What is sent" and the option texts in step with what the plugin sends.
+
+## What the plugin already follows
+
+The Hub's rules (the wiki's *Rejected or Rolled Back Features*, *Plugin Hub Review* and the
+plugin-hub README) are checked against the plugin like this:
+
+- **Build:** `build=standard` in `runelite-plugin.properties`, so the Hub uses its own
+  `build.gradle`. The dependencies are only RuneLite's own (client, Lombok 1.18.30, JUnit 4.12,
+  jshell), exactly the Hub's example plugin; Java 11.
+- **Files:** the plugin's own folder through `Plugin.getPluginDirectory()` and RuneLite's
+  `Filepath` (`internalName = "TaskMaster"`, and `legacyDataDirectory` moves the folder older
+  versions made). No `java.io` file code, no `Filepath.Unchecked` (not even in tests: the Hub
+  says it stops automatic review).
+- **Network:** only RuneLite's injected `OkHttpClient` and `Gson`. The upload service's address
+  and the website's address are fixed constants; only RuneLite's developer mode (which
+  `Test Auto-Upload.bat` uses) can point them elsewhere.
+- **Not used:** reflection, subprocesses, `LinkBrowser.open`, `Thread.sleep`, `menuAction`,
+  `runScript`, `hopToWorld`, other players' data, menu entries or interface changes.
+- **What is sent:** the warning and the README say it. The raw account hash never leaves
+  RuneLite: public profiles send a one-way tag. Public profiles are unverified and say so, with a
+  report link, and `sync/README.md` explains the takedown.
