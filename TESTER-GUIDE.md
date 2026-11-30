@@ -41,17 +41,13 @@ isn't live for everyone yet, which is why it only works through **Test Auto-Uplo
    - **Java:** if it asks to download Java, type **Y** and press Enter. This is a private copy
      (about 190 MB) that only TaskMaster uses. It doesn't install anything system-wide or need
      admin rights, and it's checked against the checksum its publisher lists before it's used.
-   - **Login:** if you have a **Jagex account** (you log in through the Jagex Launcher), follow
-     the steps it shows once:
-     1. Open the Start menu and search for **RuneLite (configure)**.
-     2. In **Client arguments**, type `--insecure-write-credentials` and click **Save**.
-     3. Open the **Jagex Launcher**, play RuneLite as normal until you're logged in, then close it.
-     4. Open **RuneLite (configure)** again, clear **Client arguments**, and click **Save**.
-     5. Go back to the black window and press **Enter**.
-
-     If you log in with an email and password instead, type **S** and press Enter to skip this.
 4. A separate copy of RuneLite starts. **The first start takes a few minutes** while it
    downloads; later starts are quicker. Setup is skipped from then on.
+5. **Jagex account?** Log in inside that RuneLite window, with RuneLite's own Jagex login:
+   click the **Jagex Accounts** icon on the right-hand sidebar (if it isn't there, turn on the **Jagex Auth** plugin in the wrench menu), click **Add Jagex Account**, sign in
+   in the window that pops up, pick your character, then click **Play Now**. You only add the
+   account once; next time just pick your character and click **Play Now**. If you log in with
+   an email and password, log in as usual.
 
 ## 3. Copy and paste (Start TaskMaster.bat)
 
@@ -88,7 +84,7 @@ only; nothing is sent anywhere else just yet.
 1. Close RuneLite if it's open. Double-click **Test Auto-Upload.bat** in the extracted folder.
 2. The first time, it asks to download **Node.js**: type **Y** and press Enter. Like Java, it's a
    private copy (about 35 MB) that doesn't install anything system-wide. It then installs a few
-   more tools (about 50 MB), which takes a minute or two. Java and the Jagex login step work as in
+   more tools (about 50 MB), which takes a minute or two. Java and the Jagex login work as in
    [First start](#2-first-start-both-ways).
 3. It starts a small test server in the background (up to a minute the first time). The black
    window then shows *Upload service: http://127.0.0.1:8789* and *Website: http://127.0.0.1:8790/*.
@@ -158,16 +154,16 @@ again.
   Ironman, each with its own levels and progress. A link like `.../#sample=hcim` opens a
   particular one.
 
-## About the Jagex login step
+## About the Jagex login
 
-The one-time login step saves your RuneLite login session in a file on your PC
-(`%USERPROFILE%\.runelite\credentials.properties`), so this test version of RuneLite can log you
-in without the Jagex Launcher. Treat that file like a password: don't share it or send it to
-anyone. When you're done testing, delete it with **Forget TaskMaster login.bat**.
+The test RuneLite signs in with RuneLite's own Jagex login (the **Jagex auth** panel). TaskMaster
+doesn't read, copy or send your login. Earlier versions of these steps saved a login file on your
+PC in plain text (`%USERPROFILE%\.runelite\credentials.properties`). If you did that, delete it
+with **Forget TaskMaster login.bat**; RuneLite recommends this too.
 
 ## Removing it
 
-- Double-click **Forget TaskMaster login.bat** to delete the saved Jagex login.
+- If you have the old login file, double-click **Forget TaskMaster login.bat** to delete it.
 - On the website: **Update profile** → **Remove this profile from this browser**.
 - If you tried Automatic upload: **Delete my uploaded data** in the panel first (while
   **Test Auto-Upload.bat** is running).

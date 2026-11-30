@@ -110,7 +110,7 @@ full list of what the plugin reads is in [docs/data-sources.md](docs/data-source
 - `docs/` – reference notes: [how suggestions work](docs/how-suggestions-work.md) (start here
   to tune them), [what the plugin reads](docs/data-sources.md), and
   [publishing to the Plugin Hub](docs/plugin-hub.md).
-- `Start TaskMaster.bat` / `Forget TaskMaster login.bat` – double-click entry points for testers.
+- `Start TaskMaster.bat` / `Forget TaskMaster login.bat` (deletes an old plain-text login file) – double-click entry points for testers.
 - `Test Auto-Upload.bat` – try Automatic upload on this PC (`scripts/Start-AutoUploadTest.ps1`).
 - `.editorconfig` / `.gitattributes` – formatting and line-ending rules, so every editor and
   checkout stays consistent.
@@ -130,8 +130,8 @@ full list of what the plugin reads is in [docs/data-sources.md](docs/data-source
 ```
 
 This runs `gradlew run` in `plugin/`, which starts RuneLite in developer mode with the plugin
-side-loaded. The first start takes a few minutes. Jagex accounts need the one-time login step
-described in the [tester guide](TESTER-GUIDE.md#2-first-start-both-ways).
+side-loaded. The first start takes a few minutes. Jagex accounts log in with RuneLite's own Jagex auth
+panel in that client (see the [tester guide](TESTER-GUIDE.md#2-first-start-both-ways)).
 
 ### Running the website
 
