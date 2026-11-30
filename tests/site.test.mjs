@@ -106,7 +106,9 @@ test("site: the Content-Security-Policy allows the page's own files and the uplo
   assert.deepEqual(csp["style-src"], ["'self'", "'unsafe-inline'"]);
   assert.deepEqual(csp["base-uri"], ["'none'"]);
   // The upload service: every address config.js can pick, and no other site.
-  const service = [...scripts["config.js"].matchAll(/"(https?:\/\/[^"]+)"/g)].map((m) => m[1]);
+  // (Only the SYNC_API line: REPORT_URL is a link people click, not somewhere the page connects to.)
+  const syncLine = scripts["config.js"].split(/\r?\n/).filter((l) => l.includes("SYNC_API =")).join("\n");
+  const service = [...syncLine.matchAll(/"(https?:\/\/[^"]+)"/g)].map((m) => m[1]);
   assert.equal(service.length, 2, "config.js has the local and the live service address");
   assert.deepEqual(csp["connect-src"], ["'self'", ...service]);
   // Cards set style attributes, which 'unsafe-inline' allows; inline event handlers it doesn't.
