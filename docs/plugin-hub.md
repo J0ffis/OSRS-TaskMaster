@@ -4,21 +4,36 @@
 (BSD-2-Clause), `icon.png` (48×72) and a player-facing `README.md`.
 
 The Hub only builds plugins from their own repository, with the Gradle project at the root. So
-when the plugin is stable:
+`plugin/` is kept as a standalone repository next to this one (`C:\Git\OSRS-TaskMaster-plugin`),
+made from `plugin/` and its history by a script:
 
-1. Create an empty GitHub repository, for example `J0ffis/osrs-taskmaster-plugin`.
-2. Copy `plugin/` into it with its history:
+```powershell
+.\scripts\Sync-PluginRepo.ps1            # create the standalone repository, or bring it up to date
+```
+
+It is repeatable and only ever adds new commits on top (a fast-forward), so plugin changes are
+made here, as usual, and the script is run again; nothing is committed in the standalone copy. It
+doesn't push unless you pass `-Push`, and it prints the Hub entry below with the current commit.
+
+To publish for the first time:
+
+1. Create an empty GitHub repository, for example `J0ffis/osrs-taskmaster-plugin` (public, no
+   README or licence: the standalone repository already has them).
+2. Add it as the remote and push:
    ```powershell
-   git subtree split --prefix plugin -b plugin-hub
-   git push https://github.com/J0ffis/osrs-taskmaster-plugin.git plugin-hub:main
+   git -C C:\Git\OSRS-TaskMaster-plugin remote add origin https://github.com/J0ffis/osrs-taskmaster-plugin.git
+   .\scripts\Sync-PluginRepo.ps1 -Push
    ```
-3. Fork `runelite/plugin-hub` and add a file `plugins/osrs-taskmaster` containing:
+3. Fork `runelite/plugin-hub` and add a file `plugins/osrs-taskmaster` (the script prints it):
    ```
    repository=https://github.com/J0ffis/osrs-taskmaster-plugin.git
-   commit=<full commit hash from step 2>
+   commit=<full commit hash the script prints>
+   warning=<the warning from runelite-plugin.properties, one line>
    ```
+   The Hub shows `warning` before install for plugins that talk to a third-party server; other
+   plugins' entries keep it in this file, so keep both copies the same.
 4. Open a pull request and answer the reviewers. Each later plugin update is a new pull request
-   with a new commit hash.
+   with a new commit hash (run the script, then change `commit=`).
 
 ## Before submitting
 

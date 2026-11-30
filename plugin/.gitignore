@@ -1,0 +1,10 @@
+# Build output and local tooling. (This folder is also published on its own as the Plugin Hub
+# repository, where the project's top-level .gitignore does not exist.)
+build/
+.gradle/
+out/
+.idea/
+.vscode/
+*.iml
+*.log
+Thumbs.db
