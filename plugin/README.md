@@ -38,7 +38,7 @@ The latest profile is also saved on your PC in `.runelite/plugin-data/TaskMaster
 > **Not live yet.** The upload server isn't running for everyone yet, so leave this setting off
 > and use copy and paste. Testers can try it with `Test Auto-Upload.bat` from the project
 > download, which runs a test server on their own PC and switches this on for that run only
-> (see the [tester guide](../TESTER-GUIDE.md#4-automatic-upload-test-auto-uploadbat)).
+> (see the [tester guide](https://github.com/J0ffis/OSRS-TaskMaster/blob/main/TESTER-GUIDE.md#4-automatic-upload-test-auto-uploadbat)).
 
 Rather not copy and paste? Switch on **Automatic upload** in the plugin's settings. Your profile
 then uploads on login, as you play, and once more when you log out or hop worlds, and
