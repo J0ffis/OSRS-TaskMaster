@@ -83,10 +83,12 @@ test("launchers: Start TaskMaster uploads to the plugin's real service and opens
 });
 
 test("launchers: Start TaskMaster still works with the service down (copy and paste never needs it)", () => {
-  const script = read("scripts/Start-LiveTaskMaster.ps1");
+  // Line endings differ between checkouts (LF in one, CRLF in another): compare on LF only.
+  const script = read("scripts/Start-LiveTaskMaster.ps1").replace(/\r\n/g, "\n");
   assert.match(script, /\$Offline = \$false/);
   assert.match(script, /Carry on without Automatic upload\?/);
   // Offline: no upload address is passed, so the client runs as saved and the paste hint is shown.
-  const online = script.slice(script.indexOf("if (-not $Offline) {\n  $core.NoBrowser"));
-  assert.ok(online.includes("$core.GradleArgs"), "the upload address is only passed when the service answered");
+  const start = script.indexOf("if (-not $Offline) {\n  $core.NoBrowser");
+  assert.ok(start >= 0, "the upload settings are only set when the service answered");
+  assert.ok(script.slice(start).includes("$core.GradleArgs"), "the upload address is only passed when the service answered");
 });
