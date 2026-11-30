@@ -250,9 +250,12 @@ To be kind to the wiki, stick to the default and use the other modes only when y
 
 Use `-Full` when existing drop rates have changed, for example after a drop table rework,
 since the default never re-checks items it already has. The website only ever reads the local
-file. Effort is estimated as (1 ÷ chance per attempt) × minutes per attempt, using
-`MINUTES_PER_ATTEMPT` and `EFFORT_HOURS` in `web/knowledge-base.js`; fixed rules there
-(guaranteed rewards, raids, duplicate protection and so on) take priority over the rates.
+file. Effort is estimated as (1 ÷ chance per attempt) ÷ attempts per hour, using the kill rates
+the wiki's money making guides assume (`WIKI_ATTEMPTS_PER_HOUR` in `web/knowledge-base.js`; bosses
+without one use `MINUTES_PER_ATTEMPT`, shown to players as a rough guess) and `EFFORT_HOURS`;
+fixed rules there (guaranteed rewards, raids, duplicate protection and so on) take priority over
+the rates. See [how suggestions work](docs/how-suggestions-work.md#effort-tiers) for where each
+time shown comes from.
 
 ### Quest requirements
 

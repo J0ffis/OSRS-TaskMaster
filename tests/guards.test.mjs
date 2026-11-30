@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { candidates, profileIssues, xpForLevel, STYLE_EFFORT } from "../web/recommender.js";
+import { candidates, profileIssues, slayerTask, xpForLevel, STYLE_EFFORT } from "../web/recommender.js";
 import { CATEGORIES } from "../web/recommender.js";
 import { loadDropRates, sampleAccount, sampleGoals, SAMPLE_IDS, fullAccount, FULL_GOALS } from "./test-account.mjs";
 
@@ -35,6 +35,30 @@ for (const [name, snap, goals] of ACCOUNTS) {
     }
   });
 }
+
+// The standing rule for numbers shown to players: a time says where it comes from, the OSRS Wiki
+// (drop rates, money making guides' kill rates, training guides) or TaskMaster's rough guess.
+const TIME = /\b\d[\d,]*(?:–\d[\d,]*)?\s*(?:hours?|minutes?|min|h)\b|under an hour|under 5 minutes/;
+const SOURCE = /OSRS Wiki|rough guess/;
+test("every time shown on a card says where it comes from: the OSRS Wiki or a rough guess", () => {
+  for (const [name, snap, goals] of ACCOUNTS) {
+    let wiki = 0, guess = 0;
+    for (const c of candidates(snap, goals, ALL_CONTENT)) {
+      // The card's own lines (`why`), not its detail: a task's detail is the game's text ("in less
+      // than 30 minutes").
+      const texts = c.why.filter(Boolean);
+      if (texts.some((t) => TIME.test(t))) assert.ok(texts.some((t) => SOURCE.test(t)), `${name}: ${c.id} shows a time without its source: ${texts.join(" | ")}`);
+      // Log and pet cards carry an estimate for Fastest logs first, flagged when it's a guess.
+      if (c.hours != null && (c.category === "clog" || c.category === "pets")) {
+        assert.equal(typeof c.timeGuess, "boolean", `${name}: ${c.id} says whether its time is a guess`);
+        c.timeGuess ? guess++ : wiki++;
+      }
+    }
+    assert.ok(wiki > 0 && guess > 0, `${name}: some log times come from the wiki (${wiki}) and some are guesses (${guess})`);
+    const slayer = slayerTask(snap, goals);
+    if (slayer?.detail) assert.match(slayer.detail, SOURCE, `${name}: the Slayer card's time`);
+  }
+});
 
 test("profile issues: none for real-shaped profiles", () => {
   for (const [name, snap] of ACCOUNTS) assert.deepEqual(profileIssues(snap), [], name);

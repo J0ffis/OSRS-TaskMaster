@@ -146,7 +146,8 @@ again.
   **Also include**. Wilderness tasks are marked **☠ Wilderness: PvP risk**: other players can
   attack you there, and you can lose what you carry.
 - Hunting collection log slots? Turn on **Fastest logs first** under the category chips: log and
-  pet cards then come quickest first, each with a rough time ("~12 h"), and Shuffle moves on to
+  pet cards then come quickest first, each with a rough time ("~12 h", or "~12 h (guess)" where
+  the OSRS Wiki gives nothing to work it out from), and Shuffle moves on to
   the next quickest. Switch off the other categories to see only log cards. With Automatic
   upload, the RuneLite panel's list then also offers **Collection log**: just your log and pet
   slots, quickest first.

@@ -145,11 +145,12 @@ test("kill-count tasks say how long the kills left take, and are never a lower t
   assert.ok(zulrah.length, "the test account has a Zulrah kill-count task");
   for (const c of zulrah) {
     const need = +c.detail.match(/(\d[\d,]*) times/)[1].replace(/,/g, "");
-    const line = c.why.find((w) => w.startsWith("About "));
+    const line = c.why.find((w) => / kills? left/.test(w));
     if (need <= 10) { assert.equal(line, undefined, `${c.title}: kills already done`); continue; }
     assert.ok(line, `${c.title} has a time estimate`);
-    assert.match(line, new RegExp(`for the ${need - 10} kills left \\(2 min each\\)`));
-    const hours = (need - 10) * 2 / 60;
+    // The OSRS Wiki's Zulrah money making guide assumes 20 kills an hour.
+    assert.match(line, new RegExp(`for the ${need - 10} kills left at 20 kills an hour \\(OSRS Wiki money making guide\\)$`));
+    const hours = (need - 10) / 20;
     if (hours > 20) assert.equal(c.effort, "Long", `${c.title}: ${hours} h is a long haul`);
     else if (hours > 3) assert.notEqual(c.effort, "Quick", `${c.title}: ${hours} h isn't a quick win`);
   }

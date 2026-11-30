@@ -63,9 +63,6 @@ export const DIARIES = {
   "Wilderness": { reward: "Wilderness sword", weight: 5, highlight: "Fountain of Rune teleports and Wilderness perks." },
 };
 
-// Rough total level where a diary tier is usually within reach.
-export const DIARY_TIER_TOTAL = { easy: 0, medium: 750, hard: 1300, elite: 1750 };
-
 // Combat achievement points per task tier.
 export const CA_TIER_POINTS = { Easy: 1, Medium: 2, Hard: 3, Elite: 4, Master: 5, Grandmaster: 6 };
 export const CA_TIERS = ["Easy", "Medium", "Hard", "Elite", "Master", "Grandmaster"];
@@ -219,36 +216,91 @@ export const CLUE_PAGE_BASE = {
   "Scroll Cases": 1,
 };
 
-// ---- Drop rates -> effort ---------------------------------------------------------------
-// Drop rates come from web/data/drop-rates.json (a one-off OSRS Wiki snapshot). Effort is
-// expected hours = attempts needed / attempts per hour. These are typical minutes per kill or
-// per run for a reasonably geared player; adjust to taste. Barrows and Moons assume a full run.
+// ---- Drop rates -> time -------------------------------------------------------------------
+// Drop rates come from web/data/drop-rates.json (a one-off OSRS Wiki snapshot). Expected hours =
+// attempts needed / attempts per hour, where an attempt is one roll at the drop: a kill, chest,
+// raid or completion.
+//
+// Attempts per hour, as the OSRS Wiki's money making guides state them ("The profit rate assumes
+// 20 kills per hour"), read 2026-11-29. `rate` is [slowest, fastest] where the wiki has guides for
+// several setups (gear, team size, mode), else one number; cards show both ends. `guide` is the
+// page under "Money making guide/", `unit` what is counted (kills unless named). Shown to players
+// with "OSRS Wiki" as the source. Left out on purpose: obsolete guides, and guides whose count
+// isn't one drop roll (Moons of Peril's "kills" don't say whether a kill is one moon or a run;
+// Doom of Mokhaiotl and the Fortis Colosseum count completions of several waves or delves).
+export const WIKI_ATTEMPTS_PER_HOUR = {
+  "Abyssal Sire": { rate: [39], guide: "Killing the Abyssal Sire" },
+  "Alchemical Hydra": { rate: [25], guide: "Killing the Alchemical Hydra" },
+  "Amoxliatl": { rate: [40], guide: "Killing Amoxliatl" },
+  "Araxxor": { rate: [46], guide: "Killing Araxxor" },
+  "Barrows Chests": { rate: [12], unit: "chests", guide: "Barrows" },
+  "Bryophyta": { rate: [1.1], guide: "Killing Bryophyta (free-to-play)" }, // with getting each mossy key
+  "Callisto and Artio": { rate: [25], guide: "Killing Callisto" },
+  "Cerberus": { rate: [50], guide: "Killing Cerberus" },
+  "Chaos Elemental": { rate: [60], guide: "Killing Chaos Elemental" },
+  "Chaos Fanatic": { rate: [60], guide: "Killing the Chaos Fanatic" },
+  "Commander Zilyana": { rate: [27], guide: "Killing Commander Zilyana" },
+  "Corporeal Beast": { rate: [10], guide: "Killing the Corporeal Beast" },
+  "Crazy Archaeologist": { rate: [27], guide: "Killing the Crazy archaeologist" },
+  "Dagannoth Kings": { rate: [25], guide: "Killing Dagannoth Kings (Solo tribrid)" }, // per king
+  "Duke Sucellus": { rate: [34], guide: "Killing Duke Sucellus" },
+  "General Graardor": { rate: [27], guide: "Killing General Graardor" },
+  "Giant Mole": { rate: [50, 85], guide: "Killing the Giant Mole" }, // Dharok's 50, Twisted bow 85
+  "Grotesque Guardians": { rate: [24], guide: "Killing the Grotesque Guardians" },
+  "The Hueycoatl": { rate: [7], guide: "Killing Hueycoatl (Solo)" },
+  "Kalphite Queen": { rate: [22], guide: "Killing the Kalphite Queen" },
+  "King Black Dragon": { rate: [30], guide: "Killing the King Black Dragon" },
+  "Kraken": { rate: [60], guide: "Killing the Kraken" },
+  "Kree'arra": { rate: [27], guide: "Killing Kree'arra" },
+  "K'ril Tsutsaroth": { rate: [26], guide: "Killing K'ril Tsutsaroth" },
+  "The Leviathan": { rate: [24], guide: "Killing The Leviathan" },
+  "The Mad Angel": { rate: [40], guide: "Killing the Mad Angel" },
+  "Maggot King": { rate: [20, 25], guide: "Killing the Maggot King" }, // ranged 20, max gear 25
+  "Nex": { rate: [6.5, 10], guide: "Killing Nex" }, // duo 6.5, five-man team 10
+  "The Nightmare": { rate: [9.5, 12], guide: "Killing The Nightmare" }, // Phosani's 9.5, five-man 12
+  "Phantom Muspah": { rate: [25], guide: "Killing Phantom Muspah (Twisted bow)" },
+  "Royal Titans": { rate: [48], guide: "Looting Branda the Fire Queen" },
+  "Sarachnis": { rate: [30], guide: "Killing Sarachnis" },
+  "Scorpia": { rate: [72], guide: "Killing Scorpia" },
+  "Scurrius": { rate: [40], guide: "Killing Scurrius" },
+  "The Gauntlet": { rate: [6, 7], unit: "completions", guide: "Completing The Gauntlet" }, // Corrupted 6, normal 7
+  "Thermonuclear Smoke Devil": { rate: [80], guide: "Killing the Thermonuclear smoke devil" },
+  "Vardorvis": { rate: [32], guide: "Killing Vardorvis" },
+  "Venenatis and Spindel": { rate: [26], guide: "Killing Venenatis" },
+  "Vet'ion and Calvar'ion": { rate: [37], guide: "Killing Vet'ion" },
+  "Vorkath": { rate: [22, 30], guide: "Killing Vorkath" }, // blowpipe 22, dragon hunter crossbow or lance 30
+  "The Whisperer": { rate: [20], guide: "Killing The Whisperer" },
+  "Yama": { rate: [10, 11], guide: "Killing Yama" }, // solo 10, duo 11
+  "Zalcano": { rate: [48], guide: "Killing Zalcano" },
+  "Zulrah": { rate: [20], guide: "Killing Zulrah" },
+  // Raids, one chest each.
+  "Chambers of Xeric": { rate: [1.7, 3], unit: "raids", guide: "Chambers of Xeric" }, // Challenge Mode 1.7, normal 3
+  "Theatre of Blood": { rate: [3], unit: "raids", guide: "Theatre of Blood" }, // trios
+  "Tombs of Amascut": { rate: [1.5, 1.75], unit: "raids", guide: "Tombs of Amascut" }, // solo, 450 to Expert
+  "The Fractured Archive": { rate: [3], unit: "completions", guide: "The Fractured Archive (Trio)" },
+};
+// No wiki figure for these: no money making guide states a rate, or its count isn't one drop roll
+// (see above). TaskMaster's own rough minutes per kill or run, shown to players as a rough guess.
 export const MINUTES_PER_ATTEMPT = {
-  "Abyssal Sire": 2.5, "Alchemical Hydra": 2, "Amoxliatl": 1.5, "Araxxor": 2, "Barrows Chests": 5,
-  "Bryophyta": 1.5, "Callisto and Artio": 2, "Cerberus": 1.5, "Chaos Elemental": 1.5, "Chaos Fanatic": 1,
-  "Commander Zilyana": 2, "Crazy Archaeologist": 1, "Dagannoth Kings": 2, "Deranged Archaeologist": 1,
-  "Duke Sucellus": 2.5, "General Graardor": 2, "Giant Mole": 1.5, "Grotesque Guardians": 2,
-  "Hespori": 3, "The Hueycoatl": 4, "Kalphite Queen": 3, "King Black Dragon": 1.5, "Kraken": 0.75,
-  "Kree'arra": 2, "K'ril Tsutsaroth": 2, "The Leviathan": 2.5, "Moons of Peril": 5, "Obor": 1.5,
-  "Phantom Muspah": 2.5, "Royal Titans": 1.5, "Sarachnis": 1.5, "Scorpia": 1.5, "Scurrius": 1,
-  "Skotizo": 3, "Tempoross": 7, "Thermonuclear Smoke Devil": 0.75, "The Gauntlet": 7, "Vardorvis": 2.5,
-  "Venenatis and Spindel": 2, "Vet'ion and Calvar'ion": 2, "Vorkath": 2, "The Whisperer": 3,
-  "Wintertodt": 6, "Yama": 4, "Zalcano": 4, "Zulrah": 2,
+  "Deranged Archaeologist": 1, "Hespori": 3, "Moons of Peril": 5, "Obor": 1.5, "Skotizo": 3,
+  "Tempoross": 7, "Wintertodt": 6,
   "Random Events": 60, // one random event roughly every hour of play
 };
 // Wiki sources that are a second roll or a reward table rather than a kill. `page` links the
-// source to its collection log page, `perAttempt` is the chance of reaching that table per
-// kill, and `minutes` overrides minutes per roll.
+// source to its collection log page, `perAttempt` is the chance of reaching that table per kill,
+// and `perHour` + `guide` + `unit` give the rolls per hour as a money making guide states them.
 export const SOURCE_RULES = {
   "Unsired": { page: "Abyssal Sire", perAttempt: 1 / 100 },
-  "Reward pool": { page: "Tempoross", minutes: 1.2 },
+  // One reward pool roll per reward permit.
+  "Reward pool": { page: "Tempoross", perHour: 60, unit: "permits", guide: "Subduing Tempoross" },
 };
-// Used when a page isn't listed above.
+// Rough guesses, by collection log tab, for pages in neither table (shown as a rough guess).
 export const TAB_MINUTES = { Bosses: 2.5, Raids: 30, Clues: 10, Minigames: 10, Other: 1 };
 // Expected hours at or under these limits count as Quick / Balanced; anything longer is a Long haul.
 export const EFFORT_HOURS = { Quick: 3, Medium: 20 };
-// Typical hours for a collection log item with no drop rate to go on, by its effort tier. Only
-// used to put log cards in order under "Fastest logs first"; never shown as a time on its own.
+// Rough guesses for a collection log item with no drop rate to go on (shop and guaranteed
+// rewards, kill-count ranks), by its effort tier. They order log cards under "Fastest logs first"
+// and are shown there as a rough guess.
 export const EFFORT_FALLBACK_HOURS = { Quick: 1.5, Medium: 10, Long: 60 };
 
 // ---- Opt-in content --------------------------------------------------------------------
@@ -292,9 +344,11 @@ export const CONTENT_REQS = [
 ];
 
 // ---- Slayer task speed -------------------------------------------------------------------
-// Rough kills per hour for a mid-to-high level account using standard methods (no cannon or
-// barraging), keyed by task name in lower case. Rough guides only: they set the card's effort tier
-// and time estimate. Unlisted tasks use the defaults.
+// TaskMaster's rough guesses of kills per hour for a mid-to-high level account using standard
+// methods (no cannon or barraging), keyed by task name in lower case: the wiki states no such
+// rate per task. They set the Slayer card's effort tier, and its time is shown as a rough guess.
+// Boss tasks with a wiki rate (WIKI_ATTEMPTS_PER_HOUR) use that instead. Unlisted tasks use the
+// defaults.
 export const SLAYER_KILLS_PER_HOUR = {
   "aberrant spectres": 120, "abyssal demons": 120, "adamant dragons": 40, "ankou": 150, "araxytes": 150,
   "aviansies": 100, "bandits": 200, "banshees": 250, "basilisks": 150, "bats": 300, "bears": 200,

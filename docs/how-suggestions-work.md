@@ -41,11 +41,13 @@ on its own. **Shuffle** and **Swap** move on to the next quickest, since cards a
 skipped. Each log card shows its estimate (for example "~12 h"). Switch off the other categories to
 see only log cards.
 
-The estimate (`hours` on each suggestion) comes from the wiki drop rate and `MINUTES_PER_ATTEMPT`
-where there is one, otherwise from `EFFORT_FALLBACK_HOURS` for the item's tier. "Complete the log"
-adds up its missing items, and "any missing piece" takes the quickest one. An estimate is never
-shown below its tier's lower limit in `EFFORT_HOURS` ("20+ h" on a Long haul): ties there are
-ordered by the raw drop-rate time.
+The estimate (`hours` on each suggestion) comes from the wiki drop rate and the kill rate the
+wiki's money making guide for that boss assumes (see below). Where either is missing, it's
+TaskMaster's rough guess (`MINUTES_PER_ATTEMPT`, `TAB_MINUTES`, `EFFORT_FALLBACK_HOURS`), and the
+card says so: "~12 h (guess)", with a tooltip explaining it (`timeGuess` on the suggestion).
+"Complete the log" adds up its missing items (a guess if any of them is), and "any missing piece"
+takes the quickest one. An estimate is never shown below its tier's lower limit in `EFFORT_HOURS`
+("20+ h" on a Long haul, a guess too): ties there are ordered by the raw drop-rate time.
 
 With Automatic upload, the setting travels with your picks: the RuneLite panel lists log and pet
 rows in the same order with their estimate (each pick's `est`), plus a **Collection log** list
@@ -90,12 +92,25 @@ Week-long ones come back by themselves. Goal cards don't have it: remove the goa
 | `Challenge` | Challenge card | A huge collection log page, weeks to months. Shown on its own, never among the regular picks |
 
 For collection log items the tier comes from the drop rate: expected hours =
-(1 ÷ chance per kill) × minutes per kill. Kill-count combat achievements ("Kill Vorkath 50
-times") show the time for the kills left (kills left × minutes per kill), and their tier is the
-harder of the task's own tier and that time. The hour limits are `EFFORT_HOURS`; the minutes are
-`MINUTES_PER_ATTEMPT` (per boss) and `TAB_MINUTES` (fallback per collection log tab). Fixed rules
-in `PAGE_EFFORT`, `MONSTER_EFFORT` and `ITEM_EFFORT` win over the maths, for things like the Fire
-cape or team content.
+(1 ÷ chance per kill) ÷ kills per hour. Kill-count combat achievements ("Kill Vorkath 50
+times") show the time for the kills left, and their tier is the harder of the task's own tier and
+that time. The hour limits are `EFFORT_HOURS`.
+
+Every time a player sees says where it comes from:
+- **OSRS Wiki:** `WIKI_ATTEMPTS_PER_HOUR` holds the kills (or chests, raids, completions) per
+  hour that each boss's money making guide states its profit assumes, read 2026-11-29, with the
+  guide's name. Where the wiki has guides for several setups it's a range ("about 4–6 hours at
+  22–30 kills an hour, by setup (OSRS Wiki money making guide)").
+- **TaskMaster's rough guess:** bosses with no such figure (`MINUTES_PER_ATTEMPT`), the per-tab
+  fallback (`TAB_MINUTES`), items with no drop rate (`EFFORT_FALLBACK_HOURS`) and Slayer tasks
+  (`SLAYER_KILLS_PER_HOUR`, except boss tasks with a wiki rate). These read "roughly 12 hours
+  (TaskMaster's rough guess: 2 min each)".
+
+Fixed rules in `PAGE_EFFORT`, `MONSTER_EFFORT` and `ITEM_EFFORT` win over the maths, for things
+like the Fire cape or team content.
+
+Diary cards say which of the tier's requirements (from the wiki, `DIARY_REQS`) are still missing.
+A tier you meet, or are within two small gaps of (as Within reach counts it), ranks higher.
 
 Level cards ("Train Cooking to 70") show a time range when the skill has rates in `XP_RATES`:
 XP/hour ranges for one mainstream method per level band, copied from the OSRS Wiki's training
@@ -247,7 +262,9 @@ Most changes only need [`web/knowledge-base.js`](../web/knowledge-base.js), whic
   snapshot, `web/data/quest-reqs.json`, isn't loaded), and `weight` is how important it is
   (about 3–10).
 - **Make a collection log page feel easier:** add it to `CLOG_EASE` with a bonus score.
-- **A boss is slower or faster than assumed:** change its minutes in `MINUTES_PER_ATTEMPT`.
+- **A boss is slower or faster than assumed:** if its wiki money making guide states a new rate,
+  update `WIKI_ATTEMPTS_PER_HOUR` (with the guide and the date read). Change `MINUTES_PER_ATTEMPT`
+  only for bosses the wiki gives no rate for: those times show as rough guesses.
 - **Hide content until a requirement is met:** add a line to `CONTENT_REQS`.
 
 After an edit, reload the page. With **Load sample data** you can check the result without a

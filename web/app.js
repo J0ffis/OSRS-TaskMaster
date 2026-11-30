@@ -1251,14 +1251,22 @@ function cardHTML(c, i) {
 /** Under "Fastest logs first", the rough time a log or pet card takes, so the order makes sense. */
 function estHTML(c) {
   const text = estText(c);
-  return text ? `<span class="est" title="Rough time on average, from drop rates where known: what Fastest logs first orders by">${esc(text)}</span>` : "";
+  const tip = c.timeGuess
+    ? "TaskMaster's rough guess: the OSRS Wiki gives no drop rate or kill rate to work it out from. What Fastest logs first orders by"
+    : "Average time from the OSRS Wiki's drop rates and the kill rates its money making guides assume. What Fastest logs first orders by";
+  return text ? `<span class="est" title="${tip}">${esc(text)}</span>` : "";
 }
-/** "~12 h", "20+ h" or "under 1 h" for a log or pet suggestion under Fastest logs first, else null. */
+/**
+ * "~12 h", "20+ h" or "under 1 h" for a log or pet suggestion under Fastest logs first, with
+ * " (guess)" when it's TaskMaster's rough guess rather than worked out from the wiki; else null.
+ * The RuneLite panel shows the same text.
+ */
 function estText(c) {
   if (!state.fastest || c.hours == null || !HUNT_CATEGORIES.has(c.category)) return null;
   const h = c.hours;
   // At its tier's floor (the drop rates alone say quicker): "20+ h" rather than a precise-looking number.
-  return c.hoursRaw < h ? `${fmtHours(h)}+ h` : h < 1 ? "under 1 h" : `~${fmtHours(h)} h`;
+  const text = c.hoursRaw < h ? `${fmtHours(h)}+ h` : h < 1 ? "under 1 h" : `~${fmtHours(h)} h`;
+  return c.timeGuess ? `${text} (guess)` : text;
 }
 const fmtHours = (h) => Math.round(h).toLocaleString();
 

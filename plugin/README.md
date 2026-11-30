@@ -56,7 +56,8 @@ browser, with your goals.
   The list itself is made by the website, so opening the website gives you a fresh one; the
   panel picks it up within 5 minutes.
   With **Fastest logs first** switched on on the website, collection log and pet rows come
-  quickest first and show a rough time ("Collection log · ~12 h"); Refresh steps on to the next
+  quickest first and show a rough time ("Collection log · ~12 h", from the wiki's drop and kill
+  rates, or "~12 h (guess)" where the wiki has no figure to work from); Refresh steps on to the next
   quickest. The list also gets a **Collection log** choice: log and pet rows only, from every
   tier, quickest first. It goes away when you switch Fastest logs first off.
 - **Your route** appears above it once you pin a route with the website's route planner: the
