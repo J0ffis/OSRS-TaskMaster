@@ -10,7 +10,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.security.SecureRandom;
-import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.concurrent.ScheduledExecutorService;
@@ -19,7 +18,6 @@ import javax.swing.SwingUtilities;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.inject.Inject;
 import javax.inject.Named;
@@ -39,10 +37,8 @@ import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.ScriptPreFired;
 import net.runelite.api.events.VarbitChanged;
-import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
-import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
@@ -99,6 +95,7 @@ public class TaskMasterPlugin extends Plugin
 	@Inject private SnapshotCollector collector;
 	@Inject private ProgressStore store;
 	@Inject private CollectionLog collectionLog;
+	@Inject private SlayerRewards slayerRewards;
 	@Inject private ScheduledExecutorService executor;
 	@Inject private OverlayManager overlayManager;
 	@Inject private ChatMessageManager chatMessageManager;
@@ -293,7 +290,10 @@ public class TaskMasterPlugin extends Plugin
 		{
 			return;
 		}
-		readSlayerRewards();
+		if (slayerRewards.read())
+		{
+			dirty = true;
+		}
 		if (ticksUntilCompletionCheck > 0 && --ticksUntilCompletionCheck == 0)
 		{
 			checkCompletions();
@@ -482,100 +482,6 @@ public class TaskMasterPlugin extends Plugin
 		if (config.completionPopup())
 		{
 			completionOverlay.show(done.popupLabel(), CompletionOverlay.SLAYER_COLOR);
-		}
-	}
-
-	private static final Pattern ASSIGNMENT = Pattern.compile("(\\d[\\d,]*)\\s*x\\s+(.+)");
-	private List<String> lastRewardTexts;
-
-	/**
-	 * The stored task's creature and amount never reach the client as varps; the game only shows
-	 * them on the Tasks tab of the Slayer rewards interface. While it's open, remember them.
-	 */
-	private void readSlayerRewards()
-	{
-		if (client.getWidget(InterfaceID.SLAYER_REWARDS, 0) == null)
-		{
-			return;
-		}
-		java.util.Set<String> seen = new java.util.LinkedHashSet<>();
-		for (int c = 0; c < 256; c++)
-		{
-			collectShownTexts(client.getWidget(InterfaceID.SLAYER_REWARDS, c), seen, 0);
-		}
-		List<String> texts = new ArrayList<>(seen);
-		if (texts.equals(lastRewardTexts))
-		{
-			return;
-		}
-		lastRewardTexts = texts;
-
-		int storedVarp = client.getVarpValue(VarPlayerID.SLAYER_STORED_VARP);
-		if (storedVarp == 0)
-		{
-			return;
-		}
-		// The Tasks tab lists assignments as "37 x Rockslugs", the current one first and the stored
-		// one after it, with no label telling them apart. Drop the line matching the current task.
-		// Skip the current task's line by its creature name: the kill count can be out of step with
-		// the screen for a moment, which once let the current task be saved as the stored one.
-		String current = collector.currentSlayerTaskName();
-		for (String text : texts)
-		{
-			Matcher m = ASSIGNMENT.matcher(text);
-			if (!m.matches())
-			{
-				continue;
-			}
-			int amount = Integer.parseInt(m.group(1).replace(",", ""));
-			if (current == null ? client.getVarpValue(VarPlayerID.SLAYER_COUNT) > 0 : m.group(2).trim().equalsIgnoreCase(current))
-			{
-				// Current task (or one we can't tell apart from it yet): not the stored one.
-				continue;
-			}
-			ProgressStore.StoredTask st = new ProgressStore.StoredTask();
-			st.name = m.group(2).trim();
-			st.amount = amount;
-			st.varp = storedVarp;
-			store.storedSlayer = st;
-			store.save();
-			dirty = true;
-			log.info("OSRS TaskMaster: stored Slayer task is {} x {}", st.amount, st.name);
-			return;
-		}
-	}
-
-	/**
-	 * The texts a player can see under a widget, cleaned up (tags removed, plain spaces, no empty
-	 * ones, each once): its own and its dynamic and nested children's, skipping hidden widgets, at
-	 * most 6 levels below where {@code depth} starts. For the Slayer rewards Tasks tab.
-	 * (Compare {@link #collectAllTexts}.)
-	 */
-	private static void collectShownTexts(Widget w, java.util.Set<String> out, int depth)
-	{
-		if (w == null || w.isHidden() || depth > 6)
-		{
-			return;
-		}
-		String t = w.getText();
-		if (t != null)
-		{
-			// The game draws many spaces as non-breaking ones.
-			t = Text.removeTags(t.replace("<br>", " ")).replace(' ', ' ').trim();
-			if (!t.isEmpty())
-			{
-				out.add(t);
-			}
-		}
-		for (Widget[] kids : new Widget[][]{w.getDynamicChildren(), w.getNestedChildren()})
-		{
-			if (kids != null)
-			{
-				for (Widget k : kids)
-				{
-					collectShownTexts(k, out, depth + 1);
-				}
-			}
 		}
 	}
 
