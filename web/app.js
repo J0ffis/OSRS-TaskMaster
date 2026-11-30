@@ -15,6 +15,7 @@ import { SKILLS, DIARIES, CA_TIERS } from "./knowledge-base.js";
 import { loadGameIcons, spriteUrl, itemUrl, iconImg, skullHTML, helmHTML } from "./game-icons.js";
 import { SYNC_API, UPLOAD_LIVE, REPORT_URL } from "./config.js";
 import { cleanServerText } from "./server-text.js";
+import { addressFor } from "./address.js";
 import { saveQueue } from "./save-queue.js";
 // Data guards (tests/guards.test.mjs): values a profile can't really have.
 import { profileIssues } from "./recommender.js";
@@ -245,15 +246,12 @@ async function load(name, opts = {}) {
     state.excluded.clear();
   }
   state.picks = [];
-  if (source.kind === "sync") {
-    links.put({ id: source.id, edit: source.edit, name });
-    // The address bar keeps only the view-only part, so copying it never shares goal editing.
-    history.replaceState(null, "", `#id=${source.id}`);
-  } else if (name !== SAMPLE) {
-    history.replaceState(null, "", `#${encodeURIComponent(name)}`);
-  } else {
-    history.replaceState(null, "", `#sample=${state.sampleType}`);
-  }
+  if (source.kind === "sync") links.put({ id: source.id, edit: source.edit, name });
+  // The address bar keeps only what finds the profile again, never the edit token (so copying it
+  // never shares goal editing). A public profile opened by name keeps that name: see address.js.
+  // (A refresh opens it by id, and says whether the address was a name: opts.byName.)
+  state.addressByName = opts.byName ?? !opts.id;
+  history.replaceState(null, "", addressFor({ source, name, sampleType: state.sampleType, byName: state.addressByName }));
   if (name !== SAMPLE) localStorage.setItem("tm.last", name);
   if (source.kind === "local" || source.kind === "sync") lastSource.set(name, source.kind);
   refreshKnown();
@@ -388,7 +386,7 @@ document.addEventListener("visibilitychange", () => {
     // Same link as before: keep the edit token, how the page was opened, and the owner's preview of
     // the visitor view (otherwise the owner's page would claim it came from a share link).
     const { id, edit, ownerViaShare } = state.source;
-    load(state.name, { id, edit, ownerViaShare, viewAsVisitor: state.viewAsVisitor, refresh: true });
+    load(state.name, { id, edit, ownerViaShare, viewAsVisitor: state.viewAsVisitor, refresh: true, byName: state.addressByName });
   }
 });
 
