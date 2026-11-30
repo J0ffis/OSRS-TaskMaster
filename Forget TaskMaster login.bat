@@ -1,5 +1,5 @@
 @echo off
-rem Deletes the Jagex login that the one-time --insecure-write-credentials step saved for RuneLite.
+rem Deletes the plain-text login file that older versions of the setup saved (--insecure-write-credentials).
 title OSRS TaskMaster - forget login
 set "CRED=%USERPROFILE%\.runelite\credentials.properties"
 if not exist "%CRED%" (
@@ -10,7 +10,7 @@ if not exist "%CRED%" (
     echo Couldn't delete %CRED%. Close RuneLite and try again.
   ) else (
     echo Your saved Jagex login has been removed.
-    echo To use OSRS TaskMaster again later, repeat the one-time login step in Start TaskMaster.bat.
+    echo Nothing else to do: log in with RuneLite's Jagex auth panel inside the TaskMaster RuneLite.
   )
 )
 echo.

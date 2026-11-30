@@ -4,7 +4,8 @@
 # What it does, in order:
 #   1. Finds Java 17 (or offers to download a private copy, checked against Adoptium's published
 #      checksum; no admin rights, nothing installed system-wide).
-#   2. Checks the one-time Jagex account step (RuneLite needs it to log in from a test build).
+#   2. Tells Jagex account users how to sign in (RuneLite's own Jagex auth panel), and flags an old
+#      plain-text login file from earlier versions for deletion.
 #   3. Opens the OSRS TaskMaster website in your browser.
 #   4. Starts RuneLite with the plugin. Close RuneLite to stop.
 # Keep this file ASCII-only: Windows PowerShell 5.1 misreads other characters in scripts without a BOM.
@@ -110,34 +111,18 @@ $env:JAVA_HOME = $javaHome
 
 # ---- 2. Jagex account login --------------------------------------------------------------------
 
-Write-Step "Checking your RuneLite login"
+Write-Step "Jagex account login"
 
+# RuneLite's developer-mode client signs in with a Jagex account itself (the Jagex auth panel), so
+# there's nothing to set up here. An older version of these steps saved the login in plain text.
 if (Test-Path $Credentials) {
-  Write-Ok "Jagex account login found."
-} else {
-  Write-Info "Test builds of RuneLite can't open the Jagex Launcher, so a Jagex account needs a"
-  Write-Info "one-time step first. (Old-style accounts that log in with an email and password"
-  Write-Info "can skip it.)"
-  Write-Host ""
-  Write-Info "  1. Open the Windows Start menu and search for:  RuneLite (configure)"
-  Write-Info "  2. In 'Client arguments', type:  --insecure-write-credentials"
-  Write-Info "     then click Save."
-  Write-Info "  3. Open the Jagex Launcher and play RuneLite as normal, then close it once you're in."
-  Write-Info "     (This saves your login for OSRS TaskMaster.)"
-  Write-Info "  4. Open RuneLite (configure) again, clear 'Client arguments', and click Save."
-  Write-Host ""
-  Write-Info "Your login is saved in $Credentials"
-  Write-Info "Keep it private, and remove it any time with 'Forget TaskMaster login.bat'."
-  Write-Host ""
-  $a = Read-Host "   Press Enter once you've done this, or type S to skip (email/password account)"
-  if ($a -notmatch "^s") {
-    if (-not (Test-Path $Credentials)) {
-      Write-Host "   Still no login file found. RuneLite will start, but a Jagex account won't be able to log in." -ForegroundColor DarkYellow
-    } else {
-      Write-Ok "Jagex account login found."
-    }
-  }
+  Write-Host "   An old saved login file was found: $Credentials" -ForegroundColor DarkYellow
+  Write-Info "It's not needed any more and holds your login in plain text. RuneLite recommends"
+  Write-Info "deleting it: double-click 'Forget TaskMaster login.bat' (or delete the file)."
 }
+Write-Info "Jagex account? In RuneLite, click the 'Jagex Accounts' icon on the right-hand sidebar, choose"
+Write-Info "'Add Jagex Account' (first time only), pick your character, then click 'Play Now'."
+Write-Info "Email and password accounts just log in as usual."
 
 # ---- 3. Website ------------------------------------------------------------------------------------
 
