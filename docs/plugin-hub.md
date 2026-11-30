@@ -47,7 +47,7 @@ plugin-hub README) are checked against the plugin like this:
   says it stops automatic review).
 - **Network:** only RuneLite's injected `OkHttpClient` and `Gson`. The upload service's address
   and the website's address are fixed constants; only RuneLite's developer mode (which
-  `Test Auto-Upload.bat` uses) can point them elsewhere.
+  `Local-TaskMaster Testing.bat` uses) can point them elsewhere.
 - **Not used:** reflection, subprocesses, `LinkBrowser.open`, `Thread.sleep`, `menuAction`,
   `runScript`, `hopToWorld`, other players' data, menu entries or interface changes.
 - **What is sent:** the warning and the README say it. The raw account hash never leaves

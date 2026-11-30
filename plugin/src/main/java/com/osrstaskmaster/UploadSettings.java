@@ -7,7 +7,7 @@ import javax.inject.Singleton;
 /**
  * Where uploads go and whether they happen: the plugin settings, plus a test run's overrides.
  *
- * <p>"Test Auto-Upload.bat" starts RuneLite for that run only (see build.gradle's run task) with
+ * <p>"Local-TaskMaster Testing.bat" starts RuneLite for that run only (see build.gradle's run task) with
  * the local test service and website and Automatic upload on, without changing saved settings, so
  * a normal RuneLite never uploads to the test service and the test never uploads to the live one.
  * The overrides are only read in developer mode (gradlew run passes --developer-mode), so a
@@ -35,7 +35,7 @@ class UploadSettings
 	/** The upload service's address, without a trailing slash. */
 	String serverUrl()
 	{
-		// Fixed address; only developer mode (Test Auto-Upload.bat) can point it elsewhere.
+		// Fixed address; only developer mode (Local-TaskMaster Testing.bat) can point it elsewhere.
 		String server = launchUploadServer.isEmpty() ? TaskMasterConfig.DEFAULT_UPLOAD_SERVER : launchUploadServer;
 		return server.trim().replaceAll("/+$", "");
 	}
@@ -46,7 +46,7 @@ class UploadSettings
 		return launchWebsite.isEmpty() ? TaskMasterConfig.DEFAULT_WEBSITE : launchWebsite;
 	}
 
-	/** Automatic upload: switched on in settings, or for this run by Test Auto-Upload.bat. */
+	/** Automatic upload: switched on in settings, or for this run by Local-TaskMaster Testing.bat. */
 	boolean autoUpload()
 	{
 		return config.autoUpload() || launchUpload;

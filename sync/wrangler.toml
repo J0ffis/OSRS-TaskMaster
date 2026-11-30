@@ -10,7 +10,7 @@ routes = [{ pattern = "sync.taskmasterhq.app", custom_domain = true }]
 # here, because this is what gets deployed: its own address (tasks.taskmasterhq.app) and the older
 # GitHub Pages one, which redirects there but may still be open in someone's browser. When the
 # service runs on this PC, the local test sites are added with --var: see the "dev" script in
-# package.json and scripts\Start-AutoUploadTest.ps1.
+# package.json and scripts\Start-LocalTaskMaster.ps1.
 [vars]
 ALLOWED_ORIGINS = "https://tasks.taskmasterhq.app,https://j0ffis.github.io"
 

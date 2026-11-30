@@ -23,8 +23,8 @@ public interface TaskMasterConfig extends Config
 	 * The go-live switch for Automatic upload, shared with UPLOAD_LIVE in web/config.js. Flip both
 	 * with scripts\Set-UploadLive.ps1 (tests/upload-switch.test.mjs fails if they differ). While
 	 * false, the upload settings are closed and marked "not live yet", and the panel points testers
-	 * to Test Auto-Upload.bat: switching it on here would upload to a server that isn't running.
-	 * Test Auto-Upload.bat turns uploading on for its run whatever this says.
+	 * to Local-TaskMaster Testing.bat: switching it on here would upload to a server that isn't running.
+	 * Local-TaskMaster Testing.bat turns uploading on for its run whatever this says.
 	 */
 	boolean UPLOAD_LIVE = true;
 
@@ -53,7 +53,7 @@ public interface TaskMasterConfig extends Config
 	}
 
 	// Goal and suggestion alerts need the website's list, so they work with Automatic upload (or
-	// Test Auto-Upload.bat) only. Slayer task alerts need nothing but the game.
+	// Local-TaskMaster Testing.bat) only. Slayer task alerts need nothing but the game.
 	@ConfigItem(
 		keyName = "completionChat",
 		name = "Chat message when done",
@@ -84,7 +84,7 @@ public interface TaskMasterConfig extends Config
 		description = UPLOAD_LIVE
 			? "Optional: keep your profile on the OSRS TaskMaster server so the website is always up to date."
 			: "The OSRS TaskMaster upload server isn't running yet, so leave this off and use Copy my profile."
-				+ " To try Automatic upload, start TaskMaster with Test Auto-Upload.bat instead (see TESTER-GUIDE.md).",
+				+ " To try Automatic upload, start TaskMaster with Local-TaskMaster Testing.bat instead (see TESTER-GUIDE.md).",
 		position = 10,
 		closedByDefault = !UPLOAD_LIVE
 	)
@@ -96,7 +96,7 @@ public interface TaskMasterConfig extends Config
 		description = "Upload your profile to the OSRS TaskMaster server, so the website always shows your latest"
 			+ " progress without copying and pasting. This sends your levels, quests, diaries, combat achievements"
 			+ " and collection log (never your bank or gear). Off unless you switch it on."
-			+ (UPLOAD_LIVE ? "" : " Not live yet: to try it, use Test Auto-Upload.bat, which doesn't need this setting."),
+			+ (UPLOAD_LIVE ? "" : " Not live yet: to try it, use Local-TaskMaster Testing.bat, which doesn't need this setting."),
 		section = uploadSection,
 		position = 11
 	)

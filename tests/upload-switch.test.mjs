@@ -38,7 +38,7 @@ test("upload switch: once live, the player-facing docs don't say it isn't", asyn
   }
 });
 
-// Going live must not take away the way to test on this PC: Test Auto-Upload.bat (a local service,
+// Going live must not take away the way to test on this PC: Local-TaskMaster Testing.bat (a local service,
 // a local copy of the website and RuneLite uploading to that service for one run) and
 // `npm run test:local` (the service's tests against a throwaway local service).
 test("local testing: a page on this PC talks to the local service, never the live one", async () => {
@@ -57,13 +57,13 @@ test("local testing: a page on this PC talks to the local service, never the liv
   }
 });
 
-test("local testing: Test Auto-Upload.bat sends one RuneLite run to the local service and website", () => {
-  const launcher = read("scripts/Start-AutoUploadTest.ps1");
+test("local testing: Local-TaskMaster Testing.bat sends one RuneLite run to the local service and website", () => {
+  const launcher = read("scripts/Start-LocalTaskMaster.ps1");
   assert.match(launcher, /\$ServiceUrl = "http:\/\/127\.0\.0\.1:\$ServicePort"/, "the service it starts is on 127.0.0.1");
   assert.match(launcher, /\$WebUrl = "http:\/\/127\.0\.0\.1:\$WebPort\/"/, "the website it starts is on 127.0.0.1");
   assert.ok(launcher.includes('"-PuploadServer=$ServiceUrl", "-Pwebsite=$WebUrl"'), "RuneLite gets the local addresses for this run only");
   assert.match(launcher, /\[switch\]\$NoRuneLite/, "-NoRuneLite (servers only) is still there");
-  assert.match(read("Test Auto-Upload.bat"), /Start-AutoUploadTest\.ps1/, "the .bat still runs the launcher");
+  assert.match(read("Local-TaskMaster Testing.bat"), /Start-LocalTaskMaster\.ps1/, "the .bat still runs the launcher");
   const gradle = read("plugin/build.gradle");
   assert.ok(gradle.includes("'uploadServer'") && gradle.includes("'website'"), "the plugin's run task forwards both to RuneLite");
   assert.match(read("plugin/src/main/java/com/osrstaskmaster/UploadSettings.java"), /developerMode \? System\.getProperty\("osrstaskmaster\.uploadServer"/,

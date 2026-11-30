@@ -44,20 +44,21 @@ test("launchers: .bat files have Windows line endings", () => {
   }
 });
 
-// The four ways of testing, one file each:
-//   Start TaskMaster.bat    copy and paste, the published website
-//   Test Auto-Upload.bat    everything local: service, website, RuneLite (nothing leaves this PC)
-//   Test Live Service.bat   this folder's website and plugin against the LIVE service
-//   Local Server.bat        the local service and website only, no RuneLite
+// Two ways to run the whole thing, one .bat each (plus the small "Forget TaskMaster login.bat"):
+//   Start TaskMaster.bat            this folder's website and plugin against the REAL upload service
+//   Local-TaskMaster Testing.bat    a local service and database, the website and RuneLite, all on this PC
+// Both run the same dev RuneLite client (Start-TaskMaster.ps1); they differ in where uploads go.
 const read = (f) => readFileSync(join(root, f), "utf8");
 const java = read("plugin/src/main/java/com/osrstaskmaster/TaskMasterConfig.java");
 
+test("launchers: only the two ways to run it exist, plus the login clean-up", () => {
+  assert.deepEqual([...bats].sort(), ["Forget TaskMaster login.bat", "Local-TaskMaster Testing.bat", "Start TaskMaster.bat"]);
+});
+
 test("launchers: each .bat starts its own script and tells the user when PowerShell itself fails", () => {
   const want = {
-    "Start TaskMaster.bat": /scripts\\Start-TaskMaster\.ps1/,
-    "Test Auto-Upload.bat": /scripts\\Start-AutoUploadTest\.ps1/,
-    "Test Live Service.bat": /scripts\\Start-LiveTest\.ps1/,
-    "Local Server.bat": /scripts\\Start-AutoUploadTest\.ps1" -NoRuneLite/,
+    "Start TaskMaster.bat": /scripts\\Start-LiveTaskMaster\.ps1/,
+    "Local-TaskMaster Testing.bat": /scripts\\Start-LocalTaskMaster\.ps1/,
   };
   for (const [bat, script] of Object.entries(want)) {
     const text = read(bat);
@@ -66,14 +67,14 @@ test("launchers: each .bat starts its own script and tells the user when PowerSh
   }
 });
 
-test("launchers: Test Live Service uses the plugin's live address and this folder's website", () => {
+test("launchers: Start TaskMaster uses the plugin's real service address and this folder's website", () => {
   const live = java.match(/DEFAULT_UPLOAD_SERVER = "([^"]+)"/)[1];
-  assert.match(live, /^https:\/\//, "the live service is https");
-  const script = read("scripts/Start-LiveTest.ps1");
+  assert.match(live, /^https:\/\//, "the real service is https");
+  const script = read("scripts/Start-LiveTaskMaster.ps1");
   // The address is read from the plugin, never copied into the script, so it can't go stale.
-  assert.ok(!script.includes(live), "Start-LiveTest.ps1 reads DEFAULT_UPLOAD_SERVER instead of repeating the address");
-  assert.ok(script.includes("DEFAULT_UPLOAD_SERVER ="), "Start-LiveTest.ps1 reads DEFAULT_UPLOAD_SERVER");
-  assert.ok(script.includes('"-PuploadServer=$Server", "-Pwebsite=$WebUrl"'), "RuneLite gets the live service and the local website for this run");
+  assert.ok(!script.includes(live), "Start-LiveTaskMaster.ps1 reads DEFAULT_UPLOAD_SERVER instead of repeating the address");
+  assert.ok(script.includes("DEFAULT_UPLOAD_SERVER ="), "Start-LiveTaskMaster.ps1 reads DEFAULT_UPLOAD_SERVER");
+  assert.ok(script.includes('"-PuploadServer=$Server"') && script.includes('"-Pwebsite=$WebUrl"'), "RuneLite gets the real service and the local website for this run");
   assert.match(script, /\$WebUrl = "http:\/\/127\.0\.0\.1:\$WebPort\/"/);
   // A website served from this PC looks for its service on this port (web/config.js): the forwarder listens there.
   const local = read("web/config.js").match(/LOCAL \? "http:\/\/127\.0\.0\.1:(\d+)"/)[1];
@@ -81,16 +82,21 @@ test("launchers: Test Live Service uses the plugin's live address and this folde
   assert.match(script, /\$WebPort = 8790\b/);
   assert.ok(script.includes('$Server, "http://127.0.0.1:$WebPort"'), "the forwarder serves only that website");
   assert.match(script, /\[switch\]\$NoRuneLite/);
-  // One Node.js download for both launchers: this one asks Test Auto-Upload's script for it.
-  assert.ok(script.includes('Start-AutoUploadTest.ps1") -NodeOnly'), "Node.js comes from Start-AutoUploadTest.ps1 -NodeOnly");
-  assert.match(read("scripts/Start-AutoUploadTest.ps1"), /\[switch\]\$NodeOnly/);
-  assert.match(read("scripts/Start-AutoUploadTest.ps1"), /if \(\$NodeOnly\) \{ exit 0 \}/);
 });
 
-test("launchers: the dev client script offers -Local and -Live for one run", () => {
-  const script = read("scripts/Start-RuneLiteDev.ps1");
-  assert.match(script, /\[switch\]\$Local/);
-  assert.match(script, /\[switch\]\$Live/);
-  assert.ok(script.includes('"-PuploadServer=http://127.0.0.1:8789", "-Pwebsite=http://127.0.0.1:8790/"'), "-Local points at Local Server.bat");
-  assert.ok(script.includes("DEFAULT_UPLOAD_SERVER ="), "-Live reads the plugin's live address");
+test("launchers: Start TaskMaster still works with the service down (copy and paste never needs it)", () => {
+  const script = read("scripts/Start-LiveTaskMaster.ps1");
+  assert.match(script, /\$Offline = \$false/);
+  assert.match(script, /Carry on without Automatic upload\?/);
+  // Offline: no upload address is passed and no forwarder is started.
+  assert.ok(script.includes('if (-not $Offline) { $runArgs = @("-PuploadServer=$Server") + $runArgs }'));
+  assert.ok(script.includes("if (-not $Offline) {\n  $bridge = Start-Background"));
+});
+
+test("launchers: one Node.js download for both launchers", () => {
+  const live = read("scripts/Start-LiveTaskMaster.ps1");
+  const local = read("scripts/Start-LocalTaskMaster.ps1");
+  assert.ok(live.includes('Start-LocalTaskMaster.ps1") -NodeOnly'), "Start TaskMaster asks Local testing's script for Node.js");
+  assert.match(local, /\[switch\]\$NodeOnly/);
+  assert.match(local, /if \(\$NodeOnly\) \{ exit 0 \}/);
 });

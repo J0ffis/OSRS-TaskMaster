@@ -10,7 +10,7 @@
 //   node scripts/live-bridge.mjs <port> <live service address> <allowed website origins, comma separated>
 //   e.g. node scripts/live-bridge.mjs 8789 https://sync.taskmasterhq.app http://127.0.0.1:8790
 //
-// Started by Start-LiveTest.ps1 (Test Live Service.bat). Deliberately narrow:
+// Started by Start-LiveTaskMaster.ps1 (Start TaskMaster.bat). Deliberately narrow:
 //  - listens on 127.0.0.1 only, and only passes /v1 paths to the one service it was started with;
 //  - only GET and PUT, like the live service's own CORS rules (browsers only read and save goals
 //    and picks; uploads, deletes and link resets come from the plugin);

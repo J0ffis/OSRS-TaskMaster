@@ -63,12 +63,21 @@ so visitors of a share link see the same route, planned in their browser from th
 
 Limits: profiles up to 1.5 MB, 200 goals, 15 picks per tier (fields trimmed to what the panel shows, plus each pick's goal up to 1.5 KB), a route of up to 30 steps, picks 160 KB in all, uploads at most every 30 seconds per key (a sooner one gets `429` with `Retry-After`, and the plugin sends it again then), name lookups, deletes and link resets at most 20 a minute each per IP address (`429` with `Retry-After` after that; counted by Cloudflare's rate limiting binding, `[[ratelimits]]` in `wrangler.toml`, and the address isn't stored), browsers
 only from the sites in `ALLOWED_ORIGINS`, and no wealth data. `wrangler.toml` lists only the live
-website, since that's what gets deployed. `npm run dev` and `Test Auto-Upload.bat` add the local
+website, since that's what gets deployed. `npm run dev` and `Local-TaskMaster Testing.bat` add the local
 test sites with `--var` (`test/config.test.mjs` checks both).
 
-## Try it on your PC (one click)
+## The two launchers
 
-Double-click **`Test Auto-Upload.bat`** in the project folder. It starts this service
+There are two ways to run the whole thing from the project folder, and no others:
+
+- **`Start TaskMaster.bat`**: this folder's website and plugin against the **real** service (see
+  [Against the real service](#against-the-real-service-start-taskmasterbat)).
+- **`Local-TaskMaster Testing.bat`**: the same against a service and database on your own PC
+  (see [Try it on your PC](#try-it-on-your-pc-local-testing)).
+
+## Try it on your PC (local testing)
+
+Double-click **`Local-TaskMaster Testing.bat`** in the project folder. It starts this service
 (http://127.0.0.1:8789, local database in `sync/.wrangler`), the project's website
 (http://127.0.0.1:8790, served like GitHub Pages) and RuneLite with the project's plugin, set
 for that run only to upload to this service and open this website, with Automatic upload on.
@@ -76,14 +85,31 @@ There's nothing to set in RuneLite. Closing RuneLite stops everything. Nothing l
 no Cloudflare account is needed. The first run offers to download a private copy of Node.js if
 there isn't one (into `%LOCALAPPDATA%\Programs\node`) and installs the service's tools with npm.
 
-- `Test Auto-Upload.bat -Reset` starts with an empty local database.
-- `Test Auto-Upload.bat -NoRuneLite` starts only the service and the website.
+- `Local-TaskMaster Testing.bat -Reset` starts with an empty local database.
+- `Local-TaskMaster Testing.bat -NoRuneLite` starts only the service and the website.
 
 The run-only settings are `-PuploadServer` and `-Pwebsite` on `gradlew run`, which the plugin
 reads as the `osrstaskmaster.uploadServer` and `osrstaskmaster.website` system properties. Saved
-settings aren't changed, so `Start TaskMaster.bat` and everyday RuneLite never upload to the test
-service, and a test run never uploads to the live one. Switching Automatic upload in the settings
-during a test run (or *Delete my uploaded data*) turns the run's upload off as usual.
+settings aren't changed, so everyday RuneLite never uploads to the test service, and a local test
+run never uploads to the real one. Switching Automatic upload in the settings during a test run
+(or *Delete my uploaded data*) turns the run's upload off as usual.
+
+## Against the real service (Start TaskMaster.bat)
+
+Double-click **`Start TaskMaster.bat`**. It checks the real service (`DEFAULT_UPLOAD_SERVER` in the
+plugin) answers, serves this folder's website on http://127.0.0.1:8790/, and starts RuneLite with
+the plugin set for that run only to upload **straight to the real service** with Automatic upload
+on. What's uploaded is real; *Delete my uploaded data* removes it.
+
+The real service only lets the published website call it from a browser (`ALLOWED_ORIGINS`), so a
+copy of the website on 127.0.0.1 can't. `scripts/live-bridge.mjs` closes that gap without touching
+the service: it listens on http://127.0.0.1:8789, where a local page already looks for its
+service, and passes the website's calls on. It binds to 127.0.0.1 only, passes only `GET` and `PUT`
+to `/v1` on the one service it was started with (the plugin doesn't use it), refuses web pages
+other than the local website, sends only the content type and edit token, and logs no ids or
+names (`tests/live-bridge.test.mjs`). If the real service doesn't answer, the launcher offers to
+carry on without Automatic upload (copy and paste). `Start TaskMaster.bat -NoRuneLite` starts only
+the website and the forwarder, e.g. for a RuneLite you started yourself.
 
 ## Run it locally (by hand)
 
@@ -110,7 +136,7 @@ local runtime) at their exact versions (`allowScripts`, newer npm). After updati
 npm lists any new versions; approve them with `npm install-scripts approve esbuild workerd`.
 
 Pages opened from this PC (`127.0.0.1`/`localhost`) use the local service automatically
-(`web/config.js`). To test the plugin against it, use `Test Auto-Upload.bat`: the plugin's upload
+(`web/config.js`). To test the plugin against it, use `Local-TaskMaster Testing.bat`: the plugin's upload
 address is fixed, and only RuneLite's developer mode (which that launcher uses) can point it at
 `http://127.0.0.1:8789`.
 

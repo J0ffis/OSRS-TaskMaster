@@ -14,6 +14,6 @@ export const REPORT_URL = "https://github.com/J0ffis/OSRS-TaskMaster/issues/new"
 // The go-live switch for Automatic upload, shared with UPLOAD_LIVE in the plugin's
 // TaskMasterConfig.java. Flip both with scripts\Set-UploadLive.ps1 (tests/upload-switch.test.mjs
 // fails if they differ). While false, the live site doesn't mention Automatic upload; the local
-// test site (Test Auto-Upload.bat) always does, since it has its own service.
+// test site (Local-TaskMaster Testing.bat) always does, since it has its own service.
 export const LIVE = true;
 export const UPLOAD_LIVE = LIVE || LOCAL;

@@ -1,6 +1,6 @@
 // The service's settings, checked without running it: what gets deployed (wrangler.toml) allows
 // only the live website, and both ways of running the service on this PC (npm run dev and
-// Test Auto-Upload.bat) allow the same local test websites.
+// Local-TaskMaster Testing.bat) allow the same local test websites.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -20,13 +20,13 @@ test("config: the deployed service allows only https websites", () => {
   }
 });
 
-test("config: npm run dev and Test Auto-Upload.bat allow the same local websites", () => {
+test("config: npm run dev and Local-TaskMaster Testing.bat allow the same local websites", () => {
   const dev = JSON.parse(read("package.json")).scripts.dev.match(/--var ALLOWED_ORIGINS:(\S+)/)?.[1];
-  const script = read("../scripts/Start-AutoUploadTest.ps1");
+  const script = read("../scripts/Start-LocalTaskMaster.ps1");
   const launcher = script.match(/^\$Origins = "([^"]+)"/m)?.[1];
   assert.ok(dev, "the dev script in package.json passes --var ALLOWED_ORIGINS:...");
-  assert.ok(launcher, 'Start-AutoUploadTest.ps1 sets $Origins = "..."');
-  assert.ok(script.includes('"--var", "ALLOWED_ORIGINS:$Origins"'), "Start-AutoUploadTest.ps1 passes $Origins to wrangler dev");
+  assert.ok(launcher, 'Start-LocalTaskMaster.ps1 sets $Origins = "..."');
+  assert.ok(script.includes('"--var", "ALLOWED_ORIGINS:$Origins"'), "Start-LocalTaskMaster.ps1 passes $Origins to wrangler dev");
   assert.deepEqual(list(launcher), list(dev));
   assert.ok(list(dev).includes("http://127.0.0.1:8790"), "the one-click test's website");
   assert.ok(list(dev).includes("https://j0ffis.github.io"), "the end-to-end tests send this Origin");
