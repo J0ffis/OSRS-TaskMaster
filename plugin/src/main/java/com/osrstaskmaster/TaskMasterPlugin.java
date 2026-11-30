@@ -1,19 +1,7 @@
 package com.osrstaskmaster;
 
-import com.google.gson.Gson;
-import com.google.gson.JsonObject;
 import com.google.inject.Provides;
 import java.awt.image.BufferedImage;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
-import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
-import javax.swing.SwingUtilities;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
@@ -40,15 +28,8 @@ import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
-import net.runelite.client.RuneLite;
 import net.runelite.client.util.ImageUtil;
-import net.runelite.client.util.LinkBrowser;
 import net.runelite.client.util.Text;
-import okhttp3.Call;
-import okhttp3.Callback;
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.Response;
 
 /**
  * Entry point of the OSRS TaskMaster plugin.
@@ -72,19 +53,17 @@ public class TaskMasterPlugin extends Plugin
 	@Inject private ClientThread clientThread;
 	@Inject private ClientToolbar clientToolbar;
 	@Inject private ItemManager itemManager;
-	@Inject private OkHttpClient httpClient;
-	@Inject private Gson gson;
-	@Inject private TaskMasterConfig config;
 	@Inject private SnapshotCollector collector;
 	@Inject private ProgressStore store;
+	@Inject private ProfileReader reader;
 	@Inject private CollectionLog collectionLog;
 	@Inject private SlayerRewards slayerRewards;
-	@Inject private ScheduledExecutorService executor;
 	@Inject private OverlayManager overlayManager;
 	@Inject private CompletionAlerts alerts;
 	@Inject private UploadSettings settings;
-	@Inject private UploadKeyStore keys;
-	@Inject private UploadApi api;
+	@Inject private UploadService upload;
+	@Inject private AccountActions accountActions;
+	@Inject private ProfileExport export;
 	@Inject private PanelIcons icons;
 	@Inject private CompletionOverlay completionOverlay;
 
@@ -98,40 +77,6 @@ public class TaskMasterPlugin extends Plugin
 	private NavigationButton navButton;
 
 	private long loadedAccount = -1;
-	/** Whether the login's varbits are in: no profile is taken before that (see LoginSettle). */
-	private final LoginSettle settle = new LoginSettle();
-	/** A new account's first profile goes out as soon as its login has settled. */
-	private boolean firstSyncPending;
-	private boolean dirty;
-	/**
-	 * While something has changed since the last update: a recent copy of the profile, taken at
-	 * most once a minute, which logging out or hopping sends (the game can't be read by then).
-	 */
-	private Pending pending;
-	private long pendingAt;
-	private static final long PENDING_EVERY_MS = 60_000L;
-	/** An upload the server asked to send again shortly (it came too soon after the last one). */
-	private volatile Upload retry;
-	private boolean retryScheduled;
-	private long lastSyncAt;
-	private volatile boolean inFlight;
-	/** The website saves a new list whenever it's open; the panel asks for it this often too. */
-	private static final long PICKS_REFRESH_MS = 5 * 60_000L;
-	private long lastPicksFetchAt;
-
-	// Set by "Test Auto-Upload.bat" for that run of RuneLite only (see build.gradle's run task): the
-	// local test service and website, with Automatic upload on, without changing saved settings, so
-	// Start TaskMaster.bat and a normal RuneLite never upload to the test service, or the test to
-	// the live one. Only read in developer mode (gradlew run passes --developer-mode), so a normal
-	// RuneLite never takes an upload address from outside its settings.
-	/** On for a test run until the tester switches Automatic upload off or deletes their data. */
-	/**
-	 * Bumped when the plugin stops: replies to requests sent before then are ignored where they
-	 * would only refresh the panel or the alerts (key and setting changes still apply).
-	 */
-	private volatile int session;
-	/** A link reset or a delete is on its way: the current id is about to stop working. */
-	private volatile boolean linksChanging;
 
 	@Provides
 	TaskMasterConfig provideConfig(ConfigManager configManager)
@@ -145,7 +90,7 @@ public class TaskMasterPlugin extends Plugin
 	protected void startUp()
 	{
 		settings.start();
-		alerts.init(this::snapshot, () -> session, progress ->
+		alerts.init(reader::snapshot, upload::session, progress ->
 		{
 			if (panel != null)
 			{
@@ -154,20 +99,23 @@ public class TaskMasterPlugin extends Plugin
 		});
 		panel = new TaskMasterPanel(new TaskMasterPanel.Actions()
 		{
-			@Override public void copyProfile() { clientThread.invokeLater(TaskMasterPlugin.this::copyProfile); }
-			@Override public void openWebsite() { clientThread.invokeLater(TaskMasterPlugin.this::openWebsite); }
-			@Override public void openFolder() { openExportFolder(); }
-			@Override public void copyShareLink() { clientThread.invokeLater(TaskMasterPlugin.this::copyShareLink); }
-			@Override public void deleteUploaded() { clientThread.invokeLater(TaskMasterPlugin.this::deleteUploadedData); }
-			@Override public void resetLinks() { clientThread.invokeLater(TaskMasterPlugin.this::resetLinks); }
-			@Override public void syncPicks() { clientThread.invokeLater(TaskMasterPlugin.this::syncPicks); }
-			@Override public void openPick(String pickId) { clientThread.invokeLater(() -> openWebsiteOn(pickId)); }
-			@Override public void makeGoal(Picks.Pick pick) { clientThread.invokeLater(() -> TaskMasterPlugin.this.makeGoal(pick)); }
+			@Override public void copyProfile() { clientThread.invokeLater(export::copyProfile); }
+			@Override public void openWebsite() { clientThread.invokeLater(accountActions::openWebsite); }
+			@Override public void openFolder() { export.showFolder(); }
+			@Override public void copyShareLink() { clientThread.invokeLater(accountActions::copyShareLink); }
+			@Override public void deleteUploaded() { clientThread.invokeLater(accountActions::deleteUploadedData); }
+			@Override public void resetLinks() { clientThread.invokeLater(accountActions::resetLinks); }
+			@Override public void syncPicks() { clientThread.invokeLater(upload::syncPicks); }
+			@Override public void openPick(String pickId) { clientThread.invokeLater(() -> accountActions.openWebsiteOn(pickId)); }
+			@Override public void makeGoal(Picks.Pick pick) { clientThread.invokeLater(() -> accountActions.makeGoal(pick)); }
 		});
+		upload.bind(panel);
+		accountActions.bind(panel);
+		export.bind(panel);
 		// Item icons load in the background and appear in the label when ready (safe from any thread).
 		panel.setIconSources(icons::skillIcon, (itemId, label) -> itemManager.getImage(itemId).addTo(label), icons::sprite);
 		icons.load(panel::iconsChanged);
-		showUploadMode();
+		accountActions.showUploadMode();
 		navButton = NavigationButton.builder()
 			.tooltip("OSRS TaskMaster")
 			.icon(icon())
@@ -187,20 +135,13 @@ public class TaskMasterPlugin extends Plugin
 	{
 		clientToolbar.removeNavigation(navButton);
 		overlayManager.remove(completionOverlay);
-		session++;
 		savePace();
 		pace.pause();
 		resetCompletions();
 		loadedAccount = -1;
-		settle.reset();
-		firstSyncPending = false;
-		pending = null;
-		retry = null;
-		retryScheduled = false;
-		dirty = false;
+		reader.settle.reset();
+		upload.stop();
 		collectionLog.reset();
-		// inFlight stays: a request still on its way clears it when its reply comes, and until
-		// then nothing may start another (a delete must not race an upload).
 	}
 
 	@Subscribe
@@ -218,12 +159,12 @@ public class TaskMasterPlugin extends Plugin
 				// Leaving the world: send what changed since the last update, from the copy kept
 				// while playing. Then the varbits are cleared and sent again, so a Slayer count
 				// coming back isn't a task, and nothing is read until the next login settles.
-				flushPending();
+				upload.flushPending();
 				slayerWatch.pause();
 				// Time away from the world isn't killing time; the pace timed so far is kept.
 				pace.pause();
 				savePace();
-				settle.gameState(e.getGameState());
+				reader.settle.gameState(e.getGameState());
 				break;
 			default:
 				break;
@@ -249,53 +190,37 @@ public class TaskMasterPlugin extends Plugin
 			loadedAccount = account;
 			store.load();
 			resetCompletions();
-			pending = null;
-			firstSyncPending = true;
+			upload.newAccount();
 		}
 		// A real login or hop waits for the varbits; a loading screen changes nothing.
-		settle.gameState(GameState.LOGGED_IN);
+		reader.settle.gameState(GameState.LOGGED_IN);
 	}
 
 	@Subscribe
 	public void onGameTick(GameTick t)
 	{
-		if (settle.tick())
+		if (reader.settle.tick())
 		{
 			onSettled();
 			return;
 		}
 		// Nothing below may read progress before the login's varbits are in: quests, diaries and
 		// combat achievements would read as not done (and be uploaded, or announced later).
-		if (!settle.settled())
+		if (!reader.settle.settled())
 		{
 			return;
 		}
 		if (slayerRewards.read())
 		{
-			dirty = true;
+			upload.changed();
 		}
 		alerts.tick();
 		// A collection log page whose kill counts weren't drawn yet when it was read: once more.
 		if (collectionLog.retryKillCounts())
 		{
-			dirty = true;
+			upload.changed();
 		}
-		long now = System.currentTimeMillis();
-		long minGap = config.minMinutesBetweenSyncs() * 60_000L;
-		if (dirty && config.autoSync() && now - lastSyncAt >= minGap)
-		{
-			sync(false);
-		}
-		// A list the website saved since the last upload (it was opened, or redrew its cards)
-		// would otherwise wait for the next upload or a Sync click.
-		else if (!inFlight && settings.autoUpload() && now - lastPicksFetchAt >= PICKS_REFRESH_MS)
-		{
-			fetchPicks();
-		}
-		if (dirty && config.autoSync() && now - pendingAt >= PENDING_EVERY_MS)
-		{
-			keepPending();
-		}
+		upload.tick();
 	}
 
 	/** The login's varbits are in: from now on profiles can be taken. */
@@ -303,27 +228,7 @@ public class TaskMasterPlugin extends Plugin
 	{
 		// From now on a higher task count is a finished task.
 		baselineSlayer();
-		// After a hop or a reconnect nothing has changed, so only a new account's login sends one.
-		if (firstSyncPending)
-		{
-			firstSyncPending = false;
-			if (config.autoSync())
-			{
-				sync(false);
-			}
-			if (settings.autoUpload())
-			{
-				fetchPicks();
-			}
-		}
-	}
-
-	/** What the panel says when a profile can't be taken yet. */
-	private String notReadyText()
-	{
-		return client.getGameState() == GameState.LOGGED_IN
-			? "Still loading your progress. Try again in a few seconds."
-			: "Log in first.";
+		upload.onSettled();
 	}
 
 	// Bank, inventory and equipment are deliberately never read: no wealth data leaves the client.
@@ -335,7 +240,7 @@ public class TaskMasterPlugin extends Plugin
 	{
 		if (collectionLog.onItemScript(e))
 		{
-			dirty = true;
+			upload.changed();
 		}
 	}
 
@@ -349,13 +254,12 @@ public class TaskMasterPlugin extends Plugin
 			{
 				if (collectionLog.readPage())
 				{
-					dirty = true;
+					upload.changed();
 				}
 			});
 		}
 	}
 
-	private String clogRetryTitle;
 
 	// ---- Kill counts --------------------------------------------------------------------
 
@@ -382,11 +286,11 @@ public class TaskMasterPlugin extends Plugin
 			pace.killCount(store.bossPace, kc.getKey(), kc.getValue(), System.currentTimeMillis());
 			paceUnsaved = false;
 			store.save();
-			dirty = true;
+			upload.changed();
 		}
 		else if (msg.startsWith("New item added to your collection log:"))
 		{
-			dirty = true;
+			upload.changed();
 		}
 	}
 
@@ -400,16 +304,16 @@ public class TaskMasterPlugin extends Plugin
 		// game sending the varps again, not progress (so a hop doesn't cause an upload).
 		int varp = e.getVarpId();
 		boolean slayerVarp = varp == VarPlayerID.SLAYER_COUNT || varp == VarPlayerID.SLAYER_TARGET;
-		if (settle.settled() && (slayerVarp || varp == VarPlayerID.SLAYER_AREA || varp == VarPlayerID.SLAYER_STORED_VARP))
+		if (reader.settle.settled() && (slayerVarp || varp == VarPlayerID.SLAYER_AREA || varp == VarPlayerID.SLAYER_STORED_VARP))
 		{
-			dirty = true;
+			upload.changed();
 		}
-		if (settle.settled() && slayerVarp)
+		if (reader.settle.settled() && slayerVarp)
 		{
 			noteSlayerTask();
 		}
 		// A kill on the task (the count going down) times your pace on it.
-		if (settle.settled() && varp == VarPlayerID.SLAYER_COUNT
+		if (reader.settle.settled() && varp == VarPlayerID.SLAYER_COUNT
 			&& pace.slayerCount(store.slayerPace, collector.currentSlayerTaskName(), e.getValue(), System.currentTimeMillis()))
 		{
 			paceUnsaved = true;
@@ -448,210 +352,10 @@ public class TaskMasterPlugin extends Plugin
 		// Counted for the website's "Last 8 hours" line, whatever the alert settings.
 		store.slayerTaskDone(done.task, done.size, System.currentTimeMillis());
 		store.save();
-		dirty = true;
+		upload.changed();
 		alerts.slayerTaskDone(done);
 	}
 
-	// ---- Profile export ------------------------------------------------------------------
-
-	/**
-	 * The profile, or null when it can't be read: not logged in, or the login's varbits aren't all
-	 * in yet (see LoginSettle). Must run on the client thread.
-	 */
-	private Map<String, Object> snapshot()
-	{
-		if (client.getGameState() != GameState.LOGGED_IN || client.getLocalPlayer() == null || !settle.settled())
-		{
-			return null;
-		}
-		long started = System.nanoTime();
-		Map<String, Object> snapshot = collector.collect();
-		snapshot.put("collectionLog", collectionLog.snapshot());
-		// A copy, because the profile becomes JSON off the client thread while chat messages keep
-		// changing the store's map. Everything else in the profile is built fresh for it.
-		snapshot.put("killCounts", new LinkedHashMap<>(store.killCounts));
-		if (log.isDebugEnabled())
-		{
-			log.debug("OSRS TaskMaster: profile read in {} ms", (System.nanoTime() - started) / 1_000_000);
-		}
-		return snapshot;
-	}
-
-	/**
-	 * The profile as JSON, made once and off the client thread (a full profile is a few hundred
-	 * KB): saved to the file, uploaded when {@code u} is given, and with {@code apply} judged for
-	 * the panel and the completion alerts back on the client thread. Client thread.
-	 */
-	private void publish(Map<String, Object> snap, Upload u, boolean manual, boolean apply)
-	{
-		String name = ProfileFiles.nameOf(snap);
-		int s = session;
-		if (u != null)
-		{
-			uploading(manual);
-		}
-		executor.execute(() ->
-		{
-			try
-			{
-				long started = System.nanoTime();
-				JsonObject tree = gson.toJsonTree(snap).getAsJsonObject();
-				String json = gson.toJson(tree);
-				if (log.isDebugEnabled())
-				{
-					log.debug("OSRS TaskMaster: profile JSON ({} KB) made in {} ms", json.length() / 1024, (System.nanoTime() - started) / 1_000_000);
-				}
-				ProfileFiles.write(json, name);
-				if (apply)
-				{
-					clientThread.invokeLater(() ->
-					{
-						if (s == session)
-						{
-							alerts.applyProfile(tree);
-						}
-					});
-				}
-				if (u != null)
-				{
-					u.profileJson = json;
-					sendNow(u, manual);
-				}
-			}
-			catch (RuntimeException ex)
-			{
-				// Never leave uploads blocked behind one that didn't start.
-				log.warn("OSRS TaskMaster: couldn't save or upload the profile", ex);
-				if (u != null)
-				{
-					inFlight = false;
-				}
-			}
-		});
-	}
-
-	/** "Copy my profile": update the file, copy the profile for pasting on the website. Client thread. */
-	private void copyProfile()
-	{
-		Map<String, Object> snap = snapshot();
-		if (snap == null)
-		{
-			panel.setStatus(client.getGameState() == GameState.LOGGED_IN ? notReadyText() : "Log in first, then copy your profile.", false);
-			return;
-		}
-		String name = ProfileFiles.nameOf(snap);
-		executor.execute(() ->
-		{
-			String json = gson.toJson(snap);
-			ProfileFiles.write(json, name);
-			SwingUtilities.invokeLater(() ->
-			{
-				try
-				{
-					Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(json), null);
-					panel.setStatus("Copied at " + now() + ". Open the website and press Ctrl+V.", true);
-				}
-				catch (IllegalStateException ex)
-				{
-					panel.setStatus("Couldn't use the clipboard. Use Show profile file and load that file on the website instead.", false);
-				}
-			});
-		});
-	}
-
-	private void openExportFolder()
-	{
-		executor.execute(() ->
-		{
-			try
-			{
-				File dir = ProfileFiles.dir();
-				Files.createDirectories(dir.toPath());
-				LinkBrowser.open(dir.getAbsolutePath());
-			}
-			catch (IOException ex)
-			{
-				panel.setStatus("Couldn't open " + ProfileFiles.dir(), false);
-			}
-		});
-	}
-
-	private static String now()
-	{
-		return new java.text.SimpleDateFormat("HH:mm").format(new java.util.Date());
-	}
-
-	/** Automatic update: refresh the profile file, and upload it if Automatic upload is on. Client thread. */
-	private void sync(boolean manual)
-	{
-		Map<String, Object> snap = snapshot();
-		if (snap == null)
-		{
-			return;
-		}
-		dirty = false;
-		lastSyncAt = System.currentTimeMillis();
-		pending = null; // this one is newer
-		Upload u = null;
-		if (!settings.autoUpload())
-		{
-			panel.setStatus("Profile up to date (" + now() + "). Click Copy my profile to use it on the website.", true);
-		}
-		else if (inFlight)
-		{
-			dirty = true; // goes with the next one
-		}
-		else
-		{
-			u = new Upload(keys.get(true), configManager.getRSProfileKey(), client.getAccountHash(), config.publicProfile(), snap);
-		}
-		// The panel drops suggestions this profile shows finished, without waiting for the website.
-		publish(snap, u, manual, true);
-	}
-
-	/** Keep a copy of the profile while something has changed since the last update. Client thread. */
-	private void keepPending()
-	{
-		Map<String, Object> snap = snapshot();
-		if (snap == null)
-		{
-			return;
-		}
-		pendingAt = System.currentTimeMillis();
-		// The key is read now: once logged out, the account's own settings may not be readable.
-		pending = new Pending(snap, settings.autoUpload() ? keys.get(true) : null, configManager.getRSProfileKey(), client.getAccountHash());
-	}
-
-	/**
-	 * Logging out, hopping or a lost connection: the progress made since the last update would
-	 * otherwise wait for the next login. Save and upload the copy kept while playing (at most a
-	 * minute old). Client thread.
-	 */
-	private void flushPending()
-	{
-		Pending p = pending;
-		pending = null;
-		if (p == null || !dirty || !config.autoSync())
-		{
-			return;
-		}
-		dirty = false;
-		lastSyncAt = System.currentTimeMillis();
-		Upload u = null;
-		if (p.key != null && settings.autoUpload())
-		{
-			if (inFlight)
-			{
-				dirty = true; // goes out after the next login
-			}
-			else
-			{
-				u = new Upload(p.key, p.profileKey, p.account, config.publicProfile(), p.snap);
-			}
-		}
-		// Not judged for alerts: the player has just left the world.
-		publish(p.snap, u, false, false);
-	}
 
 	// ---- Completion alerts (see CompletionAlerts) ---------------------------------------------
 
@@ -668,547 +372,12 @@ public class TaskMasterPlugin extends Plugin
 		slayerWatch.reset();
 	}
 
-	/** Something must go out again later: noted on the client thread, where `dirty` is read. Any thread. */
-	private void markDirty()
-	{
-		clientThread.invokeLater(() ->
-		{
-			dirty = true;
-		});
-	}
-
-	/** An upload is starting: nothing else may start until its reply. Any thread. */
-	private void uploading(boolean manual)
-	{
-		inFlight = true;
-		panel.setStatus(manual ? "Uploading..." : "Auto-uploading...", true);
-	}
-
-	/**
-	 * The server keeps uploads at least 30 seconds apart and says when to send again (429). Send
-	 * then: the latest progress if still playing on the same account, otherwise this upload as it
-	 * was (it may be the one from logging out). Any thread.
-	 */
-	private void retryLater(Upload u, int seconds)
-	{
-		retry = u;
-		clientThread.invokeLater(() ->
-		{
-			if (!retryScheduled)
-			{
-				retryScheduled = true;
-				executor.schedule(() -> clientThread.invokeLater(this::sendRetry), seconds, TimeUnit.SECONDS);
-			}
-		});
-	}
-
-	private void sendRetry()
-	{
-		retryScheduled = false;
-		Upload u = retry;
-		retry = null;
-		if (u == null || !settings.autoUpload())
-		{
-			return;
-		}
-		if (settle.settled() && client.getAccountHash() == u.account)
-		{
-			sync(false);
-		}
-		else if (!inFlight)
-		{
-			send(u, false);
-		}
-	}
-
-	/** Send an upload made earlier (a retry). Client thread. */
-	private void send(Upload u, boolean manual)
-	{
-		uploading(manual);
-		executor.execute(() ->
-		{
-			try
-			{
-				sendNow(u, manual);
-			}
-			catch (RuntimeException ex)
-			{
-				log.warn("OSRS TaskMaster: couldn't send the upload", ex);
-				inFlight = false;
-			}
-		});
-	}
-
-	/**
-	 * Build the request and send it; the caller has already called uploading(). On the executor:
-	 * the body may have to be made into JSON first. Network replies change plugin state only
-	 * through the client thread (markDirty, fetchPicks, retryLater).
-	 */
-	private void sendNow(Upload u, boolean manual)
-	{
-		// Links reset or data deleted since this upload was made (a retry, or the one kept for
-		// logging out): its key no longer belongs to the account, and sending it would bring the
-		// old profile back under links that were meant to stop working.
-		if (u.profileKey != null && !u.key.equals(keys.stored(u.profileKey)))
-		{
-			inFlight = false;
-			return;
-		}
-		Request request;
-		try
-		{
-			request = api.putProfile(u);
-		}
-		catch (IllegalArgumentException ex)
-		{
-			inFlight = false;
-			panel.setStatus("The upload server address isn't valid.", false);
-			return;
-		}
-		int s = session;
-		httpClient.newCall(request).enqueue(new Callback()
-		{
-			@Override
-			public void onFailure(Call call, IOException ex)
-			{
-				inFlight = false;
-				markDirty();
-				// Name the address: the service not running yet is the usual cause.
-				panel.setStatus("Couldn't reach the upload server (" + settings.serverUrl() + "). Your profile is saved on this PC and will upload later.", false);
-			}
-
-			@Override
-			public void onResponse(Call call, Response response)
-			{
-				inFlight = false;
-				try (Response r = response)
-				{
-					if (r.code() == 429)
-					{
-						// Too soon after the last upload: this one goes once the server says it can.
-						int wait = UploadWire.retryAfterSeconds(r.header("Retry-After"));
-						if (s == session)
-						{
-							retryLater(u, wait);
-						}
-						panel.setStatus("Uploaded a moment ago, so your latest progress follows in " + wait + " s.", true);
-						return;
-					}
-					String text = r.body() == null ? "" : r.body().string();
-					Map<?, ?> reply = api.parse(text);
-					if (r.isSuccessful())
-					{
-						Object note = reply.get("note");
-						boolean isPublic = Boolean.TRUE.equals(reply.get("public"));
-						panel.setStatus(note instanceof String ? (String) note
-							: "Uploaded at " + now() + (isPublic ? " (public)." : " (private: only your link can see it)."), note == null);
-						if (s == session)
-						{
-							clientThread.invokeLater(TaskMasterPlugin.this::fetchPicks);
-						}
-					}
-					else
-					{
-						if (r.code() >= 500)
-						{
-							markDirty();
-						}
-						Object err = reply.get("error");
-						panel.setStatus("Upload failed: " + (err instanceof String ? err : "server error " + r.code()), false);
-					}
-				}
-				catch (IOException ex)
-				{
-					markDirty();
-					panel.setStatus("Upload failed while reading the server's reply.", false);
-				}
-			}
-		});
-	}
-
-	/** Open website: with Automatic upload on, opens your own live profile (with goal editing). */
-	private void openWebsite()
-	{
-		openWebsiteOn(null);
-	}
-
-	/** Open the website, on one suggestion if given (a row in the panel's list). */
-	private void openWebsiteOn(String pickId)
-	{
-		String site = settings.websiteUrl();
-		String key = settings.autoUpload() ? keys.get(false) : null;
-		if (key == null)
-		{
-			LinkBrowser.browse(site);
-			return;
-		}
-		// Everything after # stays in the browser: it's never sent to the website's host.
-		String link = site + "#id=" + UploadKeys.deriveId(key) + "&edit=" + UploadKeys.deriveEditToken(key);
-		if (pickId != null)
-		{
-			try
-			{
-				link += "&focus=" + java.net.URLEncoder.encode(pickId, "UTF-8").replace("+", "%20");
-			}
-			catch (java.io.UnsupportedEncodingException e)
-			{
-				throw new IllegalStateException(e);
-			}
-		}
-		LinkBrowser.browse(link);
-	}
-
-	// ---- Your next grinds: the website's picks, shown in the panel ------------------------
-
-	/**
-	 * The panel's Sync button: refresh the profile and upload it now (the upload then fetches the
-	 * website's latest list), so finished tasks drop off. Not logged in: just fetch the list.
-	 * (It used to sit next to an Upload now button that did the same.)
-	 */
-	private void syncPicks()
-	{
-		if (settle.settled() && settings.autoUpload())
-		{
-			sync(true);
-			return;
-		}
-		// Logged in, but the game is still sending progress after a login or hop: say why nothing
-		// was uploaded, and show the website's current list meanwhile.
-		if (settings.autoUpload() && client.getGameState() == GameState.LOGGED_IN)
-		{
-			panel.setStatus(notReadyText(), false);
-		}
-		fetchPicks();
-	}
-
-	/** Fetch the suggestions the website last saved for this account. Client thread. */
-	private void fetchPicks()
-	{
-		lastPicksFetchAt = System.currentTimeMillis();
-		String key = settings.autoUpload() ? keys.get(false) : null;
-		// While links are being reset or the data deleted, the old id is on its way out: a 404
-		// for it would empty the panel for nothing.
-		if (key == null || linksChanging)
-		{
-			return;
-		}
-		Request request;
-		try
-		{
-			request = api.getPicks(key);
-		}
-		catch (IllegalArgumentException ex)
-		{
-			return;
-		}
-		int s = session;
-		httpClient.newCall(request).enqueue(new Callback()
-		{
-			@Override
-			public void onFailure(Call call, IOException ex)
-			{
-				// Keep showing the last list; the status line already reports upload problems.
-			}
-
-			@Override
-			public void onResponse(Call call, Response response)
-			{
-				try (Response r = response)
-				{
-					// A reply for a stopped plugin, another account or links reset since: not ours.
-					if (s != session || linksChanging || !key.equals(keys.get(false)))
-					{
-						return;
-					}
-					if (r.code() == 404)
-					{
-						panel.setPicks(null, 0); // nothing uploaded yet
-						return;
-					}
-					if (!r.isSuccessful() || r.body() == null)
-					{
-						return;
-					}
-					Picks.Reply reply = gson.fromJson(r.body().string(), Picks.Reply.class);
-					if (reply != null)
-					{
-						panel.setPicks(reply.picks, reply.picksAt == null ? 0 : reply.picksAt);
-						List<CompletionTracker.Item> watch = CompletionTracker.watchList(reply);
-						List<Map<String, Object>> goals = reply.goals;
-						clientThread.invokeLater(() -> alerts.watch(goals, watch));
-					}
-				}
-				catch (IOException | RuntimeException ex)
-				{
-					log.debug("OSRS TaskMaster: couldn't read picks", ex);
-				}
-			}
-		});
-	}
-
-	/**
-	 * Make it a goal (right-click a row in Your next grinds): the service adds the goal the website
-	 * saved with that suggestion, so it's exactly what the website's own button would add. Needs
-	 * the edit token, which this plugin derives from the upload key like the owner's link does.
-	 */
-	private void makeGoal(Picks.Pick pick)
-	{
-		String key = settings.autoUpload() ? keys.get(false) : null;
-		if (key == null)
-		{
-			panel.setStatus("Turn on Automatic upload in the plugin settings and log in first.", false);
-			return;
-		}
-		Request request;
-		try
-		{
-			request = api.addGoal(key, pick.id);
-		}
-		catch (IllegalArgumentException ex)
-		{
-			panel.setStatus("The upload server address isn't valid.", false);
-			return;
-		}
-		panel.setStatus("Adding goal...", true);
-		httpClient.newCall(request).enqueue(new Callback()
-		{
-			@Override
-			public void onFailure(Call call, IOException ex)
-			{
-				panel.setStatus("Couldn't reach the upload server (" + settings.serverUrl() + "), so the goal wasn't added.", false);
-			}
-
-			@Override
-			public void onResponse(Call call, Response response)
-			{
-				try (Response r = response)
-				{
-					Map<?, ?> reply = api.parse(r.body() == null ? "" : r.body().string());
-					if (r.isSuccessful())
-					{
-						boolean added = Boolean.TRUE.equals(reply.get("added"));
-						panel.goalAdded(pick.id);
-						panel.setStatus((added ? "New goal: " : "Already a goal: ") + pick.title
-							+ (added ? ". It shows on the website next time it loads." : "."), true);
-					}
-					else
-					{
-						Object err = reply.get("error");
-						panel.setStatus("Couldn't add the goal: " + (err instanceof String ? err : "server error " + r.code()), false);
-					}
-				}
-				catch (IOException ex)
-				{
-					panel.setStatus("Couldn't add the goal: the server's reply didn't arrive.", false);
-				}
-			}
-		});
-	}
-
-	/** Copy share link: a read-only link to your uploaded profile. */
-	private void copyShareLink()
-	{
-		String key = keys.get(false);
-		if (!settings.autoUpload() || key == null)
-		{
-			panel.setStatus("Turn on Automatic upload in the plugin settings and log in first.", false);
-			return;
-		}
-		String link = settings.websiteUrl() + "#id=" + UploadKeys.deriveId(key);
-		SwingUtilities.invokeLater(() ->
-		{
-			try
-			{
-				Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(link), null);
-				panel.setStatus("Share link copied. Anyone with it can view your suggestions, but not change your goals.", true);
-			}
-			catch (IllegalStateException ex)
-			{
-				// Another program has the clipboard open for a moment.
-				panel.setStatus("Couldn't use the clipboard, so the link wasn't copied. Try Copy share link again.", false);
-			}
-		});
-	}
-
-	/**
-	 * Reset my links: the server moves the profile, goals and picks to a new key, so every old
-	 * link stops working (how a leaked owner link is revoked). The new key is only kept once the
-	 * server has confirmed. Uploads wait meanwhile, so none can recreate the old profile.
-	 */
-	private void resetLinks()
-	{
-		String oldKey = keys.get(false);
-		if (!settings.autoUpload() || oldKey == null)
-		{
-			panel.setStatus("Nothing has been uploaded for this account, so there are no links to reset.", true);
-			return;
-		}
-		if (inFlight)
-		{
-			panel.setStatus("An upload is in progress. Try Reset my links again in a moment.", false);
-			return;
-		}
-		String newKey = UploadKeyStore.newKey();
-		Request request;
-		try
-		{
-			request = api.rotate(oldKey, newKey);
-		}
-		catch (IllegalArgumentException ex)
-		{
-			panel.setStatus("The upload server address isn't valid.", false);
-			return;
-		}
-		// The key is written for this account even if the player logs out or switches account
-		// before the reply comes.
-		String profileKey = configManager.getRSProfileKey();
-		inFlight = true;
-		linksChanging = true;
-		panel.setStatus("Resetting your links...", true);
-		httpClient.newCall(request).enqueue(new Callback()
-		{
-			@Override
-			public void onFailure(Call call, IOException ex)
-			{
-				linksChanging = false;
-				inFlight = false;
-				panel.setStatus("Couldn't reach the upload server, so your links weren't changed. Try again later.", false);
-			}
-
-			@Override
-			public void onResponse(Call call, Response response)
-			{
-				boolean reset = false;
-				try (Response r = response)
-				{
-					if (r.isSuccessful() || r.code() == 404)
-					{
-						// 404: nothing on the server yet, so a new key alone gives new links. Kept
-						// before uploads can start again, so none goes out under the old key.
-						keys.set(profileKey, newKey);
-						reset = true;
-						panel.setStatus("Your links were reset. Old links no longer work; use Open website and Copy share link for the new ones.", true);
-					}
-					else
-					{
-						panel.setStatus("The server couldn't reset your links (error " + r.code() + "). Nothing was changed.", false);
-					}
-				}
-				finally
-				{
-					linksChanging = false;
-					inFlight = false;
-				}
-				if (reset)
-				{
-					clientThread.invokeLater(TaskMasterPlugin.this::fetchPicks);
-				}
-			}
-		});
-	}
-
-	/**
-	 * The panel's upload parts: its upload buttons, list and help while Automatic upload is on,
-	 * and Delete my uploaded data whenever this account has an upload key, so data uploaded
-	 * before upload was switched off can still be deleted. Players who never used it don't see it.
-	 */
-	private void showUploadMode()
-	{
-		panel.setUploadEnabled(settings.autoUpload(), keys.get(false) != null);
-	}
 
 	/** Another account logged in: its own upload key decides whether Delete my uploaded data shows. */
 	@Subscribe
 	public void onRuneScapeProfileChanged(RuneScapeProfileChanged e)
 	{
-		showUploadMode();
-	}
-
-	/**
-	 * Uploaded data deleted, Automatic upload switched off or the server changed: the goals,
-	 * suggestions and route from the server no longer apply. Slayer alerts stay (they need no
-	 * upload). Client thread.
-	 */
-	private void forgetUploadedState()
-	{
-		alerts.forgetGoals();
-		panel.setPicks(null, 0);
-		pending = null;
-		retry = null;
-	}
-
-	/** Delete uploaded data: removes it from the server, turns uploads off and retires the key. */
-	private void deleteUploadedData()
-	{
-		String key = keys.get(false);
-		if (key == null)
-		{
-			panel.setStatus("Nothing has been uploaded for this account.", true);
-			return;
-		}
-		Request request;
-		try
-		{
-			request = api.delete(key);
-		}
-		catch (IllegalArgumentException ex)
-		{
-			panel.setStatus("The upload server address isn't valid.", false);
-			return;
-		}
-		// An upload still on its way could arrive after the delete and recreate the profile under a
-		// key this plugin is about to forget (so it could never be deleted from here). Wait for it,
-		// and hold new uploads back until the delete is done.
-		if (inFlight)
-		{
-			panel.setStatus("An upload is in progress. Try Delete uploaded data again in a moment.", false);
-			return;
-		}
-		String profileKey = configManager.getRSProfileKey();
-		inFlight = true;
-		linksChanging = true;
-		httpClient.newCall(request).enqueue(new Callback()
-		{
-			@Override
-			public void onFailure(Call call, IOException ex)
-			{
-				linksChanging = false;
-				inFlight = false;
-				panel.setStatus("Couldn't reach the upload server, so nothing was deleted. Try again later.", false);
-			}
-
-			@Override
-			public void onResponse(Call call, Response response)
-			{
-				try
-				{
-					response.close();
-					if (!response.isSuccessful())
-					{
-						panel.setStatus("The server couldn't delete your data (error " + response.code() + "). Try again later.", false);
-						return;
-					}
-					// A new key next time means old links stop working, even if uploads are switched back on.
-					settings.endTestUpload();
-					configManager.setConfiguration(TaskMasterConfig.GROUP, "autoUpload", false);
-					keys.set(profileKey, null);
-					// Straight to the panel and the alerts: the setting may not have changed (a test
-					// run has it off already), so no ConfigChanged would do it.
-					clientThread.invokeLater(() ->
-					{
-						forgetUploadedState();
-						showUploadMode(); // the key is gone, so Delete my uploaded data goes too
-					});
-					panel.setStatus("Your uploaded profile and goals were deleted, and Automatic upload is off.", true);
-				}
-				finally
-				{
-					// Only now: uploads are off and the key is gone, so none can recreate the profile.
-					linksChanging = false;
-					inFlight = false;
-				}
-			}
-		});
+		accountActions.showUploadMode();
 	}
 
 	@Subscribe
@@ -1225,16 +394,16 @@ public class TaskMasterPlugin extends Plugin
 				// Switching it in settings during a test run: the tester's choice wins from now on.
 				settings.endTestUpload();
 			}
-			showUploadMode();
+			accountActions.showUploadMode();
 			// Upload straight away so the website reflects the change.
 			if (settings.autoUpload())
 			{
-				clientThread.invokeLater(() -> sync(true));
+				clientThread.invokeLater(() -> upload.sync(true));
 			}
 			else if ("autoUpload".equals(e.getKey()))
 			{
 				// Goal and suggestion alerts come with the uploaded list: switched off, they stop.
-				clientThread.invokeLater(this::forgetUploadedState);
+				clientThread.invokeLater(upload::forgetUploadedState);
 			}
 		}
 	}
