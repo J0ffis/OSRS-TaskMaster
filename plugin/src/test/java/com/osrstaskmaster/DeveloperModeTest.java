@@ -10,7 +10,7 @@ import javax.inject.Named;
 import org.junit.Test;
 
 /**
- * The test switches (Test Auto-Upload.bat's upload address) are only read in developer mode. The
+ * The test switches (Local-TaskMaster Testing.bat's upload address) are only read in developer mode. The
  * plugin gets that flag the way RuneLite binds it (RuneLiteModule: bindConstant().annotatedWith(
  * Names.named("developerMode"))), through the javax.inject @Named the plugin uses.
  */

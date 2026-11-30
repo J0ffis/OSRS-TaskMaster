@@ -1,5 +1,5 @@
 // Serves the web/ folder as plain static files, the way GitHub Pages does. Used by
-// Start-LocalServer.ps1 (port 8787) and Start-AutoUploadTest.ps1 (8790); listens on this PC only.
+// Start-LocalServer.ps1 (port 8787) and Start-LocalTaskMaster.ps1 (8790); listens on this PC only.
 //
 //   node scripts/serve-website.mjs [port]      (default 8790)
 

@@ -43,3 +43,50 @@ test("launchers: .bat files have Windows line endings", () => {
     assert.ok(!/[^\r]\n/.test(text), `${bat} has a line without CRLF`);
   }
 });
+
+// Two ways to run the whole thing, one .bat each (plus the small "Forget TaskMaster login.bat"):
+//   Start TaskMaster.bat            this folder's plugin against the REAL upload service, published website
+//   Local-TaskMaster Testing.bat    a local service and database, the website and RuneLite, all on this PC
+// Both run the same dev RuneLite client (Start-TaskMaster.ps1); they differ in where uploads go.
+const read = (f) => readFileSync(join(root, f), "utf8");
+const java = read("plugin/src/main/java/com/osrstaskmaster/TaskMasterConfig.java");
+
+test("launchers: only the two ways to run it exist, plus the login clean-up", () => {
+  assert.deepEqual([...bats].sort(), ["Forget TaskMaster login.bat", "Local-TaskMaster Testing.bat", "Start TaskMaster.bat"]);
+});
+
+test("launchers: each .bat starts its own script and tells the user when PowerShell itself fails", () => {
+  const want = {
+    "Start TaskMaster.bat": /scripts\\Start-LiveTaskMaster\.ps1/,
+    "Local-TaskMaster Testing.bat": /scripts\\Start-LocalTaskMaster\.ps1/,
+  };
+  for (const [bat, script] of Object.entries(want)) {
+    const text = read(bat);
+    assert.match(text, script, `${bat} runs the wrong script`);
+    assert.match(text, /if errorlevel 1 if not errorlevel 2/, `${bat} should pause when PowerShell itself fails`);
+  }
+});
+
+test("launchers: Start TaskMaster uploads to the plugin's real service and opens the published website", () => {
+  const live = java.match(/DEFAULT_UPLOAD_SERVER = "([^"]+)"/)[1];
+  const site = java.match(/DEFAULT_WEBSITE = "([^"]+)"/)[1];
+  assert.match(live, /^https:\/\//, "the real service is https");
+  assert.match(site, /^https:\/\//, "the published website is https");
+  const script = read("scripts/Start-LiveTaskMaster.ps1");
+  // Both addresses are read from the plugin, never copied into the script, so they can't go stale.
+  assert.ok(!script.includes(live) && !script.includes(site), "Start-LiveTaskMaster.ps1 reads the addresses instead of repeating them");
+  assert.ok(script.includes("DEFAULT_UPLOAD_SERVER =") && script.includes("DEFAULT_WEBSITE ="));
+  assert.ok(script.includes('"-PuploadServer=$Server"'), "RuneLite uploads to the real service for this run");
+  // The website is the plugin's own default (the published one): nothing overrides it, and nothing is served locally.
+  assert.ok(!script.includes("-Pwebsite"), "the website isn't overridden");
+  assert.ok(!/serve-website|127\.0\.0\.1|Start-Process|node\.exe/i.test(script.replace(/^#.*$/gm, "")), "no local website, no Node.js, nothing started on this PC");
+});
+
+test("launchers: Start TaskMaster still works with the service down (copy and paste never needs it)", () => {
+  const script = read("scripts/Start-LiveTaskMaster.ps1");
+  assert.match(script, /\$Offline = \$false/);
+  assert.match(script, /Carry on without Automatic upload\?/);
+  // Offline: no upload address is passed, so the client runs as saved and the paste hint is shown.
+  const online = script.slice(script.indexOf("if (-not $Offline) {\n  $core.NoBrowser"));
+  assert.ok(online.includes("$core.GradleArgs"), "the upload address is only passed when the service answered");
+});

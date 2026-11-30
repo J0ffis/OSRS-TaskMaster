@@ -1,7 +1,7 @@
-# Try Automatic upload on this PC: a local upload service, the website and RuneLite with the plugin,
+# Local testing: a local upload service, the website and RuneLite with the plugin,
 # all from this folder. Nothing is sent anywhere else; uploads go into a local database in
 # sync\.wrangler (ignored by Git). No Cloudflare account is needed.
-# Run it by double-clicking "Test Auto-Upload.bat" in the project folder.
+# Run it by double-clicking "Local-TaskMaster Testing.bat" in the project folder.
 #
 # What it does, in order:
 #   1. Finds Node.js (or offers to download a private copy, like Java: checked against its
@@ -10,9 +10,9 @@
 #   2. Prepares the local database (safe to repeat; existing test data is kept).
 #   3. Starts the upload service on http://127.0.0.1:8789 and the website on http://127.0.0.1:8790
 #      in the background (their output goes to sync\.wrangler\logs; closing this window stops them).
-#   4. Starts RuneLite with the plugin (same steps as Start TaskMaster.bat: Java, Jagex login),
+#   4. Starts RuneLite with the plugin (Start-TaskMaster.ps1: Java, Jagex login),
 #      set for this run only to upload to the local service and open the local website. Your saved
-#      RuneLite settings aren't changed, so Start TaskMaster.bat works as before.
+#      RuneLite settings aren't changed. (Start TaskMaster.bat does the same with the real service.)
 #   5. When RuneLite closes, stops the service and the website.
 #
 #   -Reset      start with an empty local database (deletes the test uploads)
@@ -58,7 +58,7 @@ function Test-Port($port) {
 }
 
 Write-Host ""
-Write-Host "  OSRS TaskMaster: Automatic upload test (on this PC only)" -ForegroundColor Cyan
+Write-Host "  OSRS TaskMaster: local testing (on this PC only)" -ForegroundColor Cyan
 Write-Host "  --------------------------------------------------------" -ForegroundColor Cyan
 
 # ---- 1. Node.js and the service's tools ------------------------------------------------------
@@ -80,7 +80,7 @@ if (-not $node) {
   Write-Info "It can download a private copy (the current LTS release, about 35 MB) into:"
   Write-Info "  $NodeDir"
   Write-Info "Nothing is installed system-wide and no admin rights are needed."
-  if (-not (Read-YesNo "Download Node.js now?")) { Stop-Launcher "Automatic upload testing needs Node.js. Start this again when you're ready." }
+  if (-not (Read-YesNo "Download Node.js now?")) { Stop-Launcher "Local testing needs Node.js. Start this again when you're ready." }
   $zip = Join-Path $env:TEMP "osrs-taskmaster-node.zip"
   $unpack = Join-Path $env:TEMP "osrs-taskmaster-node"
   try {
@@ -168,7 +168,7 @@ function Start-Background($name, $dir, $arguments) {
 # --var: the websites that may use this local service. wrangler.toml lists only the live website
 # (it's what gets deployed); this adds the local ones. Same list as the "dev" script in
 # sync\package.json (sync\test\config.test.mjs checks they match).
-$Origins = "https://j0ffis.github.io,http://127.0.0.1:8787,http://localhost:8787,http://127.0.0.1:8790"
+$Origins = "https://tasks.taskmasterhq.app,https://j0ffis.github.io,http://127.0.0.1:8787,http://localhost:8787,http://127.0.0.1:8790"
 $service = Start-Background "upload-service" $Sync @("`"$wrangler`"", "dev", "--ip", "127.0.0.1", "--port", $ServicePort,
   "--local", "--persist-to", "`"$State`"", "--var", "ALLOWED_ORIGINS:$Origins", "--show-interactive-dev-session=false")
 $website = Start-Background "website" $Root @("`"$(Join-Path $PSScriptRoot 'serve-website.mjs')`"", $WebPort)

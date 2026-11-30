@@ -2,11 +2,17 @@ name = "osrs-taskmaster-sync"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
+# The service answers on its own address. Cloudflare creates the DNS record and the certificate
+# for it when this is deployed (the domain must be in the same Cloudflare account).
+routes = [{ pattern = "sync.taskmasterhq.app", custom_domain = true }]
+
 # Websites allowed to read profiles and save goals (comma separated). Only the live website goes
-# here, because this is what gets deployed. When the service runs on this PC, the local test sites
-# are added with --var: see the "dev" script in package.json and scripts\Start-AutoUploadTest.ps1.
+# here, because this is what gets deployed: its own address (tasks.taskmasterhq.app) and the older
+# GitHub Pages one, which redirects there but may still be open in someone's browser. When the
+# service runs on this PC, the local test sites are added with --var: see the "dev" script in
+# package.json and scripts\Start-LocalTaskMaster.ps1.
 [vars]
-ALLOWED_ORIGINS = "https://j0ffis.github.io"
+ALLOWED_ORIGINS = "https://tasks.taskmasterhq.app,https://j0ffis.github.io"
 
 # Rate limit (Cloudflare's Workers rate limiting binding): the public name lookup, deletes and link
 # resets, each up to 20 a minute per IP address. Cloudflare counts per location and only roughly.
@@ -24,4 +30,4 @@ period = 60
 [[d1_databases]]
 binding = "DB"
 database_name = "taskmaster"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "c80fd5c6-6938-4cc4-ab8e-667fe5d0e724"

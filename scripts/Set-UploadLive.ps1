@@ -9,8 +9,8 @@
 #
 # Live: the plugin's Automatic upload settings are open with their normal wording, the panel
 # suggests switching it on, and the live website mentions it. Not live: the settings are closed
-# and marked "not live yet", and only Test Auto-Upload.bat uploads (to a service on the tester's
-# PC). Copy and paste works the same either way.
+# and marked "not live yet", and uploads only happen in the two launchers' runs (Start TaskMaster.bat
+# to the real service, Local-TaskMaster Testing.bat to a local one). Copy and paste works the same either way.
 #
 # Afterwards: npm test, read the docs it lists, commit, and push main (the website republishes;
 # the plugin changes reach players with the next Plugin Hub update).

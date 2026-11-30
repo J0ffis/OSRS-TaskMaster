@@ -63,12 +63,22 @@ so visitors of a share link see the same route, planned in their browser from th
 
 Limits: profiles up to 1.5 MB, 200 goals, 15 picks per tier (fields trimmed to what the panel shows, plus each pick's goal up to 1.5 KB), a route of up to 30 steps, picks 160 KB in all, uploads at most every 30 seconds per key (a sooner one gets `429` with `Retry-After`, and the plugin sends it again then), name lookups, deletes and link resets at most 20 a minute each per IP address (`429` with `Retry-After` after that; counted by Cloudflare's rate limiting binding, `[[ratelimits]]` in `wrangler.toml`, and the address isn't stored), browsers
 only from the sites in `ALLOWED_ORIGINS`, and no wealth data. `wrangler.toml` lists only the live
-website, since that's what gets deployed. `npm run dev` and `Test Auto-Upload.bat` add the local
+website, since that's what gets deployed. `npm run dev` and `Local-TaskMaster Testing.bat` add the local
 test sites with `--var` (`test/config.test.mjs` checks both).
 
-## Try it on your PC (one click)
+## The two launchers
 
-Double-click **`Test Auto-Upload.bat`** in the project folder. It starts this service
+There are two ways to run the whole thing from the project folder, and no others:
+
+- **`Start TaskMaster.bat`**: this folder's plugin against the **real** service and the published
+  website (see
+  [Against the real service](#against-the-real-service-start-taskmasterbat)).
+- **`Local-TaskMaster Testing.bat`**: the same against a service and database on your own PC
+  (see [Try it on your PC](#try-it-on-your-pc-local-testing)).
+
+## Try it on your PC (local testing)
+
+Double-click **`Local-TaskMaster Testing.bat`** in the project folder. It starts this service
 (http://127.0.0.1:8789, local database in `sync/.wrangler`), the project's website
 (http://127.0.0.1:8790, served like GitHub Pages) and RuneLite with the project's plugin, set
 for that run only to upload to this service and open this website, with Automatic upload on.
@@ -76,14 +86,28 @@ There's nothing to set in RuneLite. Closing RuneLite stops everything. Nothing l
 no Cloudflare account is needed. The first run offers to download a private copy of Node.js if
 there isn't one (into `%LOCALAPPDATA%\Programs\node`) and installs the service's tools with npm.
 
-- `Test Auto-Upload.bat -Reset` starts with an empty local database.
-- `Test Auto-Upload.bat -NoRuneLite` starts only the service and the website.
+- `Local-TaskMaster Testing.bat -Reset` starts with an empty local database.
+- `Local-TaskMaster Testing.bat -NoRuneLite` starts only the service and the website.
 
 The run-only settings are `-PuploadServer` and `-Pwebsite` on `gradlew run`, which the plugin
 reads as the `osrstaskmaster.uploadServer` and `osrstaskmaster.website` system properties. Saved
-settings aren't changed, so `Start TaskMaster.bat` and everyday RuneLite never upload to the test
-service, and a test run never uploads to the live one. Switching Automatic upload in the settings
-during a test run (or *Delete my uploaded data*) turns the run's upload off as usual.
+settings aren't changed, so everyday RuneLite never uploads to the test service, and a local test
+run never uploads to the real one. Switching Automatic upload in the settings during a test run
+(or *Delete my uploaded data*) turns the run's upload off as usual.
+
+## Against the real service (Start TaskMaster.bat)
+
+Double-click **`Start TaskMaster.bat`**. It checks the real service (`DEFAULT_UPLOAD_SERVER` in the
+plugin) answers, then starts RuneLite with the plugin set for that run only to upload **straight
+to the real service** with Automatic upload on. The panel's **Open website** opens the published
+website (`DEFAULT_WEBSITE`, https://tasks.taskmasterhq.app/), which the service allows in
+`ALLOWED_ORIGINS`. Nothing runs on the PC besides RuneLite (Java only; no Node.js). What's
+uploaded is real; *Delete my uploaded data* removes it. If the service doesn't answer, the launcher
+offers to carry on without Automatic upload (copy and paste).
+
+A website change only shows up there once it's published (a push to `main`). To try a website
+change first, use `Local-TaskMaster Testing.bat`, which serves this folder's `web/` against a
+local service.
 
 ## Run it locally (by hand)
 
@@ -110,7 +134,7 @@ local runtime) at their exact versions (`allowScripts`, newer npm). After updati
 npm lists any new versions; approve them with `npm install-scripts approve esbuild workerd`.
 
 Pages opened from this PC (`127.0.0.1`/`localhost`) use the local service automatically
-(`web/config.js`). To test the plugin against it, use `Test Auto-Upload.bat`: the plugin's upload
+(`web/config.js`). To test the plugin against it, use `Local-TaskMaster Testing.bat`: the plugin's upload
 address is fixed, and only RuneLite's developer mode (which that launcher uses) can point it at
 `http://127.0.0.1:8789`.
 
@@ -148,18 +172,26 @@ real owner can then claim the name by switching **Show my profile publicly** on.
    ```powershell
    npm run deploy
    ```
-   It prints the service address, e.g. `https://osrs-taskmaster-sync.<your-subdomain>.workers.dev`.
-5. If that address differs from the one in the project, update it in both places and push:
+   `wrangler.toml` has a `routes` entry that puts the service on its own address,
+   `https://sync.taskmasterhq.app` (the domain has to be in the same Cloudflare account;
+   Cloudflare creates the DNS record and certificate on deploy). Without a `routes` entry it
+   prints a `https://osrs-taskmaster-sync.<your-subdomain>.workers.dev` address instead.
+5. If the address differs from the one in the project, update it everywhere and push:
    - `web/config.js` → `SYNC_API`
+   - `web/index.html` → `connect-src` in the Content-Security-Policy (`tests/site.test.mjs` checks it)
    - `plugin/.../TaskMasterConfig.java` → `DEFAULT_UPLOAD_SERVER`
 6. Check it: open `<address>/v1` in a browser; it should say `"ok": true`.
+
+This was done on 2026-11-30: the service runs at `https://sync.taskmasterhq.app` and allows the
+websites in `ALLOWED_ORIGINS` in `wrangler.toml`.
 
 Redeploy with `npm run deploy` whenever `src/index.js` changes. Free-tier limits (requests and
 database reads/writes per day) are visible in the Cloudflare dashboard.
 
 The service limits name lookups, deletes and link resets itself (`[[ratelimits]]` in
 `wrangler.toml`). A dashboard rate-limiting rule (**Security → WAF**) can't help here: those
-rules belong to a domain of your own, and a `workers.dev` address is in Cloudflare's. Cloudflare's
-docs don't say whether the rate limiting binding is on the Free plan. If `npm run deploy` refuses
+rules belong to a domain of your own, and a `workers.dev` address is in Cloudflare's (the service
+now runs on `sync.taskmasterhq.app`, so a WAF rule is possible if it's ever needed). The rate
+limiting binding was accepted on the Free plan. If `npm run deploy` ever refuses
 it, remove the `[[ratelimits]]` block and deploy again: the service then runs without it, and
 only the 30 s upload gap limits anything.

@@ -6,41 +6,45 @@ it never reads your bank, inventory or gear.
 
 **You'll need:** a Windows PC, about 1 GB of free space, and 10–15 minutes the first time.
 
-## Two ways to test, one download
+## Two ways to run it, one download
 
-The download has the same plugin either way. Which file you double-click decides how your
-progress gets to the website:
+The download has one RuneLite plugin and one website. Which file you double-click decides where
+your progress is uploaded:
 
-| | **Copy and paste** | **Automatic upload** |
+| | **Start TaskMaster.bat** | **Local-TaskMaster Testing.bat** |
 |---|---|---|
-| Start with | **Start TaskMaster.bat** | **Test Auto-Upload.bat** |
-| Getting your progress to the website | Click **Copy my profile** in RuneLite, press **Ctrl+V** on the website | Nothing to do: it uploads by itself as you play |
-| Website | The live site, **https://j0ffis.github.io/OSRS-TaskMaster/** | A test copy on your PC, **http://127.0.0.1:8790/** |
-| Where your profile goes | Your PC and your browser only | Also a small test server on your PC (nothing leaves your PC) |
+| What it's for | The whole thing, the way it works for everyone | Trying things without sending anything off your PC |
+| Upload service | The real one, **https://sync.taskmasterhq.app** | A small test service on your PC, **http://127.0.0.1:8789** |
+| Website | The published site, **https://tasks.taskmasterhq.app/** | This download's copy, on your PC: **http://127.0.0.1:8790/** |
+| Where your profile goes | The real service, until you delete it (**Delete my uploaded data** in the panel) | Your PC only |
 | Extra setup the first time | Java | Java, plus Node.js and a few tools (about 85 MB more) |
-| Black window | Stays open while RuneLite runs, and closes with it | The same, and it also runs the test server |
+| Plugin settings | Automatic upload on for this run; your saved settings aren't changed | The same |
+| Black window | Stays open while RuneLite runs, and closes with it | The same, and it also runs the test service and website |
 
-You can switch between them whenever you like: close RuneLite and start the other file. One
-doesn't change the other's settings, and both have the same website features. Automatic upload
-isn't live for everyone yet, which is why it only works through **Test Auto-Upload.bat** for now.
+You can switch between them whenever you like: close RuneLite and start the other file. Neither
+changes the other's settings, and both have the same website features. **Copy and paste** (click
+**Copy my profile** in RuneLite, press **Ctrl+V** on the website) works in both, and is what
+**Start TaskMaster.bat** falls back to if the real service is down.
 
 ## 1. Download it
 
 1. Go to **https://github.com/J0ffis/OSRS-TaskMaster**
-2. Click the green **Code** button → **Download ZIP**. This one download has both ways of
-   testing in it.
+2. Click the green **Code** button → **Download ZIP**. This one download has both launchers in it.
 3. Find the ZIP in your Downloads folder, right-click it → **Extract All…** → **Extract**.
    Don't run anything from inside the ZIP itself; it has to be extracted first.
 
-## 2. First start (both ways)
+## 2. First start (both)
 
-1. In the extracted folder, double-click **Start TaskMaster.bat** (or **Test Auto-Upload.bat**,
-   see [Automatic upload](#4-automatic-upload-test-auto-uploadbat) below).
+1. In the extracted folder, double-click **Start TaskMaster.bat** (or **Local-TaskMaster Testing.bat**,
+   see [section 4](#4-local-testing-local-taskmaster-testingbat)).
 2. If Windows shows **"Windows protected your PC"**, click **More info** → **Run anyway**.
 3. A black window opens and walks you through setup:
    - **Java:** if it asks to download Java, type **Y** and press Enter. This is a private copy
      (about 190 MB) that only TaskMaster uses. It doesn't install anything system-wide or need
      admin rights, and it's checked against the checksum its publisher lists before it's used.
+   - **Node.js** (only for **Local-TaskMaster Testing.bat**): the same for Node.js (about 35 MB),
+     which runs the test service and website on your PC. It then installs a few more tools (about
+     50 MB), which takes a minute or two.
 4. A separate copy of RuneLite starts. **The first start takes a few minutes** while it
    downloads; later starts are quicker. Setup is skipped from then on.
 5. **Jagex account?** Log in inside that RuneLite window, with RuneLite's own Jagex login:
@@ -49,77 +53,87 @@ isn't live for everyone yet, which is why it only works through **Test Auto-Uplo
    account once; next time just pick your character and click **Play Now**. If you log in with
    an email and password, log in as usual.
 
-## 3. Copy and paste (Start TaskMaster.bat)
+## 3. Using it (Start TaskMaster.bat)
 
-1. The website opens in your browser by itself, on a start page that says to copy and paste your
-   profile.
-2. Log in to the game in the RuneLite window that opened.
-3. On RuneLite's right-hand sidebar, click the **OSRS TaskMaster** icon (a small gold square
-   with bars).
-4. Click **Copy my profile**. The panel says *Copied at 14:05. Open the website and press Ctrl+V.*
-5. Go to the website and press **Ctrl+V**. Your suggestions appear straight away.
+This is **Automatic upload** with TaskMaster's real upload service. **What you upload is saved
+there**; **Delete my uploaded data** in the RuneLite panel removes it again.
 
-**What it looks like:** the panel has **Open website**, **Copy my profile** and, further down,
-**Save profile as...**, with a short *How to use* note. There's no suggestions list in the panel in
-this mode. On the website, your name shows *Synced … ago*: that's when you last copied your
-profile. For fresh suggestions later, click **Copy my profile** again, then on the website
-**Update profile** → **Ctrl+V**.
+1. Close RuneLite if it's open. Double-click **Start TaskMaster.bat** in the extracted folder.
+2. It checks the real service answers, then starts RuneLite. **Leave the black window open** while
+   you test; it closes with RuneLite. If it can't start, the window shows why: send a screenshot
+   of it.
+3. Log in to the game in the RuneLite window that opened. Open the **OSRS TaskMaster** panel on the
+   right-hand sidebar (a small gold square with bars) and click **Open website**, which opens
+   **https://tasks.taskmasterhq.app/**. There's nothing to set up in RuneLite's settings, and the
+   browser doesn't open until you click it.
+4. Just play. Your progress uploads by itself, at most every 5 minutes as it changes and once more
+   when you log out or hop worlds, and the website picks it up when you switch back to it.
+   **Your next grinds** in the panel fills in once you've opened the website; click **Sync** there
+   to update it.
 
-Goals you add on the website are saved in that browser. Using a different browser or PC means
-pasting your profile again.
+**What it looks like:** the panel's note says *Automatic upload is on*, and it has a **Copy share
+link** button, plus **Your next grinds** (your suggestions, a tier at a time; **Sync** there
+uploads straight away), **Reset my links** and **Delete my uploaded data**. Once you pin a route on
+the website, **Your route** shows above the suggestions. The website opens at
+`https://tasks.taskmasterhq.app/#id=…`, and your name shows *Uploaded … ago* and **Owner**. A
+**Copy share link** link is view only and works for anyone you send it to. Your profile stays on
+the real service between runs.
 
-**Worth trying:** finish a Slayer task. "… task completed!" should rise above your character in
-red, and the chat box should say *TaskMaster: Slayer task completed: …*. This works in both ways
-of testing.
+**Worth trying:** add and finish goals (finishing one in game, say a level, should show
+"... completed!" above your character and a line in the chat box), **Not for me**, **Make it a
+goal** from the panel (right-click a suggestion), **Copy share link** (open it in a private
+window: it's view only), **See it as others do** on your own page, **Reset my links** (your old
+link should stop working) and **Delete my uploaded data**. Finish a Slayer task too: "… task
+completed!" should rise above your character in red, and the chat box should say *TaskMaster:
+Slayer task completed: …*. Note anything that seems wrong, slow or confusing, and roughly when it
+happened.
+
+### Copy and paste instead
+
+If the real service is down, **Start TaskMaster.bat** says so and offers to carry on without
+Automatic upload (press Enter). The website opens on its start page and:
+
+1. Log in to the game in the RuneLite window.
+2. In the **OSRS TaskMaster** panel, click **Copy my profile**. The panel says *Copied at 14:05.
+   Open the website and press Ctrl+V.*
+3. Go to the website and press **Ctrl+V**. Your suggestions appear straight away.
+
+In this mode the panel has **Open website**, **Copy my profile** and, further down, **Save profile
+as...**; there's no suggestions list in it. On the website, your name shows *Synced … ago*: that's
+when you last copied your profile. For fresh suggestions later, click **Copy my profile** again,
+then on the website **Update profile** → **Ctrl+V**. Goals you add are saved in that browser; a
+different browser or PC means pasting your profile again.
 
 **For a complete collection log:** open the collection log in game and click **Search** once.
 Then click **Copy my profile** again and use **Update profile** on the website.
 
-## 4. Automatic upload (Test Auto-Upload.bat)
+## 4. Local testing (Local-TaskMaster Testing.bat)
 
-If you want to test **Automatic upload**, start this way instead. Your progress then goes to
-the website by itself, and the RuneLite panel shows your next grinds. Everything runs on your PC
-only; nothing is sent anywhere else just yet.
+The same thing, but everything runs on your PC only and nothing is sent anywhere else: a test
+service with its own database, this download's website, and RuneLite. Use it when you don't want
+your progress on the real service, or to try a change safely.
 
-1. Close RuneLite if it's open. Double-click **Test Auto-Upload.bat** in the extracted folder.
-2. The first time, it asks to download **Node.js**: type **Y** and press Enter. Like Java, it's a
-   private copy (about 35 MB) that doesn't install anything system-wide. It then installs a few
-   more tools (about 50 MB), which takes a minute or two. Java and the Jagex login work as in
-   [First start](#2-first-start-both-ways).
-3. It starts a small test server in the background (up to a minute the first time). The black
-   window then shows *Upload service: http://127.0.0.1:8789* and *Website: http://127.0.0.1:8790/*.
+1. Close RuneLite if it's open. Double-click **Local-TaskMaster Testing.bat** in the extracted
+   folder.
+2. The first time, it asks to download **Node.js** (type **Y** and press Enter) and installs a few
+   more tools. Java and the Jagex login work as in [First start](#2-first-start-both).
+3. It starts the test service in the background (up to a minute the first time). The black window
+   then shows *Upload service: http://127.0.0.1:8789* and *Website: http://127.0.0.1:8790/*.
    **Leave the black window open** while you test; closing RuneLite stops everything. If it can't
    start, the black window shows why: send a screenshot of it.
-4. Log in to the game. Open the **OSRS TaskMaster** panel and click **Open website**. There's
-   nothing to set up in RuneLite's settings, and the browser doesn't open until you click it.
-5. Just play. Your progress uploads by itself, at most every 5 minutes as it changes and once more
-   when you log out or hop worlds, and the
-   website picks it up when you switch back to it. **Your next grinds** in the panel fills in once
-   you've opened the website; click **Sync** there to update it.
-
-**What it looks like:** the panel's note says *Automatic upload is on*, and it has a **Copy share
-link** button, plus **Your next grinds** (your suggestions, a tier at a time; **Sync** there
-uploads straight away), **Reset my links** and **Delete my uploaded data**. Once you pin a route on the website, **Your route** shows
-above the suggestions. The website opens at `http://127.0.0.1:8790/#id=…`, and your name shows
-*Uploaded … ago* and **Owner**. Links only work on this PC.
-
-**Worth trying:** add and finish goals (finishing one in game, say a level, should show
-"... completed!" above your character and a line in the chat box), **Not for me**, **Make it a goal** from the panel
-(right-click a suggestion), **Copy share link** (open it in a private window: it's view only),
-**See it as others do** on your own page, **Reset my links** (your old link should stop working)
-and **Delete my uploaded data**. Note anything that seems wrong, slow or confusing, and roughly
-when it happened.
+4. Log in to the game. Open the **OSRS TaskMaster** panel and click **Open website**. Then play
+   and try the same things as in [section 3](#3-using-it-start-taskmasterbat).
 
 Your test uploads are kept between runs on your PC (in the `sync\.wrangler` folder). To start
-again with none, delete that folder.
+again with none, delete that folder, or start with `Local-TaskMaster Testing.bat -Reset`.
 
 ## Getting a newer version
 
 When you're told there's a new version, download the ZIP again and extract it over the old
-folder (or into a new one). Java, Node.js and the login step aren't asked for again. With copy and
-paste, website changes reach you straight away, since the live site is always the newest; with
-**Test Auto-Upload.bat**, the website comes from your download, so it updates when you download
-again.
+folder (or into a new one). Java, Node.js and the login step aren't asked for again. With
+**Start TaskMaster.bat** the website is always the published one, so website changes reach you
+straight away; the plugin, and the website in **Local-TaskMaster Testing.bat**, come from your
+download, so they update when you download again.
 
 ## Tips
 
@@ -166,7 +180,7 @@ with **Forget TaskMaster login.bat**; RuneLite recommends this too.
 - If you have the old login file, double-click **Forget TaskMaster login.bat** to delete it.
 - On the website: **Update profile** → **Remove this profile from this browser**.
 - If you tried Automatic upload: **Delete my uploaded data** in the panel first (while
-  **Test Auto-Upload.bat** is running).
+  **Local-TaskMaster Testing.bat** is running).
 - Delete the extracted folder, and optionally the Java copy at `%LOCALAPPDATA%\Programs\jdk17` and
   the Node.js copy at `%LOCALAPPDATA%\Programs\node`.
 

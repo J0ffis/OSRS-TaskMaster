@@ -1,6 +1,6 @@
 // Runs the service tests against a throwaway copy of the service, in one go:
 //   1. a new, empty local database in a temp folder (never sync/.wrangler/state, where
-//      Test Auto-Upload.bat keeps the test uploads);
+//      Local-TaskMaster Testing.bat keeps the test uploads);
 //   2. `wrangler dev` on a free port, with the settings that get deployed (wrangler.toml);
 //   3. `node --test "test/*.test.mjs"` against it;
 //   4. the service is stopped and the temp folder deleted, whether the tests pass or not.

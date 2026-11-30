@@ -90,7 +90,7 @@ class TaskMasterPanel extends PluginPanel
 			? "<b>Skip the copy and paste:</b> switch on <b>Automatic upload</b> in this plugin's settings. "
 				+ "Your suggestions then show up right here too.<br><br>"
 			: "<b>Automatic upload</b> (no copy and paste, suggestions shown right here) isn't live yet. "
-				+ "Testers can try it with <b>Test Auto-Upload.bat</b>.<br><br>")
+				+ "Testers can try it with <b>Local-TaskMaster Testing.bat</b>.<br><br>")
 		+ "<b>For a complete profile</b><br>"
 		+ "&bull; Open the <b>collection log</b> and click <b>Search</b> once to record every obtained item.<br>"
 		+ "&bull; Kill counts are picked up from chat as you play, and from a boss's collection log page when you open it.<br><br>"

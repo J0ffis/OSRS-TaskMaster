@@ -1,25 +1,27 @@
-# OSRS TaskMaster launcher: starts RuneLite with the OSRS TaskMaster plugin and opens the website.
-# Run it by double-clicking "Start TaskMaster.bat" in the project folder.
+# Starts RuneLite (developer mode) with the OSRS TaskMaster plugin: sets up Java, explains the Jagex
+# login, then runs the plugin. Not run by hand: "Start TaskMaster.bat" (Start-LiveTaskMaster.ps1,
+# the real upload service) and "Local-TaskMaster Testing.bat" (Start-LocalTaskMaster.ps1, a local
+# service and website) call this with the settings for that run.
 #
 # What it does, in order:
 #   1. Finds Java 17 (or offers to download a private copy, checked against Adoptium's published
 #      checksum; no admin rights, nothing installed system-wide).
 #   2. Tells Jagex account users how to sign in (RuneLite's own Jagex auth panel), and flags an old
 #      plain-text login file from earlier versions for deletion.
-#   3. Opens the OSRS TaskMaster website in your browser.
+#   3. Opens the OSRS TaskMaster website in your browser (unless -NoBrowser: the callers above do their own).
 #   4. Starts RuneLite with the plugin. Close RuneLite to stop.
 # Keep this file ASCII-only: Windows PowerShell 5.1 misreads other characters in scripts without a BOM.
 
 param(
   [switch]$NoBrowser,
-  # Started by Start-AutoUploadTest.ps1: profiles upload, so skip the copy-and-paste hint.
+  # Started by one of the two launchers with Automatic upload on: skip the copy-and-paste hint.
   [switch]$AutoUploadTest,
-  # Also from Start-AutoUploadTest.ps1: -P settings for this run of RuneLite (see plugin/build.gradle).
+  # Also from the launchers: -P settings for this run of RuneLite (see plugin/build.gradle).
   [string[]]$GradleArgs = @()
 )
 
 $ErrorActionPreference = "Stop"
-$Website = "https://j0ffis.github.io/OSRS-TaskMaster/"
+$Website = "https://tasks.taskmasterhq.app/"
 $Root = Split-Path -Parent $PSScriptRoot
 $PluginDir = Join-Path $Root "plugin"
 $JdkDir = Join-Path $env:LOCALAPPDATA "Programs\jdk17"
