@@ -101,9 +101,9 @@ only; nothing is sent anywhere else just yet.
    website picks it up when you switch back to it. **Your next grinds** in the panel fills in once
    you've opened the website; click **Sync** there to update it.
 
-**What it looks like:** the panel's note says *Automatic upload is on*, and it has two more
-buttons, **Upload now** and **Copy share link**, plus **Your next grinds** (your suggestions, a
-tier at a time) and **Reset my links**. Once you pin a route on the website, **Your route** shows
+**What it looks like:** the panel's note says *Automatic upload is on*, and it has a **Copy share
+link** button, plus **Your next grinds** (your suggestions, a tier at a time; **Sync** there
+uploads straight away), **Reset my links** and **Delete my uploaded data**. Once you pin a route on the website, **Your route** shows
 above the suggestions. The website opens at `http://127.0.0.1:8790/#id=…`, and your name shows
 *Uploaded … ago* and **Owner**. Links only work on this PC.
 

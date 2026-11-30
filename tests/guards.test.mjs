@@ -3,6 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { candidates, profileIssues, xpForLevel, STYLE_EFFORT } from "../web/recommender.js";
 import { CATEGORIES } from "../web/recommender.js";
 import { loadDropRates, sampleAccount, sampleGoals, SAMPLE_IDS, fullAccount, FULL_GOALS } from "./test-account.mjs";
@@ -77,6 +78,37 @@ test("profile issues: a profile taken before the game sent everything is flagged
   fresh.questPoints = 0;
   for (const q of fresh.quests) q.state = "NOT_STARTED";
   assert.deepEqual(profileIssues(fresh), []);
+});
+
+test("profile issues: quest points must be what the finished quests give", () => {
+  const issues = (snap) => profileIssues(snap).map((i) => i.text);
+  // Some quests not in yet: the points are more than the finished ones give.
+  const some = clone(sampleAccount());
+  some.quests.filter((q) => q.state === "FINISHED").slice(0, 25).forEach((q) => { q.state = "NOT_STARTED"; });
+  assert.match(issues(some)[0] ?? "", /^Quest points \(\d+\) don't match the quests marked finished \(\d+\)$/);
+  // Points not all in yet: fewer than the finished quests give.
+  const fewer = clone(sampleAccount());
+  fewer.questPoints -= 1;
+  assert.deepEqual(issues(fewer).length, 1);
+  // Quests the profile doesn't list may be done (newer than the player's RuneLite): the points can
+  // be over what the listed quests give, by up to what the unlisted ones give, and no more.
+  const newer = clone(sampleAccount());
+  const listed = new Set(newer.quests.map((q) => q.name));
+  const wiki = JSON.parse(readFileSync(new URL("../web/data/quest-reqs.json", import.meta.url), "utf8")).quests;
+  const unlisted = Object.entries(wiki).reduce((n, [q, r]) => n + (listed.has(q) ? 0 : r.points ?? 0), 0);
+  newer.questPoints += unlisted;
+  assert.deepEqual(issues(newer), [], `${unlisted} points from quests the profile doesn't list`);
+  newer.questPoints += 1;
+  assert.equal(issues(newer).length, 1);
+  // A short list (an old or trimmed profile) can't be checked exactly.
+  const short = clone(sampleAccount());
+  short.quests = short.quests.filter((q) => q.state === "FINISHED").slice(0, 20);
+  assert.deepEqual(issues(short), []);
+  // A finished quest the wiki snapshot doesn't know: its points are unknown, so no check.
+  const unknown = clone(sampleAccount());
+  unknown.quests.push({ name: "A quest from next week", state: "FINISHED" });
+  unknown.questPoints += 4;
+  assert.deepEqual(issues(unknown), []);
 });
 
 test("stale game data is reported, fresh data isn't", async () => {

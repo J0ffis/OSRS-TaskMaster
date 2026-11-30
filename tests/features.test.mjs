@@ -489,6 +489,24 @@ test("planner: a skill a quest unlocks gets that quest first (Herblore: Druidic 
   assert.ok(!planRoute(done, [{ id: "h", type: "skill", skill: "herblore", level: 30 }]).steps.some((s) => s.key === "quest:Druidic Ritual"));
 });
 
+test("planner: steps that wait for each other (a loop in the tables) are named, not silently dropped", async () => {
+  const { planRoute, setQuestReqs } = await import("../web/recommender.js");
+  const real = JSON.parse(readFileSync(new URL("../web/data/quest-reqs.json", import.meta.url), "utf8"));
+  // Made-up data: Druidic Ritual needs Herblore, which Druidic Ritual unlocks.
+  const looped = clone(real);
+  looped.quests["Druidic Ritual"].skills = { herblore: 5 };
+  try {
+    setQuestReqs(looped);
+    const plan = planRoute(freshAccount(), [{ id: "h", type: "skill", skill: "herblore", level: 30 }]);
+    assert.deepEqual(plan.steps, []);
+    assert.deepEqual(plan.unordered, ["Do Druidic Ritual", "Train Herblore to 30", "Train Herblore to 5"]);
+  } finally {
+    setQuestReqs(real);
+  }
+  // Normal data: nothing left out.
+  assert.deepEqual(planRoute(freshAccount(), [{ id: "h", type: "skill", skill: "herblore", level: 30 }]).unordered, []);
+});
+
 test("planner: quest points are made up with quests on the route, then the quickest ones you can do", async () => {
   const { planRoute } = await import("../web/recommender.js");
   const quests = JSON.parse(readFileSync(new URL("../web/data/quest-reqs.json", import.meta.url), "utf8")).quests;

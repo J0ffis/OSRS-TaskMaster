@@ -51,7 +51,6 @@ const ACCOUNTS = [
   {
     id: "main", name: "Sample Main", accountType: "Normal", world: 330,
     skills: levels(90, 92, 80, 94, 80, 80, 85, 85, 82, 94, 82, 92, 77, 85, 90, 94, 85, 85, 77, 93, 90, 84, 80, 55),
-    questPoints: 284,
     finished: ["Dragon Slayer II", "Song of the Elves", "Monkey Madness II", "Recipe for Disaster", "Lunar Diplomacy",
       "Desert Treasure I", "Legends' Quest", "A Kingdom Divided", "Sins of the Father", "Secrets of the North",
       "The Fremennik Exiles", "Bone Voyage", "Fairytale II - Cure a Queen", "Animal Magnetism", "Lost City",
@@ -72,7 +71,6 @@ const ACCOUNTS = [
   {
     id: "iron", name: "Sample Iron", accountType: "Ironman", world: 302,
     skills: levels(80, 82, 72, 82, 70, 68, 75, 66, 70, 85, 64, 75, 70, 61, 75, 80, 70, 71, 55, 78, 74, 62, 63, 34),
-    questPoints: 182,
     finished: ["Animal Magnetism", "Lost City", "Fairytale II - Cure a Queen", "Bone Voyage", "Priest in Peril", "Regicide",
       "Horror from the Deep", "Heroes' Quest", "Monkey Madness I", "Desert Treasure I", "Legends' Quest", "Lunar Diplomacy"],
     inProgress: ["A Kingdom Divided", "Recipe for Disaster"],
@@ -89,7 +87,6 @@ const ACCOUNTS = [
   {
     id: "hcim", name: "Sample HCIM", accountType: "Hardcore Ironman", world: 302,
     skills: levels(70, 72, 60, 72, 55, 50, 65, 48, 65, 75, 55, 70, 52, 55, 70, 70, 65, 66, 40, 60, 55, 50, 52, 20),
-    questPoints: 118,
     finished: ["Priest in Peril", "Lost City", "Animal Magnetism", "Horror from the Deep", "Monkey Madness I", "Bone Voyage"],
     inProgress: ["Fairytale II - Cure a Queen", "Recipe for Disaster"],
     rest: 0.4,
@@ -105,7 +102,6 @@ const ACCOUNTS = [
   {
     id: "uim", name: "Sample UIM", accountType: "Ultimate Ironman", world: 302,
     skills: levels(75, 78, 72, 78, 72, 55, 70, 60, 76, 80, 80, 76, 55, 62, 80, 77, 70, 72, 70, 68, 58, 55, 70, 30),
-    questPoints: 150,
     finished: ["Priest in Peril", "Lost City", "Animal Magnetism", "Bone Voyage", "Fairytale II - Cure a Queen",
       "Lunar Diplomacy", "Monkey Madness I", "Regicide", "Desert Treasure I"],
     inProgress: ["Recipe for Disaster"],
@@ -123,7 +119,6 @@ const ACCOUNTS = [
   {
     id: "gim", name: "Sample GIM", accountType: "Group Ironman", world: 330,
     skills: levels(85, 86, 78, 88, 75, 75, 80, 78, 78, 88, 75, 82, 74, 75, 80, 85, 80, 78, 66, 85, 82, 80, 75, 45),
-    questPoints: 236,
     finished: ["Desert Treasure I", "Recipe for Disaster", "Lunar Diplomacy", "Legends' Quest", "A Kingdom Divided",
       "Sins of the Father", "Song of the Elves", "Monkey Madness II", "Bone Voyage", "Fairytale II - Cure a Queen",
       "Animal Magnetism", "Lost City", "Heroes' Quest", "Regicide", "Horror from the Deep", "Monkey Madness I", "Priest in Peril"],
@@ -142,7 +137,6 @@ const ACCOUNTS = [
   {
     id: "hcgim", name: "Sample HCGIM", accountType: "Hardcore Group Ironman", world: 330,
     skills: levels(80, 80, 72, 82, 70, 70, 75, 70, 74, 82, 70, 78, 70, 70, 75, 80, 75, 74, 60, 78, 74, 72, 68, 38),
-    questPoints: 205,
     finished: ["Desert Treasure I", "Lunar Diplomacy", "Legends' Quest", "A Kingdom Divided", "Monkey Madness I",
       "Bone Voyage", "Fairytale II - Cure a Queen", "Animal Magnetism", "Lost City", "Heroes' Quest", "Regicide",
       "Horror from the Deep", "Priest in Peril"],
@@ -216,6 +210,8 @@ function build(a) {
   // The share of the rest can pick a quest whose prerequisites weren't picked: finish those too.
   for (const name of game.quests) if (state[name] !== "NOT_STARTED") for (const p of prereqs(name)) finish(p);
   const quests = game.quests.map((name) => ({ name, state: state[name] }));
+  // Quest points as the game counts them: the points of every finished quest (wiki snapshot).
+  const questPoints = quests.filter((q) => q.state === "FINISHED").reduce((n, q) => n + (questReqs[q.name]?.points ?? 0), 0);
 
   const tiers = ["easy", "medium", "hard", "elite"];
   const diaryOut = {};
@@ -284,7 +280,7 @@ function build(a) {
     sample: true,
     player: { name: a.name, combatLevel: combatLevel(a.skills), accountType: a.accountType, world: a.world },
     skills,
-    questPoints: a.questPoints,
+    questPoints,
     quests,
     diaries: diaryOut,
     diaryStarted,

@@ -45,7 +45,6 @@ class TaskMasterPanel extends PluginPanel
 		void copyProfile();
 		void openWebsite();
 		void openFolder();
-		void uploadNow();
 		void copyShareLink();
 		void deleteUploaded();
 		/** New links for this account: every old link (yours and shared ones) stops working. */
@@ -172,12 +171,10 @@ class TaskMasterPanel extends PluginPanel
 		copy.addActionListener(e -> actions.copyProfile());
 
 		uploadButtons.setBackground(ColorScheme.DARK_GRAY_COLOR);
-		JButton now = new JButton("Upload now");
-		now.addActionListener(e -> actions.uploadNow());
+		// No Upload now button: Sync (under Your next grinds) uploads straight away too.
 		JButton share = new JButton("Copy share link");
 		share.setToolTipText("A view-only link to your suggestions, for friends");
 		share.addActionListener(e -> actions.copyShareLink());
-		uploadButtons.add(now);
 		uploadButtons.add(share);
 
 		for (JComponent c : new JComponent[]{site, copy, uploadButtons, status})
@@ -238,7 +235,7 @@ class TaskMasterPanel extends PluginPanel
 			content.add(c);
 		}
 		add(content, BorderLayout.NORTH);
-		setUploadEnabled(false);
+		setUploadEnabled(false, false);
 	}
 
 	/**
@@ -342,10 +339,12 @@ class TaskMasterPanel extends PluginPanel
 	{
 		SwingUtilities.invokeLater(() ->
 		{
-			// A new list from the website starts every tier at its top suggestions again.
+			// A new list from the website starts every tier at its top suggestions again, and
+			// drops the "Goal ✓" marks: the website made it knowing those goals.
 			if (picks == null || picksAt != this.picksAt)
 			{
 				java.util.Arrays.fill(page, 0);
+				goalPicks.clear();
 			}
 			this.picks = picks;
 			this.picksAt = picksAt;
@@ -705,14 +704,37 @@ class TaskMasterPanel extends PluginPanel
 		row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
 		row.addMouseListener(new MouseAdapter()
 		{
+			/** This click opened the menu, so it doesn't open the website as well. */
+			private boolean menuShown;
+
+			// The menu opens on whatever the system calls a menu click (isPopupTrigger): a right
+			// click, on press on macOS and Linux but on release on Windows, and Ctrl-click on macOS.
+			@Override
+			public void mousePressed(MouseEvent e)
+			{
+				menuShown = false;
+				showMenu(e);
+			}
+
+			@Override
+			public void mouseReleased(MouseEvent e)
+			{
+				showMenu(e);
+			}
+
+			private void showMenu(MouseEvent e)
+			{
+				if (e.isPopupTrigger() && !menuShown)
+				{
+					menuShown = true;
+					rowMenu(p, isGoal).show(row, e.getX(), e.getY());
+				}
+			}
+
 			@Override
 			public void mouseClicked(MouseEvent e)
 			{
-				if (SwingUtilities.isRightMouseButton(e))
-				{
-					rowMenu(p, isGoal).show(row, e.getX(), e.getY());
-				}
-				else
+				if (!menuShown && SwingUtilities.isLeftMouseButton(e))
 				{
 					actions.openPick(p.id);
 				}
@@ -792,14 +814,19 @@ class TaskMasterPanel extends PluginPanel
 
 	// ---- Status and mode -------------------------------------------------------------------
 
-	/** Show the upload buttons, the picks list and the upload help only while Automatic upload is on. */
-	void setUploadEnabled(boolean on)
+	/**
+	 * Show the upload buttons, the picks list and the upload help only while Automatic upload is
+	 * on, and Delete my uploaded data while it's on or this account has uploaded before
+	 * ({@code hasKey}), so it's never offered to players who don't use uploads.
+	 */
+	void setUploadEnabled(boolean on, boolean hasKey)
 	{
 		SwingUtilities.invokeLater(() ->
 		{
 			uploadButtons.setVisible(on);
 			picksSection.setVisible(on);
 			resetButton.setVisible(on);
+			deleteButton.setVisible(on || hasKey);
 			help.setText(on ? HELP_UPLOAD : HELP_MANUAL);
 			if (on)
 			{

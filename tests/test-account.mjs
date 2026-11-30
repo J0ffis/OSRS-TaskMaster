@@ -40,6 +40,7 @@ const bucket = (n) => (((n * 2654435761) >>> 0) % 1000) % 100;
 export function fullAccount() {
   const base = sampleAccount();
   const game = readJson("tests", "fixtures", "game-names.json");
+  const questReqs = readJson("web", "data", "quest-reqs.json");
 
   const pages = {};
   const obtainedById = {};
@@ -73,7 +74,8 @@ export function fullAccount() {
     sample: undefined,
     player: { ...base.player, name: "Test Account" },
     quests,
-    questPoints: base.questPoints,
+    // As the game counts them: the points of every finished quest.
+    questPoints: quests.filter((q) => q.state === "FINISHED").reduce((n, q) => n + (questReqs.quests[q.name]?.points ?? 0), 0),
     combatAchievements: { ...base.combatAchievements, points, tasks },
     collectionLog: { obtained, total, categories: cats, pages, items: obtainedById },
   };

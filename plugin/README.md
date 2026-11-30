@@ -75,7 +75,8 @@ browser, with your goals.
   **Reset my links** gives you new links and stops every old one working; your goals are kept.
 - Switch on **Show my profile publicly** to let anyone look you up by name on the website.
 - **Delete my uploaded data** removes your profile and goals from the server and switches
-  uploads off.
+  uploads off. It shows while Automatic upload is on, and for an account that has uploaded
+  before even when upload is off, so you can still delete it later.
 - Uploads contain the same data as above (never your bank, inventory or gear). As with any
   website, the server can see your IP address while uploading; if you'd rather it didn't, keep
   using copy and paste, which never sends anything.

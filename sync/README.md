@@ -61,7 +61,7 @@ also carry `route` (its next 30 steps with titles, times, which goals they're fo
 needs, plus steps done and total) for the panel, and `view.route` (the goal ids and step keys)
 so visitors of a share link see the same route, planned in their browser from the owner's goals.
 
-Limits: profiles up to 1.5 MB, 200 goals, 15 picks per tier (fields trimmed to what the panel shows, plus each pick's goal up to 1.5 KB), a route of up to 30 steps, picks 160 KB in all, uploads at most every 30 seconds per key (a sooner one gets `429` with `Retry-After`, and the plugin sends it again then), browsers
+Limits: profiles up to 1.5 MB, 200 goals, 15 picks per tier (fields trimmed to what the panel shows, plus each pick's goal up to 1.5 KB), a route of up to 30 steps, picks 160 KB in all, uploads at most every 30 seconds per key (a sooner one gets `429` with `Retry-After`, and the plugin sends it again then), name lookups, deletes and link resets at most 20 a minute each per IP address (`429` with `Retry-After` after that; counted by Cloudflare's rate limiting binding, `[[ratelimits]]` in `wrangler.toml`, and the address isn't stored), browsers
 only from the sites in `ALLOWED_ORIGINS`, and no wealth data. `wrangler.toml` lists only the live
 website, since that's what gets deployed. `npm run dev` and `Test Auto-Upload.bat` add the local
 test sites with `--var` (`test/config.test.mjs` checks both).
@@ -136,5 +136,11 @@ Pages opened from this PC (`127.0.0.1`/`localhost`) use the local service automa
 6. Check it: open `<address>/v1` in a browser; it should say `"ok": true`.
 
 Redeploy with `npm run deploy` whenever `src/index.js` changes. Free-tier limits (requests and
-database reads/writes per day) are visible in the Cloudflare dashboard; a rate-limiting rule
-can be added there under **Security → WAF** if needed.
+database reads/writes per day) are visible in the Cloudflare dashboard.
+
+The service limits name lookups, deletes and link resets itself (`[[ratelimits]]` in
+`wrangler.toml`). A dashboard rate-limiting rule (**Security → WAF**) can't help here: those
+rules belong to a domain of your own, and a `workers.dev` address is in Cloudflare's. Cloudflare's
+docs don't say whether the rate limiting binding is on the Free plan. If `npm run deploy` refuses
+it, remove the `[[ratelimits]]` block and deploy again: the service then runs without it, and
+only the 30 s upload gap limits anything.

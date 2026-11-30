@@ -1858,10 +1858,20 @@ export function profileIssues(snap, now = Date.now()) {
     // a login or hop, or a damaged one. (Points per quest come from the wiki snapshot.)
     const finished = (snap.quests ?? []).filter((q) => q.state === "FINISHED");
     const worthPoints = finished.filter((q) => questPointsOf(q.name) > 0).length;
+    // The game's total is exactly the points of the finished quests (miniquests give none).
+    // Checked only when the wiki snapshot has every finished quest. Quests the profile doesn't
+    // list at all (newer than the player's RuneLite, or a trimmed profile) may be done too, so the
+    // total can be up to their points higher, never lower.
+    const pointsKnown = Object.keys(QUEST_REQS).length > 0 && finished.every((q) => QUEST_REQS[q.name]);
+    const sum = finished.reduce((n, q) => n + questPointsOf(q.name), 0);
+    const named = new Set(snap.quests.map((q) => q.name));
+    const unlisted = Object.entries(QUEST_REQS).reduce((n, [q, r]) => n + (named.has(q) ? 0 : r.points ?? 0), 0);
     if (snap.questPoints > 0 && !finished.length) {
       out.push({ key: "quests", text: `${snap.questPoints} quest points, but no quest finished` });
     } else if (snap.questPoints === 0 && worthPoints) {
       out.push({ key: "quests", text: `No quest points, but ${worthPoints} finished quest${worthPoints === 1 ? "" : "s"} that give some` });
+    } else if (pointsKnown && (sum > snap.questPoints || snap.questPoints > sum + unlisted)) {
+      out.push({ key: "quests", text: `Quest points (${snap.questPoints}) don't match the quests marked finished (${sum})` });
     }
   }
   if (snap.syncedAt > now + 864e5) out.push({ key: "syncedAt", text: "A sync time in the future (check this PC's clock)" });
@@ -2067,7 +2077,7 @@ const questLength = (q) => QUEST_REQS[q]?.length ?? null;
 const questPointsOf = (q) => QUEST_REQS[q]?.points ?? 0;
 
 /**
- * planRoute(snap, goals) -> { steps, done, skipped, unknown, unchecked, total }
+ * planRoute(snap, goals) -> { steps, done, skipped, unknown, unchecked, unordered, total }
  *   steps:   [{ key, kind: "skill"|"quest"|"qp"|"combat"|"goal"|"iron", title, forGoals: [title],
  *              shared, completes: [title], neededBy: [name], hours: {low, high}|null, note, iron,
  *              items? }] in order
@@ -2081,6 +2091,8 @@ const questPointsOf = (q) => QUEST_REQS[q]?.points ?? 0;
  *   skipped: titles of goals the planner can't plan (custom goals)
  *   unknown: quests whose requirements aren't in our tables (check the wiki)
  *   unchecked: quests needed on the way that the profile doesn't list, so their state is unknown
+ *   unordered: titles of steps left out because they wait for each other (a loop in the
+ *            requirement tables); empty normally
  *   total:   { low, high, timed, untimed } summed over the steps
  */
 export function planRoute(snap, goals = []) {
@@ -2303,10 +2315,16 @@ export function planRoute(snap, goals = []) {
   // done (so goals finish early, one by one), preferring steps shared by more goals.
   const left = new Set([...nodes.keys()].filter((k) => nodes.get(k).forGoals.length));
   const steps = [];
+  let unordered = [];
   const remaining = (g) => [...g.keys].reduce((s, k) => s + (left.has(k) ? nodes.get(k).cost : 0), 0);
   while (left.size) {
     const ready = [...left].map((k) => nodes.get(k)).filter((n) => [...n.deps].every((d) => !left.has(d)));
-    if (!ready.length) break; // a loop in the tables; the checker would catch it
+    if (!ready.length) {
+      // A loop in the requirement tables: every step left waits for another one of them. They
+      // can't be put in order, so they're named for the page instead of silently left out.
+      unordered = [...left].map((k) => nodes.get(k).title).sort();
+      break;
+    }
     const goalCost = new Map(goalSets.map((g) => [g.title, remaining(g)]));
     const score = (n) => Math.min(...n.forGoals.map((t) => goalCost.get(t)));
     ready.sort((x, y) => score(x) - score(y) || y.forGoals.length - x.forGoals.length || x.cost - y.cost || x.key.localeCompare(y.key));
@@ -2325,7 +2343,7 @@ export function planRoute(snap, goals = []) {
   }
   const timed = steps.filter((s) => s.hours);
   return {
-    steps, done, skipped, unknown: [...unknown], unchecked: [...unchecked].sort(),
+    steps, done, skipped, unknown: [...unknown], unchecked: [...unchecked].sort(), unordered,
     total: { low: timed.reduce((t, s) => t + s.hours.low, 0), high: timed.reduce((t, s) => t + s.hours.high, 0), timed: timed.length, untimed: steps.length - timed.length },
   };
 }

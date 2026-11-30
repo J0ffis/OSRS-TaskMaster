@@ -9,7 +9,10 @@ import java.awt.datatransfer.StringSelection;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
@@ -53,6 +56,7 @@ import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.SkillIconManager;
 import net.runelite.client.game.SpriteManager;
@@ -190,7 +194,6 @@ public class TaskMasterPlugin extends Plugin
 			@Override public void copyProfile() { clientThread.invokeLater(TaskMasterPlugin.this::copyProfile); }
 			@Override public void openWebsite() { clientThread.invokeLater(TaskMasterPlugin.this::openWebsite); }
 			@Override public void openFolder() { openExportFolder(); }
-			@Override public void uploadNow() { clientThread.invokeLater(TaskMasterPlugin.this::uploadNow); }
 			@Override public void copyShareLink() { clientThread.invokeLater(TaskMasterPlugin.this::copyShareLink); }
 			@Override public void deleteUploaded() { clientThread.invokeLater(TaskMasterPlugin.this::deleteUploadedData); }
 			@Override public void resetLinks() { clientThread.invokeLater(TaskMasterPlugin.this::resetLinks); }
@@ -201,7 +204,7 @@ public class TaskMasterPlugin extends Plugin
 		// Item icons load in the background and appear in the label when ready (safe from any thread).
 		panel.setIconSources(this::skillIcon, (itemId, label) -> itemManager.getImage(itemId).addTo(label), gameSprites::get);
 		loadGameSprites();
-		panel.setUploadEnabled(autoUpload());
+		showUploadMode();
 		navButton = NavigationButton.builder()
 			.tooltip("OSRS TaskMaster")
 			.icon(icon())
@@ -484,7 +487,7 @@ public class TaskMasterPlugin extends Plugin
 		List<String> texts = new ArrayList<>();
 		for (int id : new int[]{InterfaceID.Collection.HEADER, InterfaceID.Collection.HEADER_TEXT})
 		{
-			collectTexts(client.getWidget(id), texts, 3);
+			collectAllTexts(client.getWidget(id), texts, 3);
 		}
 		List<Map.Entry<String, Integer>> found = ClogKillCounts.parseAll(texts, title);
 		List<Map.Entry<String, Integer>> changed = new ArrayList<>();
@@ -516,10 +519,15 @@ public class TaskMasterPlugin extends Plugin
 		return found.size();
 	}
 
-	/** A widget's text and its children's (every kind), down to `depth` levels. */
-	private static void collectTexts(Widget w, List<String> out, int depth)
+	/**
+	 * Every text under a widget, as the game has it (tags and all, hidden widgets too, nulls
+	 * included): its own and its children's of every kind (dynamic, static, nested), down to
+	 * `levels` more levels. For the collection log header, whose layout varies by page.
+	 * (Compare {@link #collectShownTexts}.)
+	 */
+	private static void collectAllTexts(Widget w, List<String> out, int levels)
 	{
-		if (w == null || depth < 0)
+		if (w == null || levels < 0)
 		{
 			return;
 		}
@@ -530,7 +538,7 @@ public class TaskMasterPlugin extends Plugin
 			{
 				for (Widget k : kids)
 				{
-					collectTexts(k, out, depth - 1);
+					collectAllTexts(k, out, levels - 1);
 				}
 			}
 		}
@@ -648,7 +656,7 @@ public class TaskMasterPlugin extends Plugin
 		java.util.Set<String> seen = new java.util.LinkedHashSet<>();
 		for (int c = 0; c < 256; c++)
 		{
-			collectTexts(client.getWidget(InterfaceID.SLAYER_REWARDS, c), seen, 0);
+			collectShownTexts(client.getWidget(InterfaceID.SLAYER_REWARDS, c), seen, 0);
 		}
 		List<String> texts = new ArrayList<>(seen);
 		if (texts.equals(lastRewardTexts))
@@ -692,7 +700,13 @@ public class TaskMasterPlugin extends Plugin
 		}
 	}
 
-	private static void collectTexts(Widget w, java.util.Set<String> out, int depth)
+	/**
+	 * The texts a player can see under a widget, cleaned up (tags removed, plain spaces, no empty
+	 * ones, each once): its own and its dynamic and nested children's, skipping hidden widgets, at
+	 * most 6 levels below where {@code depth} starts. For the Slayer rewards Tasks tab.
+	 * (Compare {@link #collectAllTexts}.)
+	 */
+	private static void collectShownTexts(Widget w, java.util.Set<String> out, int depth)
 	{
 		if (w == null || w.isHidden() || depth > 6)
 		{
@@ -714,7 +728,7 @@ public class TaskMasterPlugin extends Plugin
 			{
 				for (Widget k : kids)
 				{
-					collectTexts(k, out, depth + 1);
+					collectShownTexts(k, out, depth + 1);
 				}
 			}
 		}
@@ -769,11 +783,37 @@ public class TaskMasterPlugin extends Plugin
 		{
 			File dir = exportDir();
 			Files.createDirectories(dir.toPath());
-			Files.write(new File(dir, file).toPath(), json.getBytes(StandardCharsets.UTF_8));
+			writeAtomically(new File(dir, file).toPath(), json.getBytes(StandardCharsets.UTF_8));
 		}
 		catch (IOException ex)
 		{
 			log.warn("OSRS TaskMaster: could not save the profile file", ex);
+		}
+	}
+
+	/**
+	 * Writes a file so that it's always either the old version or the new one, never half of
+	 * one (RuneLite closing mid-write, a full disk, the website reading it meanwhile): the bytes
+	 * go to a temp file next to it, which then replaces it in one move.
+	 */
+	static void writeAtomically(Path target, byte[] data) throws IOException
+	{
+		Path tmp = Files.createTempFile(target.toAbsolutePath().getParent(), target.getFileName().toString(), ".tmp");
+		try
+		{
+			Files.write(tmp, data);
+			try
+			{
+				Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			}
+			catch (AtomicMoveNotSupportedException ex)
+			{
+				Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+			}
+		}
+		finally
+		{
+			Files.deleteIfExists(tmp); // only still there if something failed
 		}
 	}
 
@@ -907,17 +947,6 @@ public class TaskMasterPlugin extends Plugin
 		}
 		// The panel drops suggestions this profile shows finished, without waiting for the website.
 		publish(snap, u, manual, true);
-	}
-
-	/** The panel's Upload now button. Client thread. */
-	private void uploadNow()
-	{
-		if (!settle.settled())
-		{
-			panel.setStatus(notReadyText(), false);
-			return;
-		}
-		sync(true);
 	}
 
 	/** A profile kept for when the player leaves the world, with what's needed to upload it then. */
@@ -1452,17 +1481,22 @@ public class TaskMasterPlugin extends Plugin
 	/**
 	 * The panel's Sync button: refresh the profile and upload it now (the upload then fetches the
 	 * website's latest list), so finished tasks drop off. Not logged in: just fetch the list.
+	 * (It used to sit next to an Upload now button that did the same.)
 	 */
 	private void syncPicks()
 	{
 		if (settle.settled() && autoUpload())
 		{
 			sync(true);
+			return;
 		}
-		else
+		// Logged in, but the game is still sending progress after a login or hop: say why nothing
+		// was uploaded, and show the website's current list meanwhile.
+		if (autoUpload() && client.getGameState() == GameState.LOGGED_IN)
 		{
-			fetchPicks();
+			panel.setStatus(notReadyText(), false);
 		}
+		fetchPicks();
 	}
 
 	/** Fetch the suggestions the website last saved for this account. Client thread. */
@@ -1647,8 +1681,16 @@ public class TaskMasterPlugin extends Plugin
 		String link = websiteUrl() + "#id=" + deriveId(key);
 		SwingUtilities.invokeLater(() ->
 		{
-			Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(link), null);
-			panel.setStatus("Share link copied. Anyone with it can view your suggestions, but not change your goals.", true);
+			try
+			{
+				Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(link), null);
+				panel.setStatus("Share link copied. Anyone with it can view your suggestions, but not change your goals.", true);
+			}
+			catch (IllegalStateException ex)
+			{
+				// Another program has the clipboard open for a moment.
+				panel.setStatus("Couldn't use the clipboard, so the link wasn't copied. Try Copy share link again.", false);
+			}
 		});
 	}
 
@@ -1735,6 +1777,23 @@ public class TaskMasterPlugin extends Plugin
 				}
 			}
 		});
+	}
+
+	/**
+	 * The panel's upload parts: its upload buttons, list and help while Automatic upload is on,
+	 * and Delete my uploaded data whenever this account has an upload key, so data uploaded
+	 * before upload was switched off can still be deleted. Players who never used it don't see it.
+	 */
+	private void showUploadMode()
+	{
+		panel.setUploadEnabled(autoUpload(), uploadKey(false) != null);
+	}
+
+	/** Another account logged in: its own upload key decides whether Delete my uploaded data shows. */
+	@Subscribe
+	public void onRuneScapeProfileChanged(RuneScapeProfileChanged e)
+	{
+		showUploadMode();
 	}
 
 	/** Store (or with null, remove) the upload key under a RuneLite profile key. Any thread. */
@@ -1836,7 +1895,7 @@ public class TaskMasterPlugin extends Plugin
 					clientThread.invokeLater(() ->
 					{
 						forgetUploadedState();
-						panel.setUploadEnabled(false);
+						showUploadMode(); // the key is gone, so Delete my uploaded data goes too
 					});
 					panel.setStatus("Your uploaded profile and goals were deleted, and Automatic upload is off.", true);
 				}
@@ -1864,7 +1923,7 @@ public class TaskMasterPlugin extends Plugin
 				// Switching it in settings during a test run: the tester's choice wins from now on.
 				launchUpload = false;
 			}
-			panel.setUploadEnabled(autoUpload());
+			showUploadMode();
 			// Upload straight away so the website reflects the change.
 			if (autoUpload())
 			{

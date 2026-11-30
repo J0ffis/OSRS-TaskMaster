@@ -159,11 +159,19 @@ test("quest cards judge every requirement the wiki lists, not just the main skil
   assert.ok(locked, "hidden until unlocked instead");
   assert.ok(locked.needs.includes("Dream Mentor") && locked.needs.includes("Barbarian Training"), locked.needs.join(", "));
   assert.deepEqual(locked.goals, [{ type: "quest", quest: "Dragon Slayer II" }], "its own goal: the planner adds the chain");
-  // Ultimate Ironman sample: a quest already started stays, and says what finishing it needs.
-  const rfd = candidates(sampleAccount("uim"), [], ALL).find((c) => c.id === "quest:Recipe for Disaster");
+  // Hardcore Ironman sample: a quest already started stays, and says what finishing it needs.
+  const ffg = candidates(sampleAccount("hcim"), [], ALL).find((c) => c.id === "quest:Fallen From Grace");
+  assert.ok(ffg, "a started quest isn't hidden");
+  assert.equal(ffg.effort, "Long");
+  assert.match(ffg.detail, /^To finish it you still need 60 Crafting \(you: \d+\), 47 Runecraft \(you: \d+\) and 62 Sailing \(you: \d+\)\.$/);
+  // Short of quest points: the Ultimate Ironman sample with fewer than Recipe for Disaster's 175
+  // (it has enough since its quest points match its quests).
+  const uim = JSON.parse(JSON.stringify(sampleAccount("uim")));
+  uim.questPoints = 150;
+  const rfd = candidates(uim, [], ALL).find((c) => c.id === "quest:Recipe for Disaster");
   assert.ok(rfd, "a started quest isn't hidden");
   assert.equal(rfd.effort, "Long");
-  assert.match(rfd.detail, /^To finish it you still need 175 quest points \(you: \d+\)\.$/);
+  assert.match(rfd.detail, /^To finish it you still need 175 quest points \(you: 150\)\.$/);
   // Its own parts (Recipe for Disaster - ...) aren't listed as requirements.
   assert.doesNotMatch(rfd.detail, /Recipe for Disaster - /);
 });

@@ -344,3 +344,15 @@ test("picks: a log row's time estimate (Fastest logs first) reaches the panel, t
   assert.deepEqual(got.map((p) => p.est), ["~12 h", null, null, "x".repeat(20)]);
   assert.deepEqual(got.map((p) => p.id), ["a", "b", "c", "d"], "order is kept: the panel shows them as the website sent them");
 });
+
+// Last on purpose: it uses up this PC's name lookups for a minute. (Running `npm test` again
+// against the same `npm run dev` within that minute fails the lookup tests; `npm run test:local`
+// starts a new service each time.)
+test("rate limit: name lookups past 20 a minute get 429 with Retry-After; calls with an id don't count", async () => {
+  let r;
+  for (let i = 0; i < 25 && r?.status !== 429; i++) r = await api("GET", `/v1/public/${uniq()}`);
+  assert.equal(r.status, 429, "refused within 21 lookups");
+  assert.equal(r.headers.get("Retry-After"), "60");
+  assert.match(r.data.error, /Try again in a minute/);
+  assert.equal((await api("GET", "/v1/profile/AAAAAAAAAAAAAAAAAAAAAA")).status, 404, "reading by id isn't limited");
+});

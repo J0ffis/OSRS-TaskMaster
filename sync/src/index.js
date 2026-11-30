@@ -9,12 +9,13 @@
 //
 //   PUT    /v1/profile            Authorization: Bearer <key>   upload { profile, public, account }
 //                                                               (429 + Retry-After within 30 s of the last)
-//   DELETE /v1/profile            Authorization: Bearer <key>   delete everything for this key
+//   DELETE /v1/profile            Authorization: Bearer <key>   delete everything for this key (*)
 //   POST   /v1/profile/rotate     Authorization: Bearer <old key>  { newKey }: move the profile,
 //                                                               goals and picks to a new key, so
-//                                                               every old link stops working
+//                                                               every old link stops working (*)
 //   GET    /v1/profile/:id                                      profile + goals (anyone with the id)
-//   GET    /v1/public/:name                                     same, for profiles marked public
+//   GET    /v1/public/:name                                     same, for profiles marked public (*)
+//   (*) rate limited per IP address (see tooMany): 429 + Retry-After when over
 //   PUT    /v1/goals/:id          X-Edit-Token: <token>          replace the goals list ({ goals, known }
 //                                                               keeps goals added elsewhere meanwhile)
 //   POST   /v1/goals/:id          X-Edit-Token: <token>          { pick }: add the goal that saved pick
@@ -70,6 +71,13 @@ async function route(request, env) {
   const path = url.pathname.replace(/\/+$/, "");
   const m = request.method;
 
+  const limited = m === "GET" && path.startsWith("/v1/public/") ? "lookup"
+    : path === "/v1/profile" && m === "DELETE" ? "delete"
+    : path === "/v1/profile/rotate" && m === "POST" ? "rotate" : null;
+  if (limited && await tooMany(request, env, limited)) {
+    return json({ error: "Too many requests from here. Try again in a minute." }, 429, { "Retry-After": "60" });
+  }
+
   if (path === "/v1/profile" && m === "PUT") return upload(request, env);
   if (path === "/v1/profile" && m === "DELETE") return remove(request, env);
   if (path === "/v1/profile/rotate" && m === "POST") return rotate(request, env);
@@ -82,6 +90,25 @@ async function route(request, env) {
   if ((p = path.match(/^\/v1\/picks\/([^/]+)$/)) && m === "GET") return readPicks(env, p[1]);
   if (path === "" || path === "/v1") return json({ service: "osrs-taskmaster-sync", ok: true });
   throw new HttpError(404, "Not found");
+}
+
+/**
+ * Rate limits for what anyone can call without a token: the public name lookup (which could
+ * otherwise list every public player), and deletes and link resets (refused without the right
+ * key, but each still costs database reads). Counted per kind and per IP address by Cloudflare's
+ * rate limiting binding (LIMITS in wrangler.toml). The address is only the counter's key inside
+ * Cloudflare's limiter: this service doesn't store or log it. Uploads have their own 30 s gap per
+ * key, and every other call needs an id or token nobody can guess. Without the binding (a plan
+ * that doesn't offer it) nothing is limited, and a limiter that fails lets the request through.
+ */
+async function tooMany(request, env, kind) {
+  if (typeof env.LIMITS?.limit !== "function") return false;
+  const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  try {
+    return !(await env.LIMITS.limit({ key: `${kind}:${ip}` })).success;
+  } catch {
+    return false;
+  }
 }
 
 // ---- Handlers -------------------------------------------------------------------------------

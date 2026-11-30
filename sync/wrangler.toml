@@ -8,6 +8,18 @@ compatibility_date = "2026-11-01"
 [vars]
 ALLOWED_ORIGINS = "https://j0ffis.github.io"
 
+# Rate limit (Cloudflare's Workers rate limiting binding): the public name lookup, deletes and link
+# resets, each up to 20 a minute per IP address. Cloudflare counts per location and only roughly.
+# src/index.js runs without it if this block is removed (only the 30 s upload gap then limits
+# anything). namespace_id is any number not used by another limiter in the Cloudflare account.
+[[ratelimits]]
+name = "LIMITS"
+namespace_id = "1001"
+
+[ratelimits.simple]
+limit = 20
+period = 60
+
 # Created with: npx wrangler d1 create taskmaster  (paste the id it prints below before deploying)
 [[d1_databases]]
 binding = "DB"

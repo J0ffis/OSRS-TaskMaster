@@ -108,8 +108,9 @@ const local = {
     const names = local.names().filter((n) => keyOf(n) !== keyOf(name));
     localStorage.setItem("tm.profileNames", JSON.stringify([name, ...names]));
   },
+  has: (name) => localStorage.getItem(`tm.profile:${keyOf(name)}`) !== null,
   forget(name) {
-    for (const k of ["profile", "goals", "marks", "hidden", "history", "seen", "prev", "route", "showcase"]) localStorage.removeItem(`tm.${k}:${keyOf(name)}`);
+    for (const k of ["profile", "goals", "marks", "hidden", "history", "seen", "prev", "route", "showcase", "source"]) localStorage.removeItem(`tm.${k}:${keyOf(name)}`);
     localStorage.setItem("tm.profileNames", JSON.stringify(local.names().filter((n) => keyOf(n) !== keyOf(name))));
   },
   goals: (name) => JSON.parse(localStorage.getItem(`tm.goals:${keyOf(name)}`) || "[]"),
@@ -134,6 +135,14 @@ const links = {
   remove: (id) => links.save(links.all().filter((l) => l.id !== id)),
 };
 
+// A name can be in this browser twice: pasted, and as a link to its upload. Opening it by name
+// (coming back to the site, the known list) opens whichever was used last: "local" or "sync".
+const lastSource = {
+  get: (name) => localStorage.getItem(`tm.source:${keyOf(name)}`),
+  set: (name, kind) => localStorage.setItem(`tm.source:${keyOf(name)}`, kind),
+};
+const pasteWasLast = (name) => !serverMode && lastSource.get(name) === "local" && local.has(name);
+
 async function syncApi(path, opts) {
   let r;
   try { r = await fetch(SYNC_API + path, opts); } catch { throw Object.assign(new Error("offline"), { status: 0, sync: true }); }
@@ -155,7 +164,7 @@ async function load(name, opts = {}) {
   let source;
   let sameUpload = false; // opts.refresh: the same upload as on screen, only its goals or settings changed
   const link = opts.id ? { id: opts.id, edit: opts.edit ?? links.byId(opts.id)?.edit ?? null }
-    : name !== SAMPLE && !opts.local ? links.byName(name) : null;
+    : name !== SAMPLE && !opts.local && !pasteWasLast(name) ? links.byName(name) : null;
   try {
     if (name === SAMPLE) {
       const id = sampleAccount(state.sampleType).id;
@@ -213,6 +222,7 @@ async function load(name, opts = {}) {
       refreshKnown();
       return showError("That link doesn't work any more: its owner reset their links or deleted their uploaded data. If it's yours, click Open website in the RuneLite panel for your current link.");
     }
+    if (e.sync && e.status === 429) return showError("Too many name lookups from here in the last minute. Try again in a minute.");
     if (e.status === 404) return showError(`No profile for "${name}" yet. If it's yours: in RuneLite, open the OSRS TaskMaster panel and ${UPLOAD_LIVE ? "either click Copy my profile and paste it here, or switch on Automatic upload and click Open website" : "click Copy my profile, then paste it here"}.`);
     if (e.status === 400) return showError("That doesn't look like an OSRS name (1–12 letters, numbers, spaces, - or _).");
     return showError(serverMode ? "Couldn't reach the OSRS TaskMaster server. Is Start-LocalServer.ps1 running?" : "Something went wrong loading that profile. Try again in a moment.");
@@ -246,6 +256,7 @@ async function load(name, opts = {}) {
     history.replaceState(null, "", `#sample=${state.sampleType}`);
   }
   if (name !== SAMPLE) localStorage.setItem("tm.last", name);
+  if (source.kind === "local" || source.kind === "sync") lastSource.set(name, source.kind);
   refreshKnown();
   $("#name").value = name === SAMPLE ? "" : name;
   $("#intro").hidden = true;
@@ -1835,6 +1846,7 @@ function planNotes(plan) {
   return `
     ${plan.unchecked?.length ? `<p class="plannote">Not in this profile, so not planned (if you haven't done them, copy a fresh profile from the plugin): ${esc(plan.unchecked.join(", "))}.</p>` : ""}
     ${plan.unknown.length ? `<p class="plannote">Not in our requirement tables, so their own requirements aren't included (check the wiki): ${esc(plan.unknown.join(", "))}.</p>` : ""}
+    ${plan.unordered?.length ? `<p class="plannote">Left out because our requirement tables have them waiting for each other, so they can't be put in order (check the wiki): ${esc(plan.unordered.join(", "))}.</p>` : ""}
     ${plan.skipped.length ? `<p class="plannote">Custom goals aren't planned: ${esc(plan.skipped.join(", "))}.</p>` : ""}
     <p class="plannote">Quest requirements are from the OSRS Wiki, down every prerequisite chain. Times use the wiki training guides' XP rates and assume you start each skill where you are now. Boosts, quest XP rewards and items you already own aren't counted.${accountKind(state.snap).iron ? " As an Ironman, quest and diary items you can't buy are steps of their own (only the quests and diary tiers we've checked so far)." : ""}</p>`;
 }
