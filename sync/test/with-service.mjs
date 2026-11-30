@@ -71,7 +71,7 @@ console.log(`Scratch service on ${url} (database in ${state})\n`);
 
 // Not spawnSync: the service's output has to keep being read while the tests run, or its pipe
 // fills up and it stops answering.
-const tests = spawn(process.execPath, ["--test", "test/*.test.mjs"], { cwd: sync, env: { ...env, SYNC_URL: url }, stdio: "inherit" });
+const tests = spawn(process.execPath, ["--test", "test/*.test.mjs"], { cwd: sync, env: { ...env, SYNC_URL: url, SYNC_STATE: state }, stdio: "inherit" });
 const code = await new Promise((resolve) => tests.on("exit", (c) => resolve(c ?? 1)));
 if (code !== 0) fail("Some service tests failed (details above).");
 stop();
