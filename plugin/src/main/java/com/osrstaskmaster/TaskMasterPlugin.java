@@ -9,9 +9,6 @@ import java.awt.datatransfer.StringSelection;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.security.SecureRandom;
-import java.util.Base64;
-import java.util.Collections;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import javax.swing.SwingUtilities;
@@ -19,7 +16,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
-import javax.inject.Named;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
@@ -40,9 +36,6 @@ import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.game.ItemManager;
-import net.runelite.client.game.SkillIconManager;
-import net.runelite.client.game.SpriteManager;
-import net.runelite.api.Skill;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
@@ -53,10 +46,8 @@ import net.runelite.client.util.LinkBrowser;
 import net.runelite.client.util.Text;
 import okhttp3.Call;
 import okhttp3.Callback;
-import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
-import okhttp3.RequestBody;
 import okhttp3.Response;
 
 /**
@@ -76,14 +67,11 @@ import okhttp3.Response;
 )
 public class TaskMasterPlugin extends Plugin
 {
-	private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
 
 	@Inject private Client client;
 	@Inject private ClientThread clientThread;
 	@Inject private ClientToolbar clientToolbar;
 	@Inject private ItemManager itemManager;
-	@Inject private SkillIconManager skillIconManager;
-	@Inject private SpriteManager spriteManager;
 	@Inject private OkHttpClient httpClient;
 	@Inject private Gson gson;
 	@Inject private TaskMasterConfig config;
@@ -94,6 +82,10 @@ public class TaskMasterPlugin extends Plugin
 	@Inject private ScheduledExecutorService executor;
 	@Inject private OverlayManager overlayManager;
 	@Inject private CompletionAlerts alerts;
+	@Inject private UploadSettings settings;
+	@Inject private UploadKeyStore keys;
+	@Inject private UploadApi api;
+	@Inject private PanelIcons icons;
 	@Inject private CompletionOverlay completionOverlay;
 
 	private final SlayerTaskWatch slayerWatch = new SlayerTaskWatch();
@@ -132,11 +124,7 @@ public class TaskMasterPlugin extends Plugin
 	// Start TaskMaster.bat and a normal RuneLite never upload to the test service, or the test to
 	// the live one. Only read in developer mode (gradlew run passes --developer-mode), so a normal
 	// RuneLite never takes an upload address from outside its settings.
-	@Inject @Named("developerMode") private boolean developerMode;
-	private String launchUploadServer = "";
-	private String launchWebsite = "";
 	/** On for a test run until the tester switches Automatic upload off or deletes their data. */
-	private volatile boolean launchUpload;
 	/**
 	 * Bumped when the plugin stops: replies to requests sent before then are ignored where they
 	 * would only refresh the panel or the alerts (key and setting changes still apply).
@@ -156,9 +144,7 @@ public class TaskMasterPlugin extends Plugin
 	@Override
 	protected void startUp()
 	{
-		launchUploadServer = developerMode ? System.getProperty("osrstaskmaster.uploadServer", "").trim() : "";
-		launchWebsite = developerMode ? System.getProperty("osrstaskmaster.website", "").trim() : "";
-		launchUpload = !launchUploadServer.isEmpty();
+		settings.start();
 		alerts.init(this::snapshot, () -> session, progress ->
 		{
 			if (panel != null)
@@ -179,8 +165,8 @@ public class TaskMasterPlugin extends Plugin
 			@Override public void makeGoal(Picks.Pick pick) { clientThread.invokeLater(() -> TaskMasterPlugin.this.makeGoal(pick)); }
 		});
 		// Item icons load in the background and appear in the label when ready (safe from any thread).
-		panel.setIconSources(this::skillIcon, (itemId, label) -> itemManager.getImage(itemId).addTo(label), gameSprites::get);
-		loadGameSprites();
+		panel.setIconSources(icons::skillIcon, (itemId, label) -> itemManager.getImage(itemId).addTo(label), icons::sprite);
+		icons.load(panel::iconsChanged);
 		showUploadMode();
 		navButton = NavigationButton.builder()
 			.tooltip("OSRS TaskMaster")
@@ -302,7 +288,7 @@ public class TaskMasterPlugin extends Plugin
 		}
 		// A list the website saved since the last upload (it was opened, or redrew its cards)
 		// would otherwise wait for the next upload or a Sync click.
-		else if (!inFlight && autoUpload() && now - lastPicksFetchAt >= PICKS_REFRESH_MS)
+		else if (!inFlight && settings.autoUpload() && now - lastPicksFetchAt >= PICKS_REFRESH_MS)
 		{
 			fetchPicks();
 		}
@@ -325,7 +311,7 @@ public class TaskMasterPlugin extends Plugin
 			{
 				sync(false);
 			}
-			if (autoUpload())
+			if (settings.autoUpload())
 			{
 				fetchPicks();
 			}
@@ -607,7 +593,7 @@ public class TaskMasterPlugin extends Plugin
 		lastSyncAt = System.currentTimeMillis();
 		pending = null; // this one is newer
 		Upload u = null;
-		if (!autoUpload())
+		if (!settings.autoUpload())
 		{
 			panel.setStatus("Profile up to date (" + now() + "). Click Copy my profile to use it on the website.", true);
 		}
@@ -617,28 +603,10 @@ public class TaskMasterPlugin extends Plugin
 		}
 		else
 		{
-			u = new Upload(uploadKey(true), configManager.getRSProfileKey(), client.getAccountHash(), config.publicProfile(), snap);
+			u = new Upload(keys.get(true), configManager.getRSProfileKey(), client.getAccountHash(), config.publicProfile(), snap);
 		}
 		// The panel drops suggestions this profile shows finished, without waiting for the website.
 		publish(snap, u, manual, true);
-	}
-
-	/** A profile kept for when the player leaves the world, with what's needed to upload it then. */
-	private static final class Pending
-	{
-		final Map<String, Object> snap;
-		/** This account's upload key, or null when Automatic upload was off. */
-		final String key;
-		final String profileKey;
-		final long account;
-
-		Pending(Map<String, Object> snap, String key, String profileKey, long account)
-		{
-			this.snap = snap;
-			this.key = key;
-			this.profileKey = profileKey;
-			this.account = account;
-		}
 	}
 
 	/** Keep a copy of the profile while something has changed since the last update. Client thread. */
@@ -651,7 +619,7 @@ public class TaskMasterPlugin extends Plugin
 		}
 		pendingAt = System.currentTimeMillis();
 		// The key is read now: once logged out, the account's own settings may not be readable.
-		pending = new Pending(snap, autoUpload() ? uploadKey(true) : null, configManager.getRSProfileKey(), client.getAccountHash());
+		pending = new Pending(snap, settings.autoUpload() ? keys.get(true) : null, configManager.getRSProfileKey(), client.getAccountHash());
 	}
 
 	/**
@@ -670,7 +638,7 @@ public class TaskMasterPlugin extends Plugin
 		dirty = false;
 		lastSyncAt = System.currentTimeMillis();
 		Upload u = null;
-		if (p.key != null && autoUpload())
+		if (p.key != null && settings.autoUpload())
 		{
 			if (inFlight)
 			{
@@ -698,91 +666,6 @@ public class TaskMasterPlugin extends Plugin
 	{
 		alerts.reset();
 		slayerWatch.reset();
-	}
-
-	// ---- Automatic upload ----------------------------------------------------------------
-	//
-	// Each OSRS account gets its own secret upload key, kept in that account's RuneLite profile.
-	// The server and the website derive the same two values from it (see sync/src/index.js):
-	//   profile id  : read-only link, safe to share
-	//   edit token  : lets the website save goals; only in the link the panel opens for you
-
-	private static final String KEY_UPLOAD = "uploadKey";
-
-	/** This account's upload key, created on first use. Needs a logged-in account. */
-	private String uploadKey(boolean create)
-	{
-		String key = configManager.getRSProfileConfiguration(TaskMasterConfig.GROUP, KEY_UPLOAD);
-		if ((key == null || key.isEmpty()) && create)
-		{
-			byte[] bytes = new byte[32];
-			new SecureRandom().nextBytes(bytes);
-			key = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-			configManager.setRSProfileConfiguration(TaskMasterConfig.GROUP, KEY_UPLOAD, key);
-		}
-		return key == null || key.isEmpty() ? null : key;
-	}
-
-	private String serverUrl()
-	{
-		// Fixed address; only developer mode (Test Auto-Upload.bat) can point it elsewhere.
-		String server = launchUploadServer.isEmpty() ? TaskMasterConfig.DEFAULT_UPLOAD_SERVER : launchUploadServer;
-		return server.trim().replaceAll("/+$", "");
-	}
-
-	/** Automatic upload: switched on in settings, or for this run by Test Auto-Upload.bat. */
-	private boolean autoUpload()
-	{
-		return config.autoUpload() || launchUpload;
-	}
-
-	private String websiteUrl()
-	{
-		return launchWebsite.isEmpty() ? config.websiteUrl().trim() : launchWebsite;
-	}
-
-	/**
-	 * An upload ready to send: built while logged in (the key and the account can't be read once
-	 * logged out), so it can still go after logging out. The profile is a map nothing changes any
-	 * more; its JSON is made once, off the client thread.
-	 */
-	private static final class Upload
-	{
-		final String key;
-		/** The account's RuneLite profile key, so the upload key can be checked after logging out. */
-		final String profileKey;
-		final long account;
-		final boolean isPublic;
-		final Map<String, Object> snap;
-		/** The profile as JSON, once made (by publish, or by body()). */
-		volatile String profileJson;
-
-		Upload(String key, String profileKey, long account, boolean isPublic, Map<String, Object> snap)
-		{
-			this.key = key;
-			this.profileKey = profileKey;
-			this.account = account;
-			this.isPublic = isPublic;
-			this.snap = snap;
-		}
-
-		/** The request body. Off the client thread: it may have to make the profile's JSON. */
-		String body(Gson gson)
-		{
-			String p = profileJson;
-			if (p == null)
-			{
-				profileJson = p = gson.toJson(snap);
-			}
-			return UploadWire.body(gson, p, isPublic, account);
-		}
-	}
-
-	/** The upload key kept under a RuneLite profile key (readable after logging out too), or null. Any thread. */
-	private String storedKey(String profileKey)
-	{
-		String k = profileKey == null ? null : configManager.getConfiguration(TaskMasterConfig.GROUP, profileKey, KEY_UPLOAD);
-		return k == null || k.isEmpty() ? null : k;
 	}
 
 	/** Something must go out again later: noted on the client thread, where `dirty` is read. Any thread. */
@@ -824,7 +707,7 @@ public class TaskMasterPlugin extends Plugin
 		retryScheduled = false;
 		Upload u = retry;
 		retry = null;
-		if (u == null || !autoUpload())
+		if (u == null || !settings.autoUpload())
 		{
 			return;
 		}
@@ -866,7 +749,7 @@ public class TaskMasterPlugin extends Plugin
 		// Links reset or data deleted since this upload was made (a retry, or the one kept for
 		// logging out): its key no longer belongs to the account, and sending it would bring the
 		// old profile back under links that were meant to stop working.
-		if (u.profileKey != null && !u.key.equals(storedKey(u.profileKey)))
+		if (u.profileKey != null && !u.key.equals(keys.stored(u.profileKey)))
 		{
 			inFlight = false;
 			return;
@@ -874,11 +757,7 @@ public class TaskMasterPlugin extends Plugin
 		Request request;
 		try
 		{
-			request = new Request.Builder()
-				.url(serverUrl() + "/v1/profile")
-				.header("Authorization", "Bearer " + u.key)
-				.put(RequestBody.create(JSON, u.body(gson)))
-				.build();
+			request = api.putProfile(u);
 		}
 		catch (IllegalArgumentException ex)
 		{
@@ -895,7 +774,7 @@ public class TaskMasterPlugin extends Plugin
 				inFlight = false;
 				markDirty();
 				// Name the address: the service not running yet is the usual cause.
-				panel.setStatus("Couldn't reach the upload server (" + serverUrl() + "). Your profile is saved on this PC and will upload later.", false);
+				panel.setStatus("Couldn't reach the upload server (" + settings.serverUrl() + "). Your profile is saved on this PC and will upload later.", false);
 			}
 
 			@Override
@@ -916,7 +795,7 @@ public class TaskMasterPlugin extends Plugin
 						return;
 					}
 					String text = r.body() == null ? "" : r.body().string();
-					Map<?, ?> reply = parse(text);
+					Map<?, ?> reply = api.parse(text);
 					if (r.isSuccessful())
 					{
 						Object note = reply.get("note");
@@ -947,19 +826,6 @@ public class TaskMasterPlugin extends Plugin
 		});
 	}
 
-	private Map<?, ?> parse(String json)
-	{
-		try
-		{
-			Map<?, ?> m = gson.fromJson(json, Map.class);
-			return m == null ? Collections.emptyMap() : m;
-		}
-		catch (RuntimeException ex)
-		{
-			return Collections.emptyMap();
-		}
-	}
-
 	/** Open website: with Automatic upload on, opens your own live profile (with goal editing). */
 	private void openWebsite()
 	{
@@ -969,8 +835,8 @@ public class TaskMasterPlugin extends Plugin
 	/** Open the website, on one suggestion if given (a row in the panel's list). */
 	private void openWebsiteOn(String pickId)
 	{
-		String site = websiteUrl();
-		String key = autoUpload() ? uploadKey(false) : null;
+		String site = settings.websiteUrl();
+		String key = settings.autoUpload() ? keys.get(false) : null;
 		if (key == null)
 		{
 			LinkBrowser.browse(site);
@@ -1001,14 +867,14 @@ public class TaskMasterPlugin extends Plugin
 	 */
 	private void syncPicks()
 	{
-		if (settle.settled() && autoUpload())
+		if (settle.settled() && settings.autoUpload())
 		{
 			sync(true);
 			return;
 		}
 		// Logged in, but the game is still sending progress after a login or hop: say why nothing
 		// was uploaded, and show the website's current list meanwhile.
-		if (autoUpload() && client.getGameState() == GameState.LOGGED_IN)
+		if (settings.autoUpload() && client.getGameState() == GameState.LOGGED_IN)
 		{
 			panel.setStatus(notReadyText(), false);
 		}
@@ -1019,7 +885,7 @@ public class TaskMasterPlugin extends Plugin
 	private void fetchPicks()
 	{
 		lastPicksFetchAt = System.currentTimeMillis();
-		String key = autoUpload() ? uploadKey(false) : null;
+		String key = settings.autoUpload() ? keys.get(false) : null;
 		// While links are being reset or the data deleted, the old id is on its way out: a 404
 		// for it would empty the panel for nothing.
 		if (key == null || linksChanging)
@@ -1029,7 +895,7 @@ public class TaskMasterPlugin extends Plugin
 		Request request;
 		try
 		{
-			request = new Request.Builder().url(serverUrl() + "/v1/picks/" + UploadKeys.deriveId(key)).get().build();
+			request = api.getPicks(key);
 		}
 		catch (IllegalArgumentException ex)
 		{
@@ -1050,7 +916,7 @@ public class TaskMasterPlugin extends Plugin
 				try (Response r = response)
 				{
 					// A reply for a stopped plugin, another account or links reset since: not ours.
-					if (s != session || linksChanging || !key.equals(uploadKey(false)))
+					if (s != session || linksChanging || !key.equals(keys.get(false)))
 					{
 						return;
 					}
@@ -1080,46 +946,6 @@ public class TaskMasterPlugin extends Plugin
 		});
 	}
 
-	// Game interface sprites for the panel, read live from the game's own files, so they always
-	// match the game: the PvP skull for Wilderness rows and an icon per suggestion category.
-	private static final Object[][] PANEL_SPRITES = {
-		{"skull", net.runelite.api.gameval.SpriteID.HEADICONS_PK},
-		{"quests", net.runelite.api.gameval.SpriteID.AchievementDiaryIcons.BLUE_QUESTS},
-		{"diaries", net.runelite.api.gameval.SpriteID.AchievementDiaryIcons.GREEN_ACHIEVEMENT_DIARIES},
-		{"combat", net.runelite.api.gameval.SpriteID.CaTierSwordsSmall._3},
-		{"clog", 6390}, // hiscores "collections logged"
-		{"pets", 6390},
-	};
-	private final Map<String, BufferedImage> gameSprites = new java.util.concurrent.ConcurrentHashMap<>();
-
-	private void loadGameSprites()
-	{
-		for (Object[] s : PANEL_SPRITES)
-		{
-			String name = (String) s[0];
-			spriteManager.getSpriteAsync((Integer) s[1], 0, img ->
-			{
-				if (img != null)
-				{
-					gameSprites.put(name, img);
-					panel.iconsChanged();
-				}
-			});
-		}
-	}
-
-	private BufferedImage skillIcon(String skill)
-	{
-		try
-		{
-			return skillIconManager.getSkillImage(Skill.valueOf(skill.toUpperCase()), true);
-		}
-		catch (IllegalArgumentException ex)
-		{
-			return null; // a skill this client doesn't know
-		}
-	}
-
 	/**
 	 * Make it a goal (right-click a row in Your next grinds): the service adds the goal the website
 	 * saved with that suggestion, so it's exactly what the website's own button would add. Needs
@@ -1127,22 +953,16 @@ public class TaskMasterPlugin extends Plugin
 	 */
 	private void makeGoal(Picks.Pick pick)
 	{
-		String key = autoUpload() ? uploadKey(false) : null;
+		String key = settings.autoUpload() ? keys.get(false) : null;
 		if (key == null)
 		{
 			panel.setStatus("Turn on Automatic upload in the plugin settings and log in first.", false);
 			return;
 		}
-		Map<String, Object> body = new LinkedHashMap<>();
-		body.put("pick", pick.id);
 		Request request;
 		try
 		{
-			request = new Request.Builder()
-				.url(serverUrl() + "/v1/goals/" + UploadKeys.deriveId(key))
-				.header("X-Edit-Token", UploadKeys.deriveEditToken(key))
-				.post(RequestBody.create(JSON, gson.toJson(body)))
-				.build();
+			request = api.addGoal(key, pick.id);
 		}
 		catch (IllegalArgumentException ex)
 		{
@@ -1155,7 +975,7 @@ public class TaskMasterPlugin extends Plugin
 			@Override
 			public void onFailure(Call call, IOException ex)
 			{
-				panel.setStatus("Couldn't reach the upload server (" + serverUrl() + "), so the goal wasn't added.", false);
+				panel.setStatus("Couldn't reach the upload server (" + settings.serverUrl() + "), so the goal wasn't added.", false);
 			}
 
 			@Override
@@ -1163,7 +983,7 @@ public class TaskMasterPlugin extends Plugin
 			{
 				try (Response r = response)
 				{
-					Map<?, ?> reply = parse(r.body() == null ? "" : r.body().string());
+					Map<?, ?> reply = api.parse(r.body() == null ? "" : r.body().string());
 					if (r.isSuccessful())
 					{
 						boolean added = Boolean.TRUE.equals(reply.get("added"));
@@ -1188,13 +1008,13 @@ public class TaskMasterPlugin extends Plugin
 	/** Copy share link: a read-only link to your uploaded profile. */
 	private void copyShareLink()
 	{
-		String key = uploadKey(false);
-		if (!autoUpload() || key == null)
+		String key = keys.get(false);
+		if (!settings.autoUpload() || key == null)
 		{
 			panel.setStatus("Turn on Automatic upload in the plugin settings and log in first.", false);
 			return;
 		}
-		String link = websiteUrl() + "#id=" + UploadKeys.deriveId(key);
+		String link = settings.websiteUrl() + "#id=" + UploadKeys.deriveId(key);
 		SwingUtilities.invokeLater(() ->
 		{
 			try
@@ -1217,8 +1037,8 @@ public class TaskMasterPlugin extends Plugin
 	 */
 	private void resetLinks()
 	{
-		String oldKey = uploadKey(false);
-		if (!autoUpload() || oldKey == null)
+		String oldKey = keys.get(false);
+		if (!settings.autoUpload() || oldKey == null)
 		{
 			panel.setStatus("Nothing has been uploaded for this account, so there are no links to reset.", true);
 			return;
@@ -1228,19 +1048,11 @@ public class TaskMasterPlugin extends Plugin
 			panel.setStatus("An upload is in progress. Try Reset my links again in a moment.", false);
 			return;
 		}
-		byte[] bytes = new byte[32];
-		new SecureRandom().nextBytes(bytes);
-		String newKey = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-		Map<String, Object> body = new LinkedHashMap<>();
-		body.put("newKey", newKey);
+		String newKey = UploadKeyStore.newKey();
 		Request request;
 		try
 		{
-			request = new Request.Builder()
-				.url(serverUrl() + "/v1/profile/rotate")
-				.header("Authorization", "Bearer " + oldKey)
-				.post(RequestBody.create(JSON, gson.toJson(body)))
-				.build();
+			request = api.rotate(oldKey, newKey);
 		}
 		catch (IllegalArgumentException ex)
 		{
@@ -1273,7 +1085,7 @@ public class TaskMasterPlugin extends Plugin
 					{
 						// 404: nothing on the server yet, so a new key alone gives new links. Kept
 						// before uploads can start again, so none goes out under the old key.
-						setStoredKey(profileKey, newKey);
+						keys.set(profileKey, newKey);
 						reset = true;
 						panel.setStatus("Your links were reset. Old links no longer work; use Open website and Copy share link for the new ones.", true);
 					}
@@ -1302,7 +1114,7 @@ public class TaskMasterPlugin extends Plugin
 	 */
 	private void showUploadMode()
 	{
-		panel.setUploadEnabled(autoUpload(), uploadKey(false) != null);
+		panel.setUploadEnabled(settings.autoUpload(), keys.get(false) != null);
 	}
 
 	/** Another account logged in: its own upload key decides whether Delete my uploaded data shows. */
@@ -1310,30 +1122,6 @@ public class TaskMasterPlugin extends Plugin
 	public void onRuneScapeProfileChanged(RuneScapeProfileChanged e)
 	{
 		showUploadMode();
-	}
-
-	/** Store (or with null, remove) the upload key under a RuneLite profile key. Any thread. */
-	private void setStoredKey(String profileKey, String key)
-	{
-		if (profileKey == null)
-		{
-			if (key == null)
-			{
-				configManager.unsetRSProfileConfiguration(TaskMasterConfig.GROUP, KEY_UPLOAD);
-			}
-			else
-			{
-				configManager.setRSProfileConfiguration(TaskMasterConfig.GROUP, KEY_UPLOAD, key);
-			}
-		}
-		else if (key == null)
-		{
-			configManager.unsetConfiguration(TaskMasterConfig.GROUP, profileKey, KEY_UPLOAD);
-		}
-		else
-		{
-			configManager.setConfiguration(TaskMasterConfig.GROUP, profileKey, KEY_UPLOAD, key);
-		}
 	}
 
 	/**
@@ -1352,7 +1140,7 @@ public class TaskMasterPlugin extends Plugin
 	/** Delete uploaded data: removes it from the server, turns uploads off and retires the key. */
 	private void deleteUploadedData()
 	{
-		String key = uploadKey(false);
+		String key = keys.get(false);
 		if (key == null)
 		{
 			panel.setStatus("Nothing has been uploaded for this account.", true);
@@ -1361,7 +1149,7 @@ public class TaskMasterPlugin extends Plugin
 		Request request;
 		try
 		{
-			request = new Request.Builder().url(serverUrl() + "/v1/profile").header("Authorization", "Bearer " + key).delete().build();
+			request = api.delete(key);
 		}
 		catch (IllegalArgumentException ex)
 		{
@@ -1401,9 +1189,9 @@ public class TaskMasterPlugin extends Plugin
 						return;
 					}
 					// A new key next time means old links stop working, even if uploads are switched back on.
-					launchUpload = false;
+					settings.endTestUpload();
 					configManager.setConfiguration(TaskMasterConfig.GROUP, "autoUpload", false);
-					setStoredKey(profileKey, null);
+					keys.set(profileKey, null);
 					// Straight to the panel and the alerts: the setting may not have changed (a test
 					// run has it off already), so no ConfigChanged would do it.
 					clientThread.invokeLater(() ->
@@ -1435,11 +1223,11 @@ public class TaskMasterPlugin extends Plugin
 			if ("autoUpload".equals(e.getKey()))
 			{
 				// Switching it in settings during a test run: the tester's choice wins from now on.
-				launchUpload = false;
+				settings.endTestUpload();
 			}
 			showUploadMode();
 			// Upload straight away so the website reflects the change.
-			if (autoUpload())
+			if (settings.autoUpload())
 			{
 				clientThread.invokeLater(() -> sync(true));
 			}
