@@ -36,9 +36,9 @@ public class UploadBodyTest
 	@Test
 	public void thePluginsOwnChatLinesAreNotGameMessages()
 	{
-		assertTrue(TaskMasterPlugin.isOwnChatLine("TaskMaster: Suggestion completed: Fossil Island Notes collection log"));
-		assertFalse(TaskMasterPlugin.isOwnChatLine("New item added to your collection log: Tanzanite fang"));
-		assertFalse(TaskMasterPlugin.isOwnChatLine("Congratulations, you've just advanced your Slayer level."));
-		assertFalse(TaskMasterPlugin.isOwnChatLine(null));
+		assertTrue(CompletionAlerts.isOwnChatLine("TaskMaster: Suggestion completed: Fossil Island Notes collection log"));
+		assertFalse(CompletionAlerts.isOwnChatLine("New item added to your collection log: Tanzanite fang"));
+		assertFalse(CompletionAlerts.isOwnChatLine("Congratulations, you've just advanced your Slayer level."));
+		assertFalse(CompletionAlerts.isOwnChatLine(null));
 	}
 }

@@ -18,7 +18,6 @@ import javax.swing.SwingUtilities;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 import javax.inject.Inject;
 import javax.inject.Named;
 import lombok.extern.slf4j.Slf4j;
@@ -28,10 +27,6 @@ import net.runelite.api.GameState;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.StatChanged;
-import net.runelite.client.chat.ChatColorType;
-import net.runelite.client.chat.ChatMessageBuilder;
-import net.runelite.client.chat.ChatMessageManager;
-import net.runelite.client.chat.QueuedMessage;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ScriptPostFired;
@@ -98,20 +93,14 @@ public class TaskMasterPlugin extends Plugin
 	@Inject private SlayerRewards slayerRewards;
 	@Inject private ScheduledExecutorService executor;
 	@Inject private OverlayManager overlayManager;
-	@Inject private ChatMessageManager chatMessageManager;
+	@Inject private CompletionAlerts alerts;
 	@Inject private CompletionOverlay completionOverlay;
 
-	/** Game messages after which something may be finished: quests, diaries, CAs, log slots. */
-	private static final Pattern MAYBE_DONE = Pattern.compile(
-		"(?i)congratulations|well done|collection log");
-	private final CompletionTracker completions = new CompletionTracker();
 	private final SlayerTaskWatch slayerWatch = new SlayerTaskWatch();
 	/** Your pace per boss and Slayer task (totals in ProgressStore). */
 	private final KillPace pace = new KillPace();
 	/** Slayer kills timed since the store was last saved: saved when leaving the world, not per kill. */
 	private boolean paceUnsaved;
-	private final Map<Skill, Integer> lastLevels = new java.util.EnumMap<>(Skill.class);
-	private int ticksUntilCompletionCheck = -1;
 
 	private TaskMasterPanel panel;
 	private NavigationButton navButton;
@@ -137,8 +126,6 @@ public class TaskMasterPlugin extends Plugin
 	/** The website saves a new list whenever it's open; the panel asks for it this often too. */
 	private static final long PICKS_REFRESH_MS = 5 * 60_000L;
 	private long lastPicksFetchAt;
-	/** The latest profile and goals, as the panel and the completion alerts judge them. Client thread. */
-	private LiveProgress live = LiveProgress.NONE;
 
 	// Set by "Test Auto-Upload.bat" for that run of RuneLite only (see build.gradle's run task): the
 	// local test service and website, with Automatic upload on, without changing saved settings, so
@@ -172,6 +159,13 @@ public class TaskMasterPlugin extends Plugin
 		launchUploadServer = developerMode ? System.getProperty("osrstaskmaster.uploadServer", "").trim() : "";
 		launchWebsite = developerMode ? System.getProperty("osrstaskmaster.website", "").trim() : "";
 		launchUpload = !launchUploadServer.isEmpty();
+		alerts.init(this::snapshot, () -> session, progress ->
+		{
+			if (panel != null)
+			{
+				panel.setProgress(progress);
+			}
+		});
 		panel = new TaskMasterPanel(new TaskMasterPanel.Actions()
 		{
 			@Override public void copyProfile() { clientThread.invokeLater(TaskMasterPlugin.this::copyProfile); }
@@ -294,10 +288,7 @@ public class TaskMasterPlugin extends Plugin
 		{
 			dirty = true;
 		}
-		if (ticksUntilCompletionCheck > 0 && --ticksUntilCompletionCheck == 0)
-		{
-			checkCompletions();
-		}
+		alerts.tick();
 		// A collection log page whose kill counts weren't drawn yet when it was read: once more.
 		if (collectionLog.retryKillCounts())
 		{
@@ -390,14 +381,11 @@ public class TaskMasterPlugin extends Plugin
 			return;
 		}
 		String msg = Text.removeTags(e.getMessage());
-		if (isOwnChatLine(msg))
+		if (CompletionAlerts.isOwnChatLine(msg))
 		{
 			return; // "TaskMaster: Suggestion completed: … collection log" would start another check
 		}
-		if (MAYBE_DONE.matcher(msg).find())
-		{
-			scheduleCompletionCheck();
-		}
+		alerts.onGameMessage(msg);
 		Map.Entry<String, Integer> kc = ClogKillCounts.parseChat(msg);
 		if (kc != null)
 		{
@@ -475,14 +463,7 @@ public class TaskMasterPlugin extends Plugin
 		store.slayerTaskDone(done.task, done.size, System.currentTimeMillis());
 		store.save();
 		dirty = true;
-		if (config.completionChat())
-		{
-			chatLine("Slayer task completed: " + done.chatText());
-		}
-		if (config.completionPopup())
-		{
-			completionOverlay.show(done.popupLabel(), CompletionOverlay.SLAYER_COLOR);
-		}
+		alerts.slayerTaskDone(done);
 	}
 
 	// ---- Profile export ------------------------------------------------------------------
@@ -541,7 +522,7 @@ public class TaskMasterPlugin extends Plugin
 					{
 						if (s == session)
 						{
-							applyProfile(tree);
+							alerts.applyProfile(tree);
 						}
 					});
 				}
@@ -704,132 +685,19 @@ public class TaskMasterPlugin extends Plugin
 		publish(p.snap, u, false, false);
 	}
 
-	// ---- Completion alerts -----------------------------------------------------------------
-	//
-	// "X completed!" above the player's head and in the chat box when one of their goals, or a
-	// suggestion or route step in the panel, is finished. The list comes with the picks, so this
-	// works with Automatic upload only. A check reads the profile a couple of ticks after a level
-	// or XP target is reached, or after a game message that may mean something was finished.
+	// ---- Completion alerts (see CompletionAlerts) ---------------------------------------------
 
 	@Subscribe
 	public void onStatChanged(StatChanged e)
 	{
-		Integer before = lastLevels.put(e.getSkill(), e.getLevel());
-		boolean levelUp = before != null && e.getLevel() > before;
-		if (levelUp || completions.xpTargetReached(e.getSkill().getName().toLowerCase(), e.getXp()))
-		{
-			scheduleCompletionCheck();
-		}
+		alerts.onStatChanged(e);
 	}
 
-	private boolean completionAlertsOn()
-	{
-		return config.completionChat() || config.completionPopup();
-	}
-
-	private void scheduleCompletionCheck()
-	{
-		if (!completions.isEmpty() && completionAlertsOn() && ticksUntilCompletionCheck <= 0)
-		{
-			ticksUntilCompletionCheck = 2; // let the varbits that go with it arrive
-		}
-	}
-
-	private void checkCompletions()
-	{
-		Map<String, Object> snap = snapshot();
-		if (snap == null)
-		{
-			return;
-		}
-		// The JSON is made off the client thread, then judged back on it.
-		int s = session;
-		executor.execute(() ->
-		{
-			JsonObject tree = gson.toJsonTree(snap).getAsJsonObject();
-			clientThread.invokeLater(() ->
-			{
-				if (s == session)
-				{
-					applyProfile(tree);
-				}
-			});
-		});
-	}
-
-	/** New progress: the panel drops what it shows finished, and anything just finished is announced. */
-	private void applyProfile(com.google.gson.JsonObject profile)
-	{
-		live = live.withProfile(profile);
-		LiveProgress now = live;
-		panel.setProgress(now);
-		announce(completions.check(now::isDone));
-	}
-
-	/** The latest goals, and the goals and suggestions to watch. Client thread. */
-	private void watchForCompletions(List<Map<String, Object>> goals, List<CompletionTracker.Item> watch)
-	{
-		completions.setTracked(watch);
-		live = live.withGoals(goals);
-		LiveProgress now = live;
-		panel.setProgress(now);
-		// Before the first profile everything would look unfinished, then be announced at login.
-		if (now.hasProfile())
-		{
-			announce(completions.check(now::isDone));
-		}
-	}
-
-	private void announce(List<CompletionTracker.Item> done)
-	{
-		for (CompletionTracker.Item i : done)
-		{
-			if (config.completionChat())
-			{
-				chatLine((i.goal ? "Goal completed: " : "Suggestion completed: ") + i.label);
-			}
-			if (config.completionPopup())
-			{
-				completionOverlay.show(i.label, i.goal ? CompletionOverlay.GOAL_COLOR : CompletionOverlay.PICK_COLOR);
-			}
-		}
-	}
-
-	private static final String CHAT_PREFIX = "TaskMaster: ";
-
-	/** One of this plugin's own chat lines (tags removed): never read as game progress. */
-	static boolean isOwnChatLine(String message)
-	{
-		return message != null && message.startsWith(CHAT_PREFIX);
-	}
-
-	/** "TaskMaster: <text>" in the chat box. */
-	private void chatLine(String text)
-	{
-		String message = new ChatMessageBuilder()
-			.append(ChatColorType.HIGHLIGHT)
-			.append(CHAT_PREFIX)
-			.append(ChatColorType.NORMAL)
-			.append(text)
-			.build();
-		chatMessageManager.queue(QueuedMessage.builder()
-			.type(ChatMessageType.GAMEMESSAGE)
-			.runeLiteFormattedMessage(message)
-			.build());
-	}
-
+	/** A different account, or the plugin stopping: no goal, alert or Slayer task carries over. */
 	private void resetCompletions()
 	{
-		completions.reset();
+		alerts.reset();
 		slayerWatch.reset();
-		completionOverlay.clear();
-		live = LiveProgress.NONE;
-		if (panel != null)
-		{
-			panel.setProgress(live);
-		}
-		lastLevels.clear();
-		ticksUntilCompletionCheck = -1;
 	}
 
 	// ---- Automatic upload ----------------------------------------------------------------
@@ -1201,7 +1069,7 @@ public class TaskMasterPlugin extends Plugin
 						panel.setPicks(reply.picks, reply.picksAt == null ? 0 : reply.picksAt);
 						List<CompletionTracker.Item> watch = CompletionTracker.watchList(reply);
 						List<Map<String, Object>> goals = reply.goals;
-						clientThread.invokeLater(() -> watchForCompletions(goals, watch));
+						clientThread.invokeLater(() -> alerts.watch(goals, watch));
 					}
 				}
 				catch (IOException | RuntimeException ex)
@@ -1475,9 +1343,7 @@ public class TaskMasterPlugin extends Plugin
 	 */
 	private void forgetUploadedState()
 	{
-		completions.setTracked(Collections.emptyList());
-		live = live.withGoals(null);
-		panel.setProgress(live);
+		alerts.forgetGoals();
 		panel.setPicks(null, 0);
 		pending = null;
 		retry = null;
