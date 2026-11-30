@@ -1215,7 +1215,8 @@ public class TaskMasterPlugin extends Plugin
 
 	private String serverUrl()
 	{
-		String server = launchUploadServer.isEmpty() ? config.uploadServer() : launchUploadServer;
+		// Fixed address; only developer mode (Test Auto-Upload.bat) can point it elsewhere.
+		String server = launchUploadServer.isEmpty() ? TaskMasterConfig.DEFAULT_UPLOAD_SERVER : launchUploadServer;
 		return server.trim().replaceAll("/+$", "");
 	}
 
@@ -1395,7 +1396,7 @@ public class TaskMasterPlugin extends Plugin
 		catch (IllegalArgumentException ex)
 		{
 			inFlight = false;
-			panel.setStatus("The Upload server address in the plugin settings isn't valid.", false);
+			panel.setStatus("The upload server address isn't valid.", false);
 			return;
 		}
 		int s = session;
@@ -1406,7 +1407,7 @@ public class TaskMasterPlugin extends Plugin
 			{
 				inFlight = false;
 				markDirty();
-				// Name the address: a wrong or not-yet-running Upload server setting is the usual cause.
+				// Name the address: the service not running yet is the usual cause.
 				panel.setStatus("Couldn't reach the upload server (" + serverUrl() + "). Your profile is saved on this PC and will upload later.", false);
 			}
 
@@ -1658,7 +1659,7 @@ public class TaskMasterPlugin extends Plugin
 		}
 		catch (IllegalArgumentException ex)
 		{
-			panel.setStatus("The Upload server address in the plugin settings isn't valid.", false);
+			panel.setStatus("The upload server address isn't valid.", false);
 			return;
 		}
 		panel.setStatus("Adding goal...", true);
@@ -1756,7 +1757,7 @@ public class TaskMasterPlugin extends Plugin
 		}
 		catch (IllegalArgumentException ex)
 		{
-			panel.setStatus("The Upload server address in the plugin settings isn't valid.", false);
+			panel.setStatus("The upload server address isn't valid.", false);
 			return;
 		}
 		// The key is written for this account even if the player logs out or switches account
@@ -1879,7 +1880,7 @@ public class TaskMasterPlugin extends Plugin
 		}
 		catch (IllegalArgumentException ex)
 		{
-			panel.setStatus("The Upload server address in the plugin settings isn't valid.", false);
+			panel.setStatus("The upload server address isn't valid.", false);
 			return;
 		}
 		// An upload still on its way could arrive after the delete and recreate the profile under a
@@ -1962,18 +1963,6 @@ public class TaskMasterPlugin extends Plugin
 				// Goal and suggestion alerts come with the uploaded list: switched off, they stop.
 				clientThread.invokeLater(this::forgetUploadedState);
 			}
-		}
-		else if ("uploadServer".equals(e.getKey()))
-		{
-			// Another server: its list (or none) replaces the old one's.
-			clientThread.invokeLater(() ->
-			{
-				forgetUploadedState();
-				if (autoUpload())
-				{
-					fetchPicks();
-				}
-			});
 		}
 	}
 

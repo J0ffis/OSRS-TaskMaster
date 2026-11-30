@@ -127,16 +127,4 @@ public interface TaskMasterConfig extends Config
 	{
 		return false;
 	}
-
-	@ConfigItem(
-		keyName = "uploadServer",
-		name = "Upload server",
-		description = "Where uploads go. Leave as it is unless you run your own copy of the OSRS TaskMaster service.",
-		section = uploadSection,
-		position = 13
-	)
-	default String uploadServer()
-	{
-		return DEFAULT_UPLOAD_SERVER;
-	}
 }

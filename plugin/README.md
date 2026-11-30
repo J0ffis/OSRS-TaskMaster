@@ -97,7 +97,6 @@ browser, with your goals.
   (25 in a row)*. Wilderness tasks from Krystilia count too.
 - **Automatic upload**, **Show my profile publicly**: see above. Both off by default, in a
   section that stays closed until Automatic upload is live.
-- **Upload server**: leave as it is unless you run your own copy of the service.
 
 ## Support
 
