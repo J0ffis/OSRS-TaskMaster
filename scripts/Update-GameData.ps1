@@ -23,7 +23,7 @@
 
   Before running: log in once with the plugin after the game update (so the saved profile and
   RuneLite's game cache are current). The profile used is the newest one the plugin saved in
-  %USERPROFILE%\.runelite\osrs-taskmaster (or one synced to the local server).
+  %USERPROFILE%\.runelite\osrs-taskmaster.
 #>
 param(
   [string]$Profile,
@@ -54,7 +54,6 @@ function Step([string]$title) { Write-Host ''; Write-Host "== $title" -Foregroun
 if (-not $Profile) {
   $candidates = @(
     Get-ChildItem (Join-Path $env:USERPROFILE '.runelite\osrs-taskmaster') -Filter *.json -ErrorAction SilentlyContinue
-    Get-ChildItem (Join-Path $root 'server\data\profiles') -Filter *.json -ErrorAction SilentlyContinue
   ) | Sort-Object LastWriteTime -Descending
   if (-not $candidates) { throw "No profile found. In RuneLite, open the OSRS TaskMaster panel and click Copy my profile once, or pass -Profile." }
   $Profile = $candidates[0].FullName

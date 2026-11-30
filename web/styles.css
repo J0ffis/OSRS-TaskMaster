@@ -372,10 +372,6 @@ button.tierbox:hover { outline: 2px solid var(--gold); outline-offset: 1px; }
 /* A section this profile doesn't have (an older plugin didn't record it). */
 .missing { margin: 6px 0 0; padding: 4px 10px; border-left: 2px solid var(--gold-dim); background: color-mix(in srgb, var(--gold) 6%, transparent); }
 
-/* Browser mode (hosted site) vs server mode (Start-LocalServer.ps1): show only the matching help. */
-body.booting .only-static, body.booting .only-server,
-body.static .only-server, body:not(.static) .only-static { display: none !important; }
-
 /* Opened from the RuneLite panel on one suggestion: a brief gold glow. */
 .card.focus { box-shadow: 0 0 0 2px var(--gold), 0 0 24px rgba(224, 176, 74, .45); transition: box-shadow .4s; }
 

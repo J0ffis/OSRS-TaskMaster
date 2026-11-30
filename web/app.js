@@ -1,5 +1,5 @@
 // OSRS TaskMaster website: the page around the recommender.
-// Gets profiles (paste, file drop, the local server, or an Automatic upload link), renders the
+// Gets profiles (paste, file drop, or an Automatic upload link), renders the
 // suggestion cards, goals and tabs, and saves goals. Suggestions themselves come from
 // recommender.js; game facts from knowledge-base.js. Pasted profiles stay in localStorage;
 // uploaded ones are read from, and their goals and picks saved to, the sync service (config.js).
@@ -79,7 +79,7 @@ const state = {
   locked: [], // content hidden until unlocked (lockedContent), for the dialog
   tab: "skills", // open tab in the Account panel
   clogOpen: null, // the collection log page (or CA tier) open in the Account panel
-  // Where the open profile came from: sample | local (pasted) | server (Start-LocalServer.ps1) | sync (uploaded)
+  // Where the open profile came from: sample | local (pasted) | sync (uploaded)
   source: null,
   showcase: {}, // what the player chose to show off: { item, boss, quest, skill } (each optional)
   showcaseTab: "item", // the slot open in the showcase picker
@@ -93,11 +93,10 @@ async function api(path, opts) {
   return r.status === 204 ? null : r.json();
 }
 
-// Two ways to run the site:
-// - Server mode: Start-LocalServer.ps1 is running; the plugin syncs to it and goals are saved there.
-// - Browser mode (the hosted site): players paste the profile the plugin copies. Profiles and
-//   goals are kept in this browser's localStorage only; nothing is uploaded anywhere.
-let serverMode = false;
+// Pasted profiles: the plugin's Copy my profile, pasted or dropped here. They and their goals are
+// kept in this browser's localStorage only; nothing is uploaded anywhere. (Uploaded profiles,
+// opened from a link, are below.) The site is the same plain files everywhere: GitHub Pages, or
+// scripts\Start-LocalServer.ps1 on this PC.
 const keyOf = (name) => String(name).trim().toLowerCase().replace(/[\s_-]+/g, " ");
 const local = {
   names: () => JSON.parse(localStorage.getItem("tm.profileNames") || "[]"),
@@ -141,7 +140,7 @@ const lastSource = {
   get: (name) => localStorage.getItem(`tm.source:${keyOf(name)}`),
   set: (name, kind) => localStorage.setItem(`tm.source:${keyOf(name)}`, kind),
 };
-const pasteWasLast = (name) => !serverMode && lastSource.get(name) === "local" && local.has(name);
+const pasteWasLast = (name) => lastSource.get(name) === "local" && local.has(name);
 
 async function syncApi(path, opts) {
   let r;
@@ -155,8 +154,8 @@ async function syncApi(path, opts) {
 const isReadOnly = () => state.source?.kind === "sync" && (!state.source.edit || state.viewAsVisitor);
 
 /**
- * Open a profile. `name` is looked up in this order: a profile linked in this browser, one
- * pasted into this browser, the local server (server mode), then public profiles. `opts.id`
+ * Open a profile. `name` is looked up in this order: a profile linked in this browser (unless
+ * its pasted copy was used last), one pasted into this browser, then public profiles. `opts.id`
  * opens an uploaded profile directly (from a link).
  */
 async function load(name, opts = {}) {
@@ -182,13 +181,10 @@ async function load(name, opts = {}) {
       // A share link (no edit token) opened in the owner's own browser still opens as the owner,
       // since this browser has their edit token; the page says so and offers the visitor view.
       source = { kind: "sync", id: link.id, edit: link.edit ?? null, public: r.public, picksAt: r.picksAt ?? null, updatedAt: r.updatedAt ?? null, ownerViaShare: opts.ownerViaShare ?? !!(opts.id && !opts.edit && link.edit) };
-    } else if (!serverMode && local.get(name)) {
+    } else if (local.has(name)) {
       state.snap = local.get(name);
       state.goals = local.goals(name);
       source = { kind: "local" };
-    } else if (serverMode && await api(`/api/profile/${encodeURIComponent(name)}`).then((s) => (state.snap = s), () => null)) {
-      state.goals = await api(`/api/goals/${encodeURIComponent(name)}`).catch(() => []);
-      source = { kind: "server" };
     } else if (!UPLOAD_LIVE) {
       // Automatic upload isn't live yet, so there are no public profiles to look up.
       throw Object.assign(new Error("not found"), { status: 404 });
@@ -211,7 +207,7 @@ async function load(name, opts = {}) {
     state.route = loadRoute(key);
     state.showcase = loadShowcase(key);
   } catch (e) {
-    if (location.protocol === "file:") return showError("Open the site through the server (http://localhost:8787), not as a file.");
+    if (location.protocol === "file:") return showError("Open the site through a web server, not as a file: run .\\scripts\\Start-LocalServer.ps1, then open http://127.0.0.1:8787/.");
     // A name lookup that can't reach the upload service reads like "not found": pasting still works.
     if (e.sync && e.status === 0 && (opts.id || link)) return showError("Couldn't reach the OSRS TaskMaster upload service. Check your connection and try again.");
     if (e.sync && e.status === 0) e.status = 404;
@@ -225,7 +221,7 @@ async function load(name, opts = {}) {
     if (e.sync && e.status === 429) return showError("Too many name lookups from here in the last minute. Try again in a minute.");
     if (e.status === 404) return showError(`No profile for "${name}" yet. If it's yours: in RuneLite, open the OSRS TaskMaster panel and ${UPLOAD_LIVE ? "either click Copy my profile and paste it here, or switch on Automatic upload and click Open website" : "click Copy my profile, then paste it here"}.`);
     if (e.status === 400) return showError("That doesn't look like an OSRS name (1–12 letters, numbers, spaces, - or _).");
-    return showError(serverMode ? "Couldn't reach the OSRS TaskMaster server. Is Start-LocalServer.ps1 running?" : "Something went wrong loading that profile. Try again in a moment.");
+    return showError("Something went wrong loading that profile. Try again in a moment.");
   }
   // Leaving a view-only profile: bring back this browser's own settings (its hidden list was just
   // loaded for the new profile), then fetch the owner's view if this one is view-only too.
@@ -436,15 +432,12 @@ async function saveGoals() {
     renderCards(true);
     return;
   }
-  if (!serverMode) return local.saveGoals(state.name, state.goals);
-  await api(`/api/goals/${encodeURIComponent(state.name)}`, {
-    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(state.goals),
-  }).catch(() => showToastError());
+  local.saveGoals(state.name, state.goals);
 }
 
 // ---- Progress marked by hand ---------------------------------------------------------------
 // For players who don't sync after every session: quests, diary tiers and combat achievements can
-// be ticked off here. Marks are kept in this browser (in both modes) and dropped once a sync shows
+// be ticked off here. Marks are kept in this browser (pasted and uploaded profiles alike) and dropped once a sync shows
 // the same thing done, so the game always wins.
 
 const marksKey = (name) => `tm.marks:${keyOf(name)}`;
@@ -582,7 +575,6 @@ function showError(msg) {
   el.textContent = msg ?? "";
   if (msg) { $("#intro").hidden = false; $("#app").hidden = true; }
 }
-function showToastError() { alert("Couldn't save goals: the server didn't respond."); }
 
 // ---- Rendering ---------------------------------------------------------------------------
 
@@ -2393,14 +2385,14 @@ async function importFile(file) {
 }
 
 function refreshKnown() {
-  // Profiles this browser knows about: pasted ones (or the local server's), plus opened links.
+  // Profiles this browser knows about: pasted ones, plus opened links.
   const names = [];
-  for (const n of [...((serverMode ? refreshKnown.server : local.names()) ?? []).map((n) => n.replace(/_/g, " ")), ...links.all().map((l) => l.name)]) {
+  for (const n of [...local.names().map((n) => n.replace(/_/g, " ")), ...links.all().map((l) => l.name)]) {
     if (n && !names.some((m) => keyOf(m) === keyOf(n))) names.push(n);
   }
   $("#known").innerHTML = names.map((n) => `<option value="${esc(n)}">`).join("");
   const list = $("#knownlist");
-  if (!serverMode && names.length) {
+  if (names.length) {
     list.hidden = false;
     list.innerHTML = `Profiles in this browser: ${names.map((n) => `<button type="button" class="link" data-open="${esc(n)}">${esc(n)}</button>`).join(", ")}`;
   } else list.hidden = true;
@@ -2425,7 +2417,6 @@ function setupImport() {
   $("#importslot").innerHTML = importBoxHTML();
   $("#importdlgslot").innerHTML = importBoxHTML();
   document.addEventListener("paste", (e) => {
-    if (serverMode) return;
     const text = e.clipboardData?.getData("text") ?? "";
     // In a paste box, or anywhere outside a text field.
     const field = e.target.closest?.("input, textarea, select");
@@ -2438,9 +2429,9 @@ function setupImport() {
   document.addEventListener("change", (e) => {
     if (e.target.matches(".importbox input[type=file]")) importFile(e.target.files[0]).finally(() => { e.target.value = ""; });
   });
-  document.addEventListener("dragover", (e) => { if (!serverMode && e.dataTransfer?.types?.includes("Files")) e.preventDefault(); });
+  document.addEventListener("dragover", (e) => { if (e.dataTransfer?.types?.includes("Files")) e.preventDefault(); });
   document.addEventListener("drop", (e) => {
-    if (serverMode || !e.dataTransfer?.files?.length) return;
+    if (!e.dataTransfer?.files?.length) return;
     e.preventDefault();
     importFile(e.dataTransfer.files[0]);
   });
@@ -2477,17 +2468,6 @@ function setupImport() {
   try { setQuestReqs(await api("data/quest-reqs.json")); } catch { /* fall back to the hand-made quest tables */ }
   // Game icons are local files too (exported from the game cache); without them the page uses text.
   await loadGameIcons();
-  // Server mode only when this page is served by Start-LocalServer.ps1, which answers on localhost
-  // only; anywhere else (the hosted site) profiles are pasted in and kept in the browser, and the
-  // page doesn't ask for a server that can't be there.
-  if (["localhost", "127.0.0.1"].includes(location.hostname)) {
-    try {
-      const names = await api("api/profiles");
-      if (Array.isArray(names)) { serverMode = true; refreshKnown.server = names; }
-    } catch { /* a plain static server, or the local server isn't running */ }
-  }
-  document.body.classList.remove("booting");
-  document.body.classList.toggle("static", !serverMode);
   setupImport();
   // The logo goes back to the start page. A plain click stays on this page; opening it in a new
   // tab (Ctrl/middle click) behaves like a normal link.
@@ -2505,6 +2485,6 @@ function setupImport() {
   if (last) {
     $("#name").value = last;
     // Profiles this browser already has (pasted or linked) open straight away.
-    if (h.name || (!serverMode && local.get(last)) || links.byName(last)) load(last);
+    if (h.name || local.has(last) || links.byName(last)) load(last);
   }
 })();

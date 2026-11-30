@@ -93,11 +93,11 @@ full list of what the plugin reads is in [docs/data-sources.md](docs/data-source
   knowledge-base checker, suggestion snapshots, and `fixtures/game-names.json` (the game's own
   page, item, quest and task names, no player progress).
 - `tools/game-icons/` – the Java tool behind `Update-GameIcons.ps1` (not part of the plugin).
-- `server/` – an optional, dependency-free local server (`Server.java`) for development.
 - `scripts/` – PowerShell scripts:
   - `Start-TaskMaster.ps1` – the tester launcher behind `Start TaskMaster.bat`.
   - `Start-RuneLiteDev.ps1` – starts RuneLite with the plugin, for development.
-  - `Start-LocalServer.ps1` – starts the optional local server.
+  - `Start-LocalServer.ps1` – serves the website on this PC (http://127.0.0.1:8787/), for
+    development; `serve-website.mjs` does the serving.
   - `Update-DropRates.ps1` – adds new items' drop rates from the OSRS Wiki to
     `web/data/drop-rates.json`.
   - `Update-GameIcons.ps1` – exports the website's game icons from the game cache on this PC.
@@ -137,8 +137,15 @@ described in the [tester guide](TESTER-GUIDE.md#2-first-start-both-ways).
 
 The hosted site is published to GitHub Pages from `web/` by
 [`.github/workflows/pages.yml`](.github/workflows/pages.yml) on every push to `main` that touches
-`web/` or `tests/`. Locally, any static file server works, or use the local server below. Pages
-opened from this PC (`localhost` / `127.0.0.1`) talk to the local sync service, not the live one.
+`web/` or `tests/`. Locally, serve the same files with:
+
+```powershell
+.\scripts\Start-LocalServer.ps1          # http://127.0.0.1:8787/ (needs Node.js); -Port 8788 if 8787 is taken
+```
+
+Any other static file server works too. Pages opened from this PC (`localhost` / `127.0.0.1`)
+talk to the local upload service, not the live one. (There used to be a local server of our own,
+`server/Server.java`, that the plugin sent profiles to; Automatic upload replaced it.)
 
 ### Checks and tests
 
@@ -200,21 +207,6 @@ work the same either way. `tests/upload-switch.test.mjs` fails if the two sides 
 different services, and once live, if the tester guide or plugin README still says it isn't.
 Going live reaches the website on the next push to `main` and RuneLite players with the next
 Plugin Hub update.
-
-### Running the local server (optional)
-
-The local server serves the website at http://localhost:8787 and lists any profiles saved in
-`server/data/profiles`. (The plugin no longer sends to it: Automatic upload, above, replaced its
-old "Send to my own server" setting.)
-
-```powershell
-.\scripts\Start-LocalServer.ps1
-```
-
-Use `.\scripts\Start-LocalServer.ps1 -Port 8788` if port 8787 is taken.
-
-The server binds to 127.0.0.1 only, rejects foreign `Host` headers and refuses any profile that
-contains wealth data. Saved profiles and goals are kept in `server/data/`, which is not committed.
 
 ### After a game update
 

@@ -83,7 +83,7 @@ test("site: the page only ever loads its own files", () => {
   assert.doesNotMatch(html, /<(script|link)[^>]+(src|href)="https?:/i, "index.html loads something from another site");
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i, "index.html has an inline script");
   assert.doesNotMatch(read("styles.css"), /url\(\s*["']?https?:|@import/i, "styles.css loads something from another site");
-  // Every fetch goes to a path on the same site (data files, icons, the local server's /api).
+  // Every fetch goes to a path on the same site (data files, icons, samples).
   for (const [file, src] of Object.entries(scripts)) {
     for (const m of src.matchAll(/\b(?:fetch|api)\(\s*([`"'])([^`"']*)/g)) {
       assert.doesNotMatch(m[2], /^(https?:)?\/\//i, `${file} fetches ${m[2]}`);

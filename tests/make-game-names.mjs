@@ -9,9 +9,8 @@
 //   node tests/make-game-names.mjs                  # newest profile on this PC (see below)
 //   node tests/make-game-names.mjs path/to/profile.json
 //
-// Without a path it uses the newest of: the profiles the plugin saves on this PC
-// (%USERPROFILE%\.runelite\osrs-taskmaster\*.json, written by Copy my profile and on login) and
-// profiles synced to the local server (server/data/profiles).
+// Without a path it uses the newest of the profiles the plugin saves on this PC
+// (%USERPROFILE%\.runelite\osrs-taskmaster\*.json, written by Copy my profile and on login).
 
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -23,7 +22,7 @@ const out = join(root, "tests", "fixtures", "game-names.json");
 
 /** The newest profile file on this PC, or null. */
 export function newestProfile() {
-  const dirs = [join(homedir(), ".runelite", "osrs-taskmaster"), join(root, "server", "data", "profiles")];
+  const dirs = [join(homedir(), ".runelite", "osrs-taskmaster")];
   const files = dirs.flatMap((d) => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith(".json")).map((f) => join(d, f)) : []));
   files.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
   return files[0] ?? null;

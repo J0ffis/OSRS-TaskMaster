@@ -1,14 +1,20 @@
-# Starts the optional OSRS TaskMaster local server: the website plus the sync API at http://localhost:8787.
-# The RuneLite plugin can send profiles to it automatically (see README.md, "Running the local server").
+# Serves the website (the web/ folder) on this PC for development, as plain files the way GitHub
+# Pages does. Paste a profile there, or open an upload link if the local upload service is
+# running (Test Auto-Upload.bat -NoRuneLite, or `npm run dev` in sync/). Ctrl+C stops it.
 #
-#   .\scripts\Start-LocalServer.ps1              # http://localhost:8787
+#   .\scripts\Start-LocalServer.ps1              # http://127.0.0.1:8787/
 #   .\scripts\Start-LocalServer.ps1 -Port 8788   # another port, e.g. if 8787 is in use
-#                                                # (then change the plugin's server address to match)
+#                                                # (the local upload service only accepts pages
+#                                                # from 8787 and 8790, so upload links won't load)
+#
+# It used to run server/Server.java, which the plugin sent profiles to; Automatic upload replaced
+# that. Needs Node.js (the same private copy Test Auto-Upload.bat uses, or one on PATH).
+# Keep this file ASCII-only: Windows PowerShell 5.1 misreads other characters in scripts without a BOM.
 param(
   [int]$Port = 8787
 )
-$Root = Split-Path -Parent $PSScriptRoot
-$jdk = Join-Path $env:LOCALAPPDATA "Programs\jdk17\bin\java.exe"
-if (-not (Test-Path $jdk)) { $jdk = "java" }
-$server = Join-Path $Root "server"
-& $jdk "-Droot=$server" "-Dport=$Port" (Join-Path $server "Server.java")
+$ErrorActionPreference = "Stop"
+$node = Join-Path $env:LOCALAPPDATA "Programs\node\node.exe"
+if (-not (Test-Path $node)) { $node = (Get-Command node -ErrorAction SilentlyContinue).Source }
+if (-not $node) { throw "Node.js wasn't found. Install it from https://nodejs.org/, or run Test Auto-Upload.bat once (it can download a private copy)." }
+& $node (Join-Path $PSScriptRoot "serve-website.mjs") $Port
