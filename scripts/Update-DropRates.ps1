@@ -36,7 +36,7 @@ $path = Join-Path $root 'web\data\drop-rates.json'
 # The newest profile the plugin saved (on login, and with Copy my profile).
 if (-not $Profile) {
   $Profile = @(
-    Get-ChildItem (Join-Path $env:USERPROFILE '.runelite\osrs-taskmaster') -Filter *.json -ErrorAction SilentlyContinue
+    Get-ChildItem @((Join-Path $env:USERPROFILE '.runelite\plugin-data\TaskMaster'), (Join-Path $env:USERPROFILE '.runelite\osrs-taskmaster')) -Filter *.json -ErrorAction SilentlyContinue
   ) | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
 }
 if (-not $Profile -or -not (Test-Path $Profile)) { throw "No profile found. In RuneLite, open the OSRS TaskMaster panel and click Copy my profile once, or pass -Profile." }

@@ -14,12 +14,12 @@ public class UploadKeyTest
 	@Test
 	public void profileIdMatchesTheService()
 	{
-		assertEquals("SnzwYtpBOxX42FHVr3504k", TaskMasterPlugin.deriveId(KEY));
+		assertEquals("SnzwYtpBOxX42FHVr3504k", UploadKeys.deriveId(KEY));
 	}
 
 	@Test
 	public void editTokenMatchesTheService()
 	{
-		assertEquals("LFWnxFR5JOGW5lCj8gRWwfVTp8sfJ-g6", TaskMasterPlugin.deriveEditToken(KEY));
+		assertEquals("LFWnxFR5JOGW5lCj8gRWwfVTp8sfJ-g6", UploadKeys.deriveEditToken(KEY));
 	}
 }

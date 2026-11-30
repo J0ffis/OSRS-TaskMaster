@@ -6,6 +6,11 @@ const LOCAL = ["127.0.0.1", "localhost"].includes(globalThis.location?.hostname)
 
 export const SYNC_API = LOCAL ? "http://127.0.0.1:8789" : "https://osrs-taskmaster-sync.j0ffis.workers.dev";
 
+// Where a visitor reports a public profile that isn't theirs (the service can't check that a
+// profile belongs to the name on it, so a report is how one is removed: see sync/README.md,
+// "Removing a public profile"). Change it here when there is a domain and a contact address.
+export const REPORT_URL = "https://github.com/J0ffis/OSRS-TaskMaster/issues/new";
+
 // The go-live switch for Automatic upload, shared with UPLOAD_LIVE in the plugin's
 // TaskMasterConfig.java. Flip both with scripts\Set-UploadLive.ps1 (tests/upload-switch.test.mjs
 // fails if they differ). While false, the live site doesn't mention Automatic upload; the local

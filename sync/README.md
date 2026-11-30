@@ -110,8 +110,27 @@ local runtime) at their exact versions (`allowScripts`, newer npm). After updati
 npm lists any new versions; approve them with `npm install-scripts approve esbuild workerd`.
 
 Pages opened from this PC (`127.0.0.1`/`localhost`) use the local service automatically
-(`web/config.js`). To test the plugin against it, set the plugin's **Upload server** setting to
+(`web/config.js`). To test the plugin against it, use `Test Auto-Upload.bat`: the plugin's upload
+address is fixed, and only RuneLite's developer mode (which that launcher uses) can point it at
 `http://127.0.0.1:8789`.
+
+## Removing a public profile
+
+The service can't check that a profile belongs to the name on it (anyone can upload under any
+name), so every public page says it is unverified and links to **Report this profile**
+(`REPORT_URL` in `web/config.js`). When a report comes in, take the profile off by hand:
+
+```powershell
+cd sync
+npm run remove-public -- "Zezima"            # off the public name lookup; the owner's private links keep working
+npm run remove-public -- "Zezima" --delete   # delete the profile, goals and picks as well
+```
+
+It acts on the deployed database (it needs `npx wrangler login` first). Add `--local` to try it
+on the local test database. It prints the profiles it found for that name before it changes
+anything, and only accepts a real player name (`scripts/remove-public.mjs`;
+`test/api.test.mjs` runs it against a scratch database). Reply to the report when it's done. The
+real owner can then claim the name by switching **Show my profile publicly** on.
 
 ## Go live (one-time)
 

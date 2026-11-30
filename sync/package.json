@@ -8,6 +8,7 @@
     "db:local": "wrangler d1 execute taskmaster --local --file=schema.sql",
     "db:remote": "wrangler d1 execute taskmaster --remote --file=schema.sql",
     "deploy": "wrangler deploy",
+    "remove-public": "node scripts/remove-public.mjs",
     "test": "node --test \"test/*.test.mjs\"",
     "test:local": "node test/with-service.mjs"
   },

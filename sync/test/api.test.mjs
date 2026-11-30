@@ -3,6 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const BASE = process.env.SYNC_URL ?? "http://127.0.0.1:8789";
 const SITE = "https://j0ffis.github.io";
@@ -350,6 +353,34 @@ test("picks: a log row's time estimate (Fastest logs first) reaches the panel, t
   const got = (await api("GET", `/v1/picks/${id}`)).data.picks.tiers.Medium;
   assert.deepEqual(got.map((p) => p.est), ["~12 h", null, null, "x".repeat(20)]);
   assert.deepEqual(got.map((p) => p.id), ["a", "b", "c", "d"], "order is kept: the panel shows them as the website sent them");
+});
+
+// The by-hand removal of a reported public profile (scripts/remove-public.mjs). It needs the
+// scratch database's folder, which only `npm run test:local` knows (SYNC_STATE).
+const removePublic = (name, ...flags) => spawnSync(process.execPath,
+  [join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "remove-public.mjs"), name, "--local", "--persist-to", process.env.SYNC_STATE, ...flags],
+  { encoding: "utf8", env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
+
+test("removing a public profile by hand: off the name lookup, private link still works; --delete removes it", { skip: !process.env.SYNC_STATE && "needs npm run test:local" }, async () => {
+  const key = newKey(), name = uniq(), { id } = await ids(key);
+  assert.equal((await api("PUT", "/v1/profile", { key, body: { profile: profile(name), public: true, account: "reported" } })).status, 200);
+  assert.equal((await api("GET", `/v1/public/${name}`)).status, 200, "public before the report");
+
+  const hidden = removePublic(name);
+  assert.equal(hidden.status, 0, hidden.stderr);
+  assert.equal((await api("GET", `/v1/public/${name}`)).status, 404, "gone from the name lookup");
+  const kept = await api("GET", `/v1/profile/${id}`);
+  assert.equal(kept.status, 200, "the owner's private link still works");
+  assert.equal(kept.data.public, false);
+
+  const gone = removePublic(name, "--delete");
+  assert.equal(gone.status, 0, gone.stderr);
+  assert.equal((await api("GET", `/v1/profile/${id}`)).status, 404, "--delete removes the profile itself");
+});
+
+test("removing a public profile by hand refuses anything that isn't a player name", () => {
+  const r = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "remove-public.mjs"), "x'; DROP TABLE profiles; --"], { encoding: "utf8" });
+  assert.equal(r.status, 2, "usage error, nothing run");
 });
 
 // Last on purpose: it uses up this PC's name lookups for a minute. (Running `npm test` again

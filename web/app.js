@@ -13,7 +13,9 @@ import {
 } from "./recommender.js";
 import { SKILLS, DIARIES, CA_TIERS } from "./knowledge-base.js";
 import { loadGameIcons, spriteUrl, itemUrl, iconImg, skullHTML, helmHTML } from "./game-icons.js";
-import { SYNC_API, UPLOAD_LIVE } from "./config.js";
+import { SYNC_API, UPLOAD_LIVE, REPORT_URL } from "./config.js";
+import { cleanServerText } from "./server-text.js";
+import { addressFor } from "./address.js";
 import { saveQueue } from "./save-queue.js";
 // Data guards (tests/guards.test.mjs): values a profile can't really have.
 import { profileIssues } from "./recommender.js";
@@ -147,7 +149,9 @@ async function syncApi(path, opts) {
   try { r = await fetch(SYNC_API + path, opts); } catch { throw Object.assign(new Error("offline"), { status: 0, sync: true }); }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(data.error ?? r.statusText), { status: r.status, sync: true });
-  return data;
+  // Anyone can upload anything under their own key, and other people see it (public profiles,
+  // share links): markup characters are removed from every string before the page uses it.
+  return cleanServerText(data);
 }
 
 // View only: opened without the edit token, or the owner previewing what visitors see.
@@ -242,15 +246,12 @@ async function load(name, opts = {}) {
     state.excluded.clear();
   }
   state.picks = [];
-  if (source.kind === "sync") {
-    links.put({ id: source.id, edit: source.edit, name });
-    // The address bar keeps only the view-only part, so copying it never shares goal editing.
-    history.replaceState(null, "", `#id=${source.id}`);
-  } else if (name !== SAMPLE) {
-    history.replaceState(null, "", `#${encodeURIComponent(name)}`);
-  } else {
-    history.replaceState(null, "", `#sample=${state.sampleType}`);
-  }
+  if (source.kind === "sync") links.put({ id: source.id, edit: source.edit, name });
+  // The address bar keeps only what finds the profile again, never the edit token (so copying it
+  // never shares goal editing). A public profile opened by name keeps that name: see address.js.
+  // (A refresh opens it by id, and says whether the address was a name: opts.byName.)
+  state.addressByName = opts.byName ?? !opts.id;
+  history.replaceState(null, "", addressFor({ source, name, sampleType: state.sampleType, byName: state.addressByName }));
   if (name !== SAMPLE) localStorage.setItem("tm.last", name);
   if (source.kind === "local" || source.kind === "sync") lastSource.set(name, source.kind);
   refreshKnown();
@@ -385,7 +386,7 @@ document.addEventListener("visibilitychange", () => {
     // Same link as before: keep the edit token, how the page was opened, and the owner's preview of
     // the visitor view (otherwise the owner's page would claim it came from a share link).
     const { id, edit, ownerViaShare } = state.source;
-    load(state.name, { id, edit, ownerViaShare, viewAsVisitor: state.viewAsVisitor, refresh: true });
+    load(state.name, { id, edit, ownerViaShare, viewAsVisitor: state.viewAsVisitor, refresh: true, byName: state.addressByName });
   }
 });
 
@@ -650,6 +651,7 @@ function renderSummary() {
       ${showcaseChipsHTML()}
       ${sampleTypeHTML()}
       <div class="muted">${esc(p.accountType ?? "")} · Combat ${esc(p.combatLevel ?? "?")} · ${state.name === SAMPLE ? "Sample data" : `${state.source.kind === "sync" ? "Uploaded" : "Synced"} <span class="${age > 864e5 ? "stale" : ""}">${ago}</span>`}${isReadOnly() ? ` · <span class="viewonly" title="Opened from a share link or public profile: you can see the suggestions but not change the goals">View only</span>` : ""}${ownerToggleHTML()}</div>
+      ${publicNoteHTML()}
       ${isReadOnly() ? "" : `<div class="manualrow">
         <button type="button" id="manualbtn" class="toggle" aria-pressed="${state.manualMode}" title="Haven't ${state.source.kind === "sync" ? "uploaded" : "synced"} since playing? Turn this on to tick off quests, diary tiers and combat achievements here. Marks stay in this browser until your profile shows them done.">Mark progress by hand</button>
         <button type="button" id="showcaseedit" class="toggle showcaseedit" title="Show off a favourite item or pet, boss, quest and skill next to your name. All optional.">${showcaseCount() ? "Edit showcase" : "Showcase"}</button>
@@ -763,6 +765,17 @@ const stat = (v, l) => `<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span>
  * your own share link in your own browser shows your owner view (this browser has your edit
  * token), so the page says so here rather than looking like the link didn't work.
  */
+/**
+ * A public profile seen by a visitor (not the owner): the service can't check that a profile
+ * belongs to the name on it, so the page says so, and says where to report one that isn't theirs.
+ */
+function publicNoteHTML() {
+  const s = state.source;
+  if (s?.kind !== "sync" || !s.public || !isReadOnly()) return "";
+  return `<p class="publicnote muted small" role="note">Public profile, uploaded by a player. The name isn't verified: anyone can upload under any name. `
+    + `<a href="${esc(REPORT_URL)}" target="_blank" rel="noopener noreferrer">Report this profile</a></p>`;
+}
+
 function ownerToggleHTML() {
   const s = state.source;
   if (s?.kind !== "sync" || !s.edit) return "";

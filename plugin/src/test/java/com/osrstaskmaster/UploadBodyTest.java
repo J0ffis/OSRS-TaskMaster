@@ -20,25 +20,36 @@ public class UploadBodyTest
 		Map<String, Object> profile = new LinkedHashMap<>();
 		profile.put("player", java.util.Collections.singletonMap("name", "Zezima \"Z\""));
 		profile.put("questPoints", 300);
-		String body = TaskMasterPlugin.uploadBody(gson, gson.toJson(profile), true, -1234567890123L);
+		String body = UploadWire.body(gson, gson.toJson(profile), true, -1234567890123L);
 		// The same as building the whole body as one object.
 		Map<String, Object> whole = new LinkedHashMap<>();
 		whole.put("profile", profile);
 		whole.put("public", true);
-		whole.put("account", "-1234567890123");
+		whole.put("account", UploadKeys.accountTag(-1234567890123L));
 		assertEquals(new JsonParser().parse(gson.toJson(whole)), new JsonParser().parse(body));
 		JsonObject parsed = new JsonParser().parse(body).getAsJsonObject();
 		assertEquals("Zezima \"Z\"", parsed.getAsJsonObject("profile").getAsJsonObject("player").get("name").getAsString());
-		assertEquals("the account goes as text", "-1234567890123", parsed.get("account").getAsString());
-		assertFalse(new JsonParser().parse(TaskMasterPlugin.uploadBody(gson, "{}", false, 1)).getAsJsonObject().get("public").getAsBoolean());
+		assertEquals("the account goes as a one-way tag", UploadKeys.accountTag(-1234567890123L), parsed.get("account").getAsString());
+		assertFalse("never the raw account hash", body.contains("1234567890123"));
+		JsonObject priv = new JsonParser().parse(UploadWire.body(gson, "{}", false, 1)).getAsJsonObject();
+		assertFalse(priv.get("public").getAsBoolean());
+		assertFalse("a private upload carries no account at all", priv.has("account"));
+	}
+
+	@Test
+	public void theAccountTagIsStableAndDiffersPerAccount()
+	{
+		assertEquals(UploadKeys.accountTag(42), UploadKeys.accountTag(42));
+		assertFalse(UploadKeys.accountTag(42).equals(UploadKeys.accountTag(43)));
+		assertFalse(UploadKeys.accountTag(42).contains("42"));
 	}
 
 	@Test
 	public void thePluginsOwnChatLinesAreNotGameMessages()
 	{
-		assertTrue(TaskMasterPlugin.isOwnChatLine("TaskMaster: Suggestion completed: Fossil Island Notes collection log"));
-		assertFalse(TaskMasterPlugin.isOwnChatLine("New item added to your collection log: Tanzanite fang"));
-		assertFalse(TaskMasterPlugin.isOwnChatLine("Congratulations, you've just advanced your Slayer level."));
-		assertFalse(TaskMasterPlugin.isOwnChatLine(null));
+		assertTrue(CompletionAlerts.isOwnChatLine("TaskMaster: Suggestion completed: Fossil Island Notes collection log"));
+		assertFalse(CompletionAlerts.isOwnChatLine("New item added to your collection log: Tanzanite fang"));
+		assertFalse(CompletionAlerts.isOwnChatLine("Congratulations, you've just advanced your Slayer level."));
+		assertFalse(CompletionAlerts.isOwnChatLine(null));
 	}
 }
