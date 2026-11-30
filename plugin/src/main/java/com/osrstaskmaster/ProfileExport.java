@@ -3,7 +3,9 @@ package com.osrstaskmaster;
 import com.google.gson.Gson;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
-import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
 import javax.inject.Inject;
@@ -11,6 +13,7 @@ import javax.inject.Singleton;
 import javax.swing.SwingUtilities;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.client.util.Filepath;
 
 /** The copy and paste route: the profile on the clipboard, and its saved file. Client thread. */
 @Singleton
@@ -20,6 +23,7 @@ class ProfileExport
 	@Inject private Gson gson;
 	@Inject private ScheduledExecutorService executor;
 	@Inject private ProfileReader reader;
+	@Inject private ProfileFiles files;
 
 	private TaskMasterPanel panel;
 
@@ -41,7 +45,7 @@ class ProfileExport
 		executor.execute(() ->
 		{
 			String json = gson.toJson(snap);
-			ProfileFiles.write(json, name);
+			files.write(json, name);
 			SwingUtilities.invokeLater(() ->
 			{
 				try
@@ -51,30 +55,62 @@ class ProfileExport
 				}
 				catch (IllegalStateException ex)
 				{
-					panel.setStatus("Couldn't use the clipboard. Use Show profile file and load that file on the website instead.", false);
+					panel.setStatus("Couldn't use the clipboard. Use Save profile as and load that file on the website instead.", false);
 				}
 			});
 		});
 	}
 
 	/**
-	 * "Show profile file": tells the player where the file is and copies that folder's path. (It
-	 * doesn't open the folder: RuneLite plugins can't use LinkBrowser.open.)
+	 * "Save profile as...": the player picks where to save a copy of their profile (the chooser
+	 * starts in the plugin's own folder, where the latest profile is kept up to date), to load on
+	 * the website. RuneLite's {@link Filepath.Chooser} limits the plugin to the file they pick.
+	 * Client thread.
 	 */
-	void showFolder()
+	void saveAs()
 	{
-		String path = new File(ProfileFiles.dir().getAbsolutePath()).getPath();
-		SwingUtilities.invokeLater(() ->
+		Map<String, Object> snap = reader.snapshot();
+		if (snap == null)
 		{
-			try
+			panel.setStatus(client.getGameState() == GameState.LOGGED_IN ? reader.notReadyText() : "Log in first, then save your profile.", false);
+			return;
+		}
+		String name = ProfileFiles.nameOf(snap);
+		executor.execute(() ->
+		{
+			byte[] data = gson.toJson(snap).getBytes(StandardCharsets.UTF_8);
+			SwingUtilities.invokeLater(() ->
 			{
-				Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(path), null);
-				panel.setStatus("Your profile file is in " + path + " (path copied). Open it there, or load the file on the website.", true);
-			}
-			catch (IllegalStateException ex)
-			{
-				panel.setStatus("Your profile file is in " + path + ". Open it there, or load the file on the website.", true);
-			}
+				Filepath.Chooser chooser = new Filepath.Chooser()
+					.setIsSave()
+					.setAcceptsFiles()
+					.setDialogTitle("Save your OSRS TaskMaster profile")
+					.addExtensionFilter("JSON files", "json")
+					.setDefaultExtension("json")
+					.setFileName(ProfileFiles.fileNameFor(name));
+				if (files.dir() != null)
+				{
+					chooser.setCurrentDirectory(files.dir());
+				}
+				List<Filepath> picked = chooser.showDialog(panel);
+				if (picked == null || picked.isEmpty())
+				{
+					return; // cancelled
+				}
+				Filepath target = picked.get(0);
+				executor.execute(() ->
+				{
+					try
+					{
+						target.write(data);
+						panel.setStatus("Saved to " + target + ". Load that file on the website.", true);
+					}
+					catch (IOException ex)
+					{
+						panel.setStatus("Couldn't save the file there: " + ex.getMessage(), false);
+					}
+				});
+			});
 		});
 	}
 }

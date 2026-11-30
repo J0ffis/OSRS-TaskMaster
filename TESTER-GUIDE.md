@@ -60,7 +60,7 @@ isn't live for everyone yet, which is why it only works through **Test Auto-Uplo
 5. Go to the website and press **Ctrl+V**. Your suggestions appear straight away.
 
 **What it looks like:** the panel has **Open website**, **Copy my profile** and, further down,
-**Show profile file**, with a short *How to use* note. There's no suggestions list in the panel in
+**Save profile as...**, with a short *How to use* note. There's no suggestions list in the panel in
 this mode. On the website, your name shows *Synced … ago*: that's when you last copied your
 profile. For fresh suggestions later, click **Copy my profile** again, then on the website
 **Update profile** → **Ctrl+V**.

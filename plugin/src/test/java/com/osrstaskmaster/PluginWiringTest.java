@@ -45,7 +45,7 @@ public class PluginWiringTest
 		for (Class<?> ours : new Class<?>[]{
 			TaskMasterPlugin.class, UploadService.class, AccountActions.class, ProfileExport.class,
 			ProfileReader.class, CompletionAlerts.class, CollectionLog.class, SlayerRewards.class,
-			UploadSettings.class, UploadKeyStore.class, UploadApi.class, PanelIcons.class})
+			UploadSettings.class, UploadKeyStore.class, ProfileFiles.class, UploadApi.class, PanelIcons.class})
 		{
 			assertNotNull(ours.getSimpleName(), injector.getBinding(ours));
 		}

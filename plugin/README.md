@@ -30,8 +30,8 @@ uploaded.
 
 **Never read:** your bank, inventory, equipment or anything about your wealth.
 
-The latest profile is also saved on your PC in `.runelite/osrs-taskmaster/<name>.json`
-(**Show profile file** in the panel tells you where it is and copies that folder's path), so you can load the file on the website instead of pasting.
+The latest profile is also saved on your PC in `.runelite/plugin-data/TaskMaster/<name>.json`
+(**Save profile as...** in the panel saves a copy wherever you choose), so you can load the file on the website instead of pasting.
 
 ## Automatic upload (optional, not live yet)
 

@@ -56,7 +56,7 @@ reads your client                          keeps your profile in this browser
 
 1. The plugin reads your progress from the game client's memory and the game cache.
 2. **Copy my profile** puts it on your clipboard and saves a copy in
-   `%USERPROFILE%\.runelite\osrs-taskmaster\<name>.json`.
+   `%USERPROFILE%\.runelite\plugin-data\TaskMaster\<name>.json`.
 3. The website turns it into suggestions. It runs entirely in your browser; your profile and
    goals live in `localStorage`.
 4. With **Automatic upload** on (testing only for now: see [Testing it](#testing-it)), the
@@ -218,7 +218,7 @@ One command brings the website's game data up to date:
 
 Log in once with the plugin first, so its saved profile and RuneLite's game cache are current.
 It then refreshes, in order: the game names in `tests/fixtures/game-names.json` (read from the
-newest profile the plugin saved in `%USERPROFILE%\.runelite\osrs-taskmaster`), the game icons
+newest profile the plugin saved in `%USERPROFILE%\.runelite\plugin-data\TaskMaster`), the game icons
 (below), the drop rates for new items (below), the requirements of new quests (below), and runs
 the checks and tests. At the end it says **Nothing new** (nothing to commit) or lists what
 changed; review that, commit and push to `main` to republish the website.

@@ -7,6 +7,7 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import net.runelite.client.util.Filepath;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -22,12 +23,17 @@ public class ProfileFileTest
 		return s.getBytes(StandardCharsets.UTF_8);
 	}
 
+	/** The plugin gets its folder from RuneLite; a test makes one the same way RuneLite does. */
+	private Filepath folder()
+	{
+		return Filepath.Unchecked.getRooted(dir.getRoot().toPath());
+	}
+
 	@Test
 	public void writesANewFile() throws Exception
 	{
-		Path file = dir.getRoot().toPath().resolve("Zezima.json");
-		ProfileFiles.writeAtomically(file, bytes("{\"a\":1}"));
-		assertArrayEquals(bytes("{\"a\":1}"), Files.readAllBytes(file));
+		ProfileFiles.writeAtomically(folder(), "Zezima.json", bytes("{\"a\":1}"));
+		assertArrayEquals(bytes("{\"a\":1}"), Files.readAllBytes(dir.getRoot().toPath().resolve("Zezima.json")));
 	}
 
 	@Test
@@ -35,7 +41,7 @@ public class ProfileFileTest
 	{
 		Path file = dir.getRoot().toPath().resolve("Zezima.json");
 		Files.write(file, bytes("old, longer than the new one"));
-		ProfileFiles.writeAtomically(file, bytes("new"));
+		ProfileFiles.writeAtomically(folder(), "Zezima.json", bytes("new"));
 		assertArrayEquals(bytes("new"), Files.readAllBytes(file));
 		File[] left = dir.getRoot().listFiles();
 		assertEquals("only the profile file is left", 1, left.length);
@@ -51,14 +57,29 @@ public class ProfileFileTest
 		Files.createDirectories(blocked.resolve("inside"));
 		try
 		{
-			ProfileFiles.writeAtomically(blocked, bytes("new"));
+			ProfileFiles.writeAtomically(folder(), "blocked.json", bytes("new"));
 		}
 		catch (java.io.IOException expected)
 		{
-			// what writeFile logs
+			// what write() logs
 		}
 		assertArrayEquals(bytes("old"), Files.readAllBytes(file));
 		assertTrue("the folder is untouched", Files.isDirectory(blocked.resolve("inside")));
 		assertEquals("no temp file left behind", 2, dir.getRoot().listFiles().length);
+	}
+
+	@Test
+	public void theFileNameKeepsOnlySafeCharacters()
+	{
+		assertEquals("Zezima.json", ProfileFiles.fileNameFor("Zezima"));
+		assertEquals("A B_c-d.json", ProfileFiles.fileNameFor("A B_c-d"));
+		assertEquals("a_b__.json", ProfileFiles.fileNameFor("a/b\\."));
+		assertEquals("profile.json", ProfileFiles.fileNameFor(null));
+	}
+
+	@Test
+	public void withoutAFolderNothingIsSavedAndNothingFails()
+	{
+		new ProfileFiles().write("{}", "Zezima"); // no init(): the plugin folder couldn't be made
 	}
 }

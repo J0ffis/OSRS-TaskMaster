@@ -2,6 +2,7 @@ package com.osrstaskmaster;
 
 import com.google.inject.Provides;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.util.Map;
 import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
@@ -37,12 +38,16 @@ import net.runelite.client.util.Text;
  * <p>Builds a snapshot of the player's progress ({@link SnapshotCollector}), adds what can only be
  * seen at certain moments (collection log items, kill counts from chat; kept in
  * {@link ProgressStore}), and hands it to the player: copied to the clipboard, saved to
- * {@code .runelite/osrs-taskmaster/<name>.json} and, only if the player switches on Automatic
+ * {@code .runelite/plugin-data/TaskMaster/<name>.json} and, only if the player switches on Automatic
  * upload, sent to the upload service (sync/). Never reads the bank, inventory or equipment.
  */
 @Slf4j
 @PluginDescriptor(
 	name = "OSRS TaskMaster",
+	// The plugin's own folder (getPluginDirectory) is named after internalName and must never change.
+	// legacyDataDirectory: RuneLite moves the folder older versions made in .runelite/ into it.
+	internalName = "TaskMaster",
+	legacyDataDirectory = "osrs-taskmaster",
 	description = "Suggests what to grind next from your own progress, on the OSRS TaskMaster website",
 	tags = {"goals", "planner", "collection", "combat achievements", "diary", "quests"}
 )
@@ -64,6 +69,7 @@ public class TaskMasterPlugin extends Plugin
 	@Inject private UploadService upload;
 	@Inject private AccountActions accountActions;
 	@Inject private ProfileExport export;
+	@Inject private ProfileFiles files;
 	@Inject private PanelIcons icons;
 	@Inject private CompletionOverlay completionOverlay;
 
@@ -90,6 +96,14 @@ public class TaskMasterPlugin extends Plugin
 	protected void startUp()
 	{
 		settings.start();
+		try
+		{
+			files.init(getPluginDirectory());
+		}
+		catch (IOException ex)
+		{
+			log.warn("OSRS TaskMaster: could not open the plugin folder; the profile file will not be saved", ex);
+		}
 		alerts.init(reader::snapshot, upload::session, progress ->
 		{
 			if (panel != null)
@@ -101,7 +115,7 @@ public class TaskMasterPlugin extends Plugin
 		{
 			@Override public void copyProfile() { clientThread.invokeLater(export::copyProfile); }
 			@Override public void openWebsite() { clientThread.invokeLater(accountActions::openWebsite); }
-			@Override public void openFolder() { export.showFolder(); }
+			@Override public void saveProfileAs() { clientThread.invokeLater(export::saveAs); }
 			@Override public void copyShareLink() { clientThread.invokeLater(accountActions::copyShareLink); }
 			@Override public void deleteUploaded() { clientThread.invokeLater(accountActions::deleteUploadedData); }
 			@Override public void resetLinks() { clientThread.invokeLater(accountActions::resetLinks); }

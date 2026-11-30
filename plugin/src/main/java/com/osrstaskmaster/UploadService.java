@@ -45,6 +45,7 @@ class UploadService
 	@Inject private UploadKeyStore keys;
 	@Inject private UploadApi api;
 	@Inject private ProfileReader reader;
+	@Inject private ProfileFiles files;
 	@Inject private CompletionAlerts alerts;
 
 	private TaskMasterPanel panel;
@@ -200,7 +201,7 @@ class UploadService
 				{
 					log.debug("OSRS TaskMaster: profile JSON ({} KB) made in {} ms", json.length() / 1024, (System.nanoTime() - started) / 1_000_000);
 				}
-				ProfileFiles.write(json, name);
+				files.write(json, name);
 				if (apply)
 				{
 					clientThread.invokeLater(() ->

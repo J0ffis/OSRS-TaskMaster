@@ -34,7 +34,7 @@ import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
 
 /**
- * The sidebar panel: Copy my profile, Open website and Show profile file buttons, plus a status
+ * The sidebar panel: Copy my profile, Open website and Save profile as buttons, plus a status
  * line. It holds no logic of its own; the buttons call back into {@link TaskMasterPlugin}.
  */
 @SuppressWarnings("serial") // a Swing panel: never serialized
@@ -44,7 +44,7 @@ class TaskMasterPanel extends PluginPanel
 	{
 		void copyProfile();
 		void openWebsite();
-		void openFolder();
+		void saveProfileAs();
 		void copyShareLink();
 		void deleteUploaded();
 		/** New links for this account: every old link (yours and shared ones) stops working. */
@@ -193,9 +193,9 @@ class TaskMasterPanel extends PluginPanel
 		help.setForeground(Color.LIGHT_GRAY);
 		help.setBorder(BorderFactory.createEmptyBorder(12, 0, 8, 0));
 
-		JButton folder = new JButton("Show profile file");
-		folder.setToolTipText("Open the folder with your saved profile file");
-		folder.addActionListener(e -> actions.openFolder());
+		JButton folder = new JButton("Save profile as...");
+		folder.setToolTipText("Save a copy of your profile as a file, to load on the website");
+		folder.addActionListener(e -> actions.saveProfileAs());
 		deleteButton.setToolTipText("Delete your profile and goals from the OSRS TaskMaster server and turn Automatic upload off");
 		deleteButton.addActionListener(e ->
 		{
