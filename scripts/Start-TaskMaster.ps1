@@ -19,7 +19,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Website = "https://j0ffis.github.io/OSRS-TaskMaster/"
+$Website = "https://tasks.taskmasterhq.app/"
 $Root = Split-Path -Parent $PSScriptRoot
 $PluginDir = Join-Path $Root "plugin"
 $JdkDir = Join-Path $env:LOCALAPPDATA "Programs\jdk17"

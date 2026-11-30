@@ -15,7 +15,7 @@ public interface TaskMasterConfig extends Config
 {
 	String GROUP = "osrstaskmaster";
 	/** The website the panel opens and links to. Fixed, like the upload service (not a setting). */
-	String DEFAULT_WEBSITE = "https://j0ffis.github.io/OSRS-TaskMaster/";
+	String DEFAULT_WEBSITE = "https://tasks.taskmasterhq.app/";
 	/** The OSRS TaskMaster upload service (sync/ in the project). Set when it's deployed. */
 	String DEFAULT_UPLOAD_SERVER = "https://osrs-taskmaster-sync.j0ffis.workers.dev";
 
