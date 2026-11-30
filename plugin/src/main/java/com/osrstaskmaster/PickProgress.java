@@ -110,6 +110,12 @@ final class PickProgress
 				case "clog":
 				case "pet":
 					return obtained(profile, Integer.parseInt(rest));
+				case "clogrank":
+				{
+					JsonObject rankLog = obj(profile, "collectionLog");
+					int need = ClogRanks.itemsFor(rest);
+					return need > 0 && rankLog != null && rankLog.has("obtained") && rankLog.get("obtained").getAsInt() >= need;
+				}
 				case "clogpage":
 				{
 					JsonObject page = obj(obj(obj(profile, "collectionLog"), "pages"), rest);

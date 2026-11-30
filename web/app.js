@@ -7,7 +7,7 @@
 import {
   CATEGORIES, CONTENT_TOGGLES, STYLE_EFFORT, setDropRates, setQuestReqs,
   candidates, lockedContent, pickThree, pickMix, pickChallenge, fastestFirst, HUNT_CATEGORIES, slayerTask,
-  goalProgress, goalTitle, analyse, completions, petInfo, itemIndex, fmt, xpForLevel,
+  goalProgress, goalTitle, analyse, completions, clogRank, petInfo, itemIndex, fmt, xpForLevel,
   applyManual, withinReach, compactProfile, sinceLast, accountKind, missingSections,
   planRoute, hoursRangeText, caTierPlan, isGeneralCa, SHOWCASE_KINDS, showcaseChoices, showcasePicks, showcaseSuggestion, showcaseToShare,
 } from "./recommender.js";
@@ -657,6 +657,7 @@ function renderSummary() {
   const ago = `${durationText(age)} ago`;
   const log = s.collectionLog ?? {};
   const pets = petInfo(s);
+  const rank = clogRank(s);
   const qDone = (s.quests ?? []).filter((q) => q.state === "FINISHED").length;
   const diaryDone = Object.values(s.diaries ?? {}).reduce((n, d) => n + Object.values(d).filter(Boolean).length, 0);
   const diaryTotal = Object.keys(s.diaries ?? {}).length * 4;
@@ -682,7 +683,7 @@ function renderSummary() {
       ${stat(`${s.questPoints ?? 0}`, `Quest pts · ${qDone}/${(s.quests ?? []).length}`)}
       ${stat(`${diaryDone}/${diaryTotal}`, "Diary tiers")}
       ${stat(s.combatAchievements?.points ?? 0, `CA pts · ${a.caRank}`)}
-      ${stat(log.total ? `${log.obtained}/${log.total}` : "—", "Collection log")}
+      ${stat(log.total ? `${log.obtained}/${log.total}` : "—", `Collection log${rank.current ? ` · ${rank.current.name}` : ""}`)}
       ${stat(pets.pets.length ? `${pets.owned}/${pets.pets.length}` : "—", "Pets")}
     </div>
     ${badges.length ? `<div class="badges" aria-label="Milestones reached">${badges.map((b) =>
@@ -1601,7 +1602,10 @@ const TAB_RENDER = {
       return { n, got, total: p.items.length, tab: p.tab, items: p.items };
     }).sort((a, b) => byPageName(a.n, b.n));
     const shown = picks().item;
-    return `<table class="list"><thead><tr><th>Tab</th><th class="num">Slots</th></tr></thead><tbody>${cats}</tbody></table>
+    const rk = clogRank(s);
+    const rankLine = log.total ? `<p class="note">${rk.current ? `Rank: <b>${esc(rk.current.name)}</b>. ` : "No rank yet. "}${rk.next
+      ? `${rk.next.items - log.obtained} more logged items for ${esc(rk.next.name)} (${rk.next.items}).` : "Top rank reached."}</p>` : "";
+    return `${rankLine}<table class="list"><thead><tr><th>Tab</th><th class="num">Slots</th></tr></thead><tbody>${cats}</tbody></table>
       ${pages.length ? `<div class="clogpages">${pages.map((p) => `
         <details class="clogpage" name="clogpage" data-page="${esc(p.n)}" ${state.clogOpen === p.n ? "open" : ""}>
           <summary><span>${esc(pageLabel(p.n))} <span class="muted small">${esc(p.tab)}</span></span>

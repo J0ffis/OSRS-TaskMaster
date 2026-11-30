@@ -298,6 +298,18 @@ export const SOURCE_RULES = {
 export const TAB_MINUTES = { Bosses: 2.5, Raids: 30, Clues: 10, Minigames: 10, Other: 1 };
 // Expected hours at or under these limits count as Quick / Balanced; anything longer is a Long haul.
 export const EFFORT_HOURS = { Quick: 3, Medium: 20 };
+
+/**
+ * Collection log ranks: logged items needed to claim each staff of collection from The Collector.
+ * Source: OSRS Wiki, "Collection log" > Ranks (read 2026-11-30). Gilded is "90% of total slots,
+ * rounded down to the nearest 25" and the wiki's own figure (1,550) doesn't match its current slot
+ * total, so re-check it after a game update.
+ */
+export const CLOG_RANKS = [
+  { name: "Bronze", items: 100 }, { name: "Iron", items: 300 }, { name: "Steel", items: 500 },
+  { name: "Black", items: 700 }, { name: "Mithril", items: 900 }, { name: "Adamant", items: 1000 },
+  { name: "Rune", items: 1100 }, { name: "Dragon", items: 1200 }, { name: "Gilded", items: 1550 },
+];
 // Rough guesses for a collection log item with no drop rate to go on (shop and guaranteed
 // rewards, kill-count ranks), by its effort tier. They order log cards under "Fastest logs first"
 // and are shown there as a rough guess.

@@ -221,6 +221,8 @@ final class LiveProgress
 			{
 				case "clogpage":
 					return clogPageRow(p, rest);
+				case "clogrank":
+					return clogRankRow(p, rest);
 				case "clogfam":
 				{
 					Object page = p.goal == null ? null : p.goal.get("page");
@@ -245,6 +247,24 @@ final class LiveProgress
 		{
 			return p; // a shape this version doesn't know: show it as the website saved it
 		}
+	}
+
+	/** "Reach Iron collection log rank": the game's own logged-items count against the rank's threshold. */
+	private Picks.Pick clogRankRow(Picks.Pick p, String rank)
+	{
+		int need = ClogRanks.itemsFor(rank);
+		JsonObject log = PickProgress.obj(profile, "collectionLog");
+		if (need < 0 || log == null || !log.has("obtained"))
+		{
+			return p;
+		}
+		int got = log.get("obtained").getAsInt();
+		if (got >= need)
+		{
+			return p; // reached: the row drops off anyway
+		}
+		return copy(p, got + "/" + need + " logged items for the " + rank + " staff of collection. "
+			+ (need - got) + " more to go.", (double) got / need);
 	}
 
 	/** "Complete the X log": "5/10 slots. Missing: A, B, C, D and 2 more (plus the pet)." */

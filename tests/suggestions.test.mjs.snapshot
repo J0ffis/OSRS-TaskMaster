@@ -1,13 +1,14 @@
 exports[`full test account, default filters 1`] = `
-790 suggestions (Quick 95, Medium 241, Long 444, Challenge 10)
+791 suggestions (Quick 96, Medium 241, Long 444, Challenge 10)
 
-== Quick: top 15 of 95
+== Quick: top 15 of 96
 Quick     levels    87  Train Crafting to 62  | 61 → 62: 12K XP to go. Under an hour.
 Quick     levels    82  Train Smithing to 70  | 68 → 70: 120K XP to go. Under an hour.
 Quick     levels    67  Train Runecraft to 60  | 55 → 60: 101K XP to go. About 2 hours.
 Quick     levels    60  Train Thieving to 70  | 64 → 70: 329K XP to go. About 1–3 hours.
 Quick     levels    59  Train Sailing to 40  | 34 → 40: 16K XP to go. Under an hour.
 Quick     levels    58  Train Herblore to 70  | 66 → 70: 225K XP to go. Under an hour.
+Quick     clog      54  Reach Mithril collection log rank  | 879/900 logged items for the Mithril staff of collection. 21 more to go.
 Quick     clog      54  Get Zulrah's scales  | From the Zulrah collection log page (Bosses tab).
 Quick     combat    52  Handyman  | Wintertodt: Repair a brazier which has been destroyed by the Wintertodt.
 Quick     combat    52  Cosy  | Wintertodt: Subdue the Wintertodt with four pieces of warm equipment equipped.
@@ -16,7 +17,6 @@ Quick     combat    45  Giant Mole Champion  | Giant Mole: Kill the Giant mole 2
 Quick     combat    45  Wintertodt Champion  | Wintertodt: Subdue the Wintertodt 10 times.
 Quick     combat    42  The Demonic Punching Bag  | Bloodveld: Kill a Bloodveld.
 Quick     combat    42  Obor Novice  | Obor: Open Obor's chest once.
-Quick     combat    42  Master of Buckets  | Tempoross: Extinguish at least 5 fires during a single Tempoross fight.
 
 == Medium: top 15 of 241
 Medium    quests   100  Finish Recipe for Disaster  | Pick up where you left off: you meet its level and quest requirements.
@@ -65,10 +65,10 @@ Challenge clog      23  Complete the Chambers of Xeric log  | 12/23 slots. Missi
 Challenge clog      17  Complete the Tombs of Amascut log  | 11/27 slots. Missing: Masori mask, Masori body, Masori chaps, Lightbearer and 11 more (plus the pet).
 
 == Picks (no shuffle)
-Quick: Train Crafting to 62 / Get Zulrah's scales / Handyman
+Quick: Train Crafting to 62 / Reach Mithril collection log rank / Handyman
 Medium: Finish Recipe for Disaster / Train Construction to 70 / Western Provinces Medium diary
 Long: Varrock Hard diary / Goal: 85 Slayer / Get Tanzanite fang
-Mixed: Train Crafting to 62 / Get Zulrah's scales / Finish Recipe for Disaster / Western Provinces Medium diary / Finish every Easy task at Wintertodt / Goal: 85 Slayer / Hunt Baby Mole
+Mixed: Train Crafting to 62 / Reach Mithril collection log rank / Finish Recipe for Disaster / Western Provinces Medium diary / Finish every Easy task at Wintertodt / Goal: 85 Slayer / Hunt Baby Mole
 Challenge: Complete the Barrows Chests log
 Shuffled once (seed 7919): Finish Recipe for Disaster / Western Provinces Medium diary / Complete the Cyclopes log
 
@@ -114,9 +114,9 @@ Zalcano: Song of the Elves (7)
 `;
 
 exports[`full test account, minigames, Wilderness and clues on 1`] = `
-1130 suggestions (Quick 157, Medium 424, Long 535, Challenge 14)
+1131 suggestions (Quick 158, Medium 424, Long 535, Challenge 14)
 
-== Quick: top 15 of 157
+== Quick: top 15 of 158
 Quick     levels    87  Train Crafting to 62  | 61 → 62: 12K XP to go. Under an hour.
 Quick     levels    82  Train Smithing to 70  | 68 → 70: 120K XP to go. Under an hour.
 Quick     levels    67  Train Runecraft to 60  | 55 → 60: 101K XP to go. About 2 hours.
@@ -124,6 +124,7 @@ Quick     diaries   63  Wilderness Easy diary  | 0 of 4 tiers done. Open the dia
 Quick     levels    60  Train Thieving to 70  | 64 → 70: 329K XP to go. About 1–3 hours.
 Quick     levels    59  Train Sailing to 40  | 34 → 40: 16K XP to go. Under an hour.
 Quick     levels    58  Train Herblore to 70  | 66 → 70: 225K XP to go. Under an hour.
+Quick     clog      54  Reach Mithril collection log rank  | 879/900 logged items for the Mithril staff of collection. 21 more to go.
 Quick     clog      54  Get Zulrah's scales  | From the Zulrah collection log page (Bosses tab).
 Quick     clog      53  Get any missing piece of Black heraldic armour  | 10 still missing from Easy Treasure Trails: Black shield (h1), Black shield (h2), Black helm (h2), Black helm (h3)…
 Quick     clog      53  Get any missing robe  | 11 still missing from Easy Treasure Trails: Blue wizard robe (g), Blue wizard robe (t), Black wizard robe (g), Black wizard robe (t)…
@@ -131,7 +132,6 @@ Quick     combat    52  Handyman  | Wintertodt: Repair a brazier which has been 
 Quick     combat    52  Cosy  | Wintertodt: Subdue the Wintertodt with four pieces of warm equipment equipped.
 Quick     clog      48  Get any missing black piece  | 5 still missing from Easy Treasure Trails: Black platebody (g), Black platelegs (g), Bob's black shirt, Black beret…
 Quick     clog      47  Get any missing piece of Black trimmed armour  | 4 still missing from Easy Treasure Trails: Black full helm (t), Black platebody (t), Black platelegs (t), Black plateskirt (t)
-Quick     clog      47  Get any missing piece of Iron trimmed armour  | 4 still missing from Easy Treasure Trails: Iron platebody (t), Iron platelegs (t), Iron plateskirt (t), Iron kiteshield (t)
 
 == Medium: top 15 of 424
 Medium    quests   100  Finish Recipe for Disaster  | Pick up where you left off: you meet its level and quest requirements.
@@ -184,7 +184,7 @@ Challenge clog     -35  Complete the Elite Treasure Trails (Rare) log  | 15/39 s
 Challenge clog     -48  Complete the Master Treasure Trails (Rare) log  | 17/45 slots. Missing: 3rd Age wand, 3rd Age bow, 3rd Age range top, 3rd Age range legs and 24 more.
 
 == Picks (no shuffle)
-Quick: Train Crafting to 62 / Wilderness Easy diary / Get Zulrah's scales
+Quick: Train Crafting to 62 / Wilderness Easy diary / Reach Mithril collection log rank
 Medium: Finish Recipe for Disaster / Train Construction to 70 / Western Provinces Medium diary
 Long: Varrock Hard diary / Goal: 85 Slayer / Complete the Beginner Treasure Trails log
 Mixed: Train Crafting to 62 / Wilderness Easy diary / Finish Recipe for Disaster / Complete the Fishing Trawler log / Finish every Easy task at Wintertodt / Goal: 85 Slayer / Hunt Baby Mole
@@ -233,7 +233,7 @@ Zalcano: Song of the Elves (7)
 `;
 
 exports[`sample account \"gim\", default filters 1`] = `
-927 suggestions (Quick 83, Medium 276, Long 556, Challenge 12)
+928 suggestions (Quick 83, Medium 276, Long 557, Challenge 12)
 
 == Quick: top 15 of 83
 Quick     levels    56  Train Sailing to 50  | 45 → 50: 37K XP to go. About 2 hours.
@@ -269,7 +269,7 @@ Medium    combat    38  Confident Raider  | Tombs of Amascut: Entry Mode: Comple
 Medium    clog      38  Complete the Shooting Stars log  | 0/2 slots. Missing: Celestial ring (uncharged), Star fragment.
 Medium    clog      38  Get any missing piece of Shayzien armour  | 13 still missing from Shayzien Armour: Shayzien gloves (1), Shayzien boots (1), Shayzien gloves (2), Shayzien boots (2)…
 
-== Long: top 15 of 556
+== Long: top 15 of 557
 Long      clog      57  Get Metamorphic dust  | From the Chambers of Xeric collection log page (Raids tab).
 Long      clog      57  Get Torn prayer scroll  | From the Chambers of Xeric collection log page (Raids tab).
 Long      clog      57  Get Dark relic  | From the Chambers of Xeric collection log page (Raids tab).
@@ -338,7 +338,7 @@ Vorkath: Dragon Slayer II (20)
 `;
 
 exports[`sample account \"hcgim\", default filters 1`] = `
-950 suggestions (Quick 113, Medium 284, Long 541, Challenge 12)
+951 suggestions (Quick 113, Medium 284, Long 542, Challenge 12)
 
 == Quick: top 15 of 113
 Quick     levels    59  Train Hunter to 70  | 68 → 70: 79K XP to go.
@@ -374,7 +374,7 @@ Medium    levels    40  Train Runecraft to 70  | 60 → 70: 441K XP to go. About
 Medium    combat    38  Just Like That  | Barrows: Kill Karil using only damage dealt by special attacks.
 Medium    combat    38  Faithless Crypt Run  | Barrows: Kill all six Barrows Brothers and loot the Barrows chest without ever having more than 0 prayer points.
 
-== Long: top 15 of 541
+== Long: top 15 of 542
 Long      diaries   69  Lumbridge & Draynor Hard diary  | 2 of 4 tiers done. Open the diary in-game for the exact task list.
 Long      diaries   64  Varrock Hard diary  | 2 of 4 tiers done. Open the diary in-game for the exact task list.
 Long      diaries   59  Kourend & Kebos Hard diary  | 2 of 4 tiers done. Open the diary in-game for the exact task list.
@@ -457,7 +457,7 @@ Zalcano: Song of the Elves (9)
 `;
 
 exports[`sample account \"hcim\", default filters 1`] = `
-1011 suggestions (Quick 143, Medium 312, Long 542, Challenge 14)
+1012 suggestions (Quick 143, Medium 313, Long 542, Challenge 14)
 
 == Quick: top 15 of 143
 Quick     levels    70  Train Runecraft to 50  | 40 → 50: 61K XP to go. About 1–2 hours.
@@ -476,7 +476,7 @@ Quick     combat    52  Obor Novice  | Obor: Open Obor's chest once.
 Quick     combat    52  Sleeping Giant  | Obor: Kill Obor whilst he is immobilized.
 Quick     combat    52  Fighting as Intended  | Obor: Kill Obor on a free to play world.
 
-== Medium: top 15 of 312
+== Medium: top 15 of 313
 Medium    diaries   69  Morytania Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
 Medium    levels    62  Train Construction to 60  | 50 → 60: 165K XP to go.
 Medium    clog      62  Complete the Wintertodt log  | 8/10 slots. Missing: Dragon axe (plus the pet).
@@ -578,7 +578,7 @@ Zalcano: Song of the Elves (9)
 `;
 
 exports[`sample account \"iron\", default filters 1`] = `
-945 suggestions (Quick 100, Medium 295, Long 539, Challenge 11)
+946 suggestions (Quick 100, Medium 295, Long 540, Challenge 11)
 
 == Quick: top 15 of 100
 Quick     levels    87  Train Crafting to 62  | 61 → 62: 12K XP to go. Under an hour.
@@ -614,11 +614,12 @@ Medium    quests    53  Finish Tears of Guthix  | Pick up where you left off: yo
 Medium    clog      53  Complete the Shooting Stars log  | 1/2 slots. Missing: Celestial ring (uncharged).
 Medium    clog      52  Complete the Amoxliatl log  | 2/4 slots. Missing: Frozen tear (plus the pet).
 
-== Long: top 15 of 539
+== Long: top 15 of 540
 Long      diaries   64  Varrock Hard diary  | 2 of 4 tiers done. Open the diary in-game for the exact task list.
 Long      goals     60  Goal: 85 Slayer  | Currently 78/85 Slayer.
 Long      diaries   59  Kourend & Kebos Hard diary  | 2 of 4 tiers done. Open the diary in-game for the exact task list.
 Long      clog      52  Complete the Barrows Chests log  | 21/25 slots. Missing: Guthan's platebody, Ahrim's robeskirt, Guthan's warspear, Torag's hammers.
+Long      clog      49  Reach Steel collection log rank  | 376/500 logged items for the Steel staff of collection. 124 more to go.
 Long      clog      48  Complete the Wintertodt log  | 6/10 slots. Missing: Pyromancer garb, Pyromancer robe, Warm gloves (plus the pet).
 Long      goals     45  Goal: Dragon Slayer II  | Currently not started.
 Long      clog      42  Get Guthan's platebody  | From the Barrows Chests collection log page (Bosses tab).
@@ -629,7 +630,6 @@ Long      clog      41  Complete the Tempoross log  | 6/12 slots. Missing: Spiri
 Long      combat    40  Finish every Hard task at Grotesque Guardians  | Tasks: “Grotesque Guardians Adept”, “Prison Break”, “Granite Footwork” and 2 more
 Long      combat    40  Finish every Hard task at K'ril Tsutsaroth  | Tasks: “K'ril Tsutsaroth Adept”, “Yarr No More”, “Demonic Showdown” and 1 more
 Long      combat    40  Finish every Hard task at Amoxliatl  | Tasks: “Amoxliatl Adept”, “Amoxliatl Speed-Trialist”, “Nagua Negation” and 1 more
-Long      combat    40  Finish every Hard task at Royal Titans  | Tasks: “Perfect Royal Titans”, “Royal Titan Speed-Runner”, “Titan Killer” and 1 more
 
 == Challenge: top 11 of 11
 Challenge clog      34  Complete the Champion's Challenge log  | 3/11 slots. Missing: Ghoul champion scroll, Goblin champion scroll, Hobgoblin champion scroll, Imp champion scroll and 4 more.
@@ -695,7 +695,7 @@ Zalcano: Song of the Elves (9)
 `;
 
 exports[`sample account \"main\", default filters 1`] = `
-865 suggestions (Quick 77, Medium 239, Long 542, Challenge 7)
+866 suggestions (Quick 77, Medium 240, Long 542, Challenge 7)
 
 == Quick: top 15 of 77
 Quick     levels    54  Train Sailing to 60  | 55 → 60: 93K XP to go. About 1 hour.
@@ -714,10 +714,11 @@ Quick     clog      32  Get Mokhaiotl waystone  | From the Doom of Mokhaiotl col
 Quick     clog      32  Get Ancient essence  | From the Phantom Muspah collection log page (Bosses tab).
 Quick     clog      32  Get Dark claw  | From the Skotizo collection log page (Bosses tab).
 
-== Medium: top 15 of 239
+== Medium: top 15 of 240
 Medium    quests    83  Finish Desert Treasure II - The Fallen Empire  | Pick up where you left off: you meet its level and quest requirements.
 Medium    levels    55  Train Slayer to 95  | 93 → 95: 1.2M XP to go.
 Medium    clog      55  Complete the Dagannoth Kings log  | 6/10 slots. Missing: Seers ring (plus the pet).
+Medium    clog      53  Reach Steel collection log rank  | 468/500 logged items for the Steel staff of collection. 32 more to go.
 Medium    clog      52  Complete the Brutus log  | 2/4 slots. Missing: Cow slippers (plus the pet).
 Medium    clog      48  Complete the Giant Mole log  | 1/4 slots. Missing: Mole skin, Mole claw (plus the pet).
 Medium    clog      47  Complete the Sarachnis log  | 2/5 slots. Missing: Giant egg sac(full), Pristine spider silk (plus the pet).
@@ -729,7 +730,6 @@ Medium    combat    38  Zulrah Adept  | Zulrah: Kill Zulrah 25 times.
 Medium    clog      38  Complete the Shooting Stars log  | 0/2 slots. Missing: Celestial ring (uncharged), Star fragment.
 Medium    clog      38  Get any missing boots  | 10 still missing from Slayer: Granite boots, Bronze boots, Iron boots, Steel boots…
 Medium    clog      37  Get any missing piece of Shayzien armour  | 11 still missing from Shayzien Armour: Shayzien gloves (1), Shayzien boots (1), Shayzien gloves (2), Shayzien boots (2)…
-Medium    clog      37  Get any missing piece of Chompy bird set  | 15 still missing from Chompy Bird Hunting: Chompy bird hat, Chompy bird hat, Chompy bird hat, Chompy bird hat…
 
 == Long: top 15 of 542
 Long      goals     63  Goal: 99 Slayer  | Currently 93/99 Slayer.
@@ -763,7 +763,7 @@ Medium: Finish Desert Treasure II - The Fallen Empire / Train Slayer to 95 / Com
 Long: Goal: 99 Slayer / Complete the Abyssal Sire log / Kourend & Kebos Elite diary
 Mixed: Train Sailing to 60 / Get any missing Spirit piece / Finish Desert Treasure II - The Fallen Empire / Just Like That / Train Slayer to 95 / Goal: 99 Slayer / Kourend & Kebos Elite diary
 Challenge: Complete the Barrows Chests log
-Shuffled once (seed 7919): Finish Desert Treasure II - The Fallen Empire / Train Slayer to 95 / Complete the Brutus log
+Shuffled once (seed 7919): Finish Desert Treasure II - The Fallen Empire / Reach Steel collection log rank / Train Slayer to 95
 
 == Slayer: Slayer task: 140 Abyssal demons left (Medium)
 
@@ -784,7 +784,7 @@ Vardorvis: Desert Treasure II - The Fallen Empire (17)
 `;
 
 exports[`sample account \"uim\", default filters 1`] = `
-970 suggestions (Quick 122, Medium 297, Long 538, Challenge 13)
+971 suggestions (Quick 122, Medium 297, Long 539, Challenge 13)
 
 == Quick: top 15 of 122
 Quick     levels    66  Train Smithing to 60  | 55 → 60: 96K XP to go. Under an hour.
@@ -820,8 +820,9 @@ Medium    quests    53  Finish The Birds and the Wasps  | Pick up where you left
 Medium    quests    53  Finish The Enchanted Key  | Pick up where you left off: you meet its level and quest requirements.
 Medium    quests    53  Finish The Forsaken Tower  | Pick up where you left off: you meet its level and quest requirements.
 
-== Long: top 15 of 538
+== Long: top 15 of 539
 Long      goals     56  Goal: Hallowed Sepulchre collection log  | Currently 6/16.
+Long      clog      46  Reach Steel collection log rank  | 328/500 logged items for the Steel staff of collection. 172 more to go.
 Long      clog      42  Complete the Amoxliatl log  | 1/4 slots. Missing: Glacial temotli, Pendant of Ates (inert) (plus the pet).
 Long      clog      42  Complete the Prison of Ræun log  | 1/3 slots. Missing: Sunken treasure, Fremennik graceful ornament kit.
 Long      combat    40  Finish every Hard task at K'ril Tsutsaroth  | Tasks: “K'ril Tsutsaroth Adept”, “Yarr No More”, “Demonic Showdown” and 1 more
@@ -835,7 +836,6 @@ Long      clog      36  Get any missing Ahrim's piece  | 4 still missing from Ba
 Long      clog      35  Get any missing Guthan's piece  | 3 still missing from Barrows Chests: Guthan's helm, Guthan's platebody, Guthan's warspear
 Long      clog      35  Get any missing Torag's piece  | 3 still missing from Barrows Chests: Torag's helm, Torag's platelegs, Torag's hammers
 Long      clog      35  Get any missing Verac's piece  | 3 still missing from Barrows Chests: Verac's helm, Verac's plateskirt, Verac's flail
-Long      pets      34  Hunt Tiny tempor  | Drops from Tempoross.
 
 == Challenge: top 13 of 13
 Challenge clog      33  Complete the Barrows Chests log  | 5/25 slots. Missing: Karil's coif, Ahrim's hood, Guthan's helm, Torag's helm and 16 more.
@@ -855,7 +855,7 @@ Challenge clog     -14  Complete the Chambers of Xeric log  | 0/23 slots. Missin
 == Picks (no shuffle)
 Quick: Train Smithing to 60 / Master of Buckets / Get any missing Ancient page
 Medium: Finish Recipe for Disaster / Complete the Tempoross log / Train Farming to 70
-Long: Goal: Hallowed Sepulchre collection log / Complete the Amoxliatl log / Finish every Hard task at K'ril Tsutsaroth
+Long: Goal: Hallowed Sepulchre collection log / Reach Steel collection log rank / Finish every Hard task at K'ril Tsutsaroth
 Mixed: Train Smithing to 60 / Master of Buckets / Finish Recipe for Disaster / Complete the Tempoross log / Western Provinces Medium diary / Goal: Hallowed Sepulchre collection log / Hunt Tiny tempor
 Challenge: Complete the Barrows Chests log
 Shuffled once (seed 7919): Finish Recipe for Disaster / Complete the Tempoross log / Train Farming to 70

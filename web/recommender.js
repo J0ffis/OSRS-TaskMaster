@@ -21,7 +21,7 @@ import {
   PAGE_EFFORT, MONSTER_EFFORT, PROTECTED_ITEMS, CLUE_PAGE_BASE, KC_REWARDS,
   WILDERNESS_PAGES, WILDERNESS_MONSTERS, CONTENT_REQS, SLAYER_BOSSES,
   SLAYER_KILLS_PER_HOUR, SLAYER_DEFAULT_KILLS_PER_HOUR, SLAYER_EFFORT_MINUTES,
-  MINUTES_PER_ATTEMPT, TAB_MINUTES, EFFORT_HOURS, EFFORT_FALLBACK_HOURS, SOURCE_RULES, ITEM_EFFORT,
+  MINUTES_PER_ATTEMPT, TAB_MINUTES, EFFORT_HOURS, EFFORT_FALLBACK_HOURS, CLOG_RANKS, SOURCE_RULES, ITEM_EFFORT,
   QUEST_PREREQS, DIARY_REQS, IRON_PRIORITIES, GROUP_CONTENT_BOOST, TEAM_PAGES, XP_RATES,
   SKILL_UNLOCK_QUESTS, KC_PAGE_NAMES, KC_CA_NAMES, IRON_ITEMS, IRON_SUPPLIES,
 } from "./knowledge-base.js";
@@ -850,12 +850,21 @@ const timeFields = ({ hours: h, guess }, effort) => ({ hours: Math.max(h, tierFl
 /** Several items' estimates added up (one after another): a guess if any part is. */
 const sumHours = (list) => ({ hours: list.reduce((n, e) => n + e.hours, 0), guess: list.some((e) => e.guess) });
 
+/** The player's collection log rank: { current: highest rank reached or null, next: the rank after it or null }. */
+export function clogRank(snap) {
+  const got = snap?.collectionLog?.obtained ?? 0;
+  const next = CLOG_RANKS.find((r) => r.items > got) ?? null;
+  const reached = CLOG_RANKS.filter((r) => r.items <= got);
+  return { current: reached.length ? reached[reached.length - 1] : null, next };
+}
+
 function clogCandidates(snap) {
   const out = [];
   const log = snap.collectionLog ?? {};
   const pages = Object.entries(log.pages ?? {});
   const { ids: petIds } = petInfo(snap);
   const seen = new Set();
+  const pool = new Map(); // missing item id -> { hours, guess }, for the rank estimate below
   for (const [name, p] of pages) {
     if (PET_PAGES.has(name)) continue; // pets have their own category
     // Pets are left out: a missing pet is a Pets suggestion, never a collection log one.
@@ -884,6 +893,7 @@ function clogCandidates(snap) {
     const pageEffort = usual === "Long" && longMissing > CHALLENGE_MIN_MISSING ? CHALLENGE : usual;
     const rares = missing.filter((i) => rarity(i.name));
     const hoursOf = (i) => itemHours(i, name, p.tab, effortOf(i), snap);
+    for (const i of missing) if (!pool.has(i.id)) pool.set(i.id, hoursOf(i));
     out.push({
       id: `clogpage:${name}`,
       category: "clog",
@@ -960,6 +970,31 @@ function clogCandidates(snap) {
         meta: { page: name, item: item.name },
       });
     }
+  }
+  // Collection log rank: the next staff of collection. Needs the game's own logged-items count.
+  const next = log.obtained > 0 || log.total > 0 ? CLOG_RANKS.find((r) => r.items > (log.obtained ?? 0)) : null;
+  if (next && (!log.total || next.items <= log.total)) {
+    const need = next.items - (log.obtained ?? 0);
+    const prev = CLOG_RANKS[CLOG_RANKS.indexOf(next) - 1];
+    // Any `need` slots count, so the estimate is the cheapest `need` missing slots added up.
+    const cheapest = [...pool.values()].sort((a, b) => a.hours - b.hours).slice(0, need);
+    const enough = cheapest.length >= need;
+    const est = enough ? sumHours(cheapest) : null;
+    const effort = est ? hoursToEffort(est.hours) : "Long";
+    out.push({
+      id: `clogrank:${next.name}`,
+      category: "clog",
+      title: `Reach ${next.name} collection log rank`,
+      detail: `${log.obtained}/${next.items} logged items for the ${next.name} staff of collection. ${need} more to go.`,
+      why: [prev ? `Next rank after ${prev.name} (${prev.items} items)` : "The first collection log rank",
+        "Any slot counts, so the quickest ones come first",
+        "Rank thresholds: OSRS Wiki, Collection log"],
+      progress: (log.obtained ?? 0) / next.items, counter: `${log.obtained}/${next.items}`,
+      effort,
+      ...(est ? timeFields(est, effort) : {}),
+      base: 30 + ((log.obtained ?? 0) / next.items) * 25,
+      meta: { rank: next.name },
+    });
   }
   if (!pages.length && log.total > 0) {
     out.push({

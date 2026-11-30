@@ -54,6 +54,21 @@ rows in the same order with their estimate (each pick's `est`), plus a **Collect
 (the `Clog` tier: log and pet rows from every tier, quickest first, up to 15), and visitors of a share link or
 public profile see your view with it on or off (`view.fastest`).
 
+### Collection log ranks
+
+One card, **Reach <rank> collection log rank**, always points at your next rank (Bronze 100 logged
+items, Iron 300, Steel 500, Black 700, Mithril 900, Adamant 1,000, Rune 1,100, Dragon 1,200,
+Gilded 1,550). The thresholds are `CLOG_RANKS` in `web/knowledge-base.js`, from the OSRS Wiki's
+Collection log page (read 2026-11-30). Any slot counts towards a rank, so the time shown is the
+cheapest missing slots added up, from the same per-item estimates as the rest of the log cards
+(a guess where those are). Gilded is "90% of total slots, rounded down to the nearest 25", and the
+wiki's figure doesn't match its current slot total, so re-check it after a game update.
+
+Your current rank shows on the website next to the collection log count (and on the Collection log
+tab, with how many items to the next one). In the RuneLite panel the rank card's count and bar are
+recounted from the game's own logged-items total, and it drops off once the rank is reached. The
+plugin keeps its own copy of the table (`ClogRanks.java`); a test checks it matches the website's.
+
 ## Account types
 
 The plugin records the account type, and suggestions follow it (`applyAccountType` in
