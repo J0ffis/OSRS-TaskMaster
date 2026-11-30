@@ -1497,6 +1497,9 @@ function goalCandidates(snap, goals, others = []) {
 // Pick a reward tier to reach, then the bosses whose tasks get you there. Tasks count up to a tier
 // (by default the one you're aiming for), so "Elite" plans with Easy to Elite tasks only.
 
+/** A goal the tier planner made for a tier: a boss's tasks, or a single task picked for it. */
+const isCaPlanPart = (g) => g.type === "caboss" || (g.type === "catask" && !!g.forTier);
+
 /** "Other" and "None" tasks aren't tied to one boss. */
 export const isGeneralCa = (m) => !m || m === "Other" || m === "None";
 
@@ -2395,7 +2398,7 @@ export function planRoute(snap, goals = []) {
   // those steps count towards the tier too.
   for (const r of goalRoots) {
     if (r.goal.type !== "ca") continue;
-    for (const b of goalRoots) if (b.goal.type === "caboss" && b.goal.forTier === r.goal.tier) nodes.get(r.key).deps.add(b.key);
+    for (const b of goalRoots) if (isCaPlanPart(b.goal) && b.goal.forTier === r.goal.tier) nodes.get(r.key).deps.add(b.key);
   }
   if (qpNeed) planQuestPoints(qpNeed);
   if (combatNeed) Object.assign(nodes.get("combat"), { title: `Reach combat level ${combatNeed}`, note: `You're level ${snap.player?.combatLevel ?? "?"}.` });
@@ -2416,7 +2419,7 @@ export function planRoute(snap, goals = []) {
 
   // Which goals each step serves (everything a goal's root depends on, directly or not).
   // A CA tier goal waits for its bosses but doesn't share their steps: they're for the boss goals.
-  const bossKeys = new Set(goalRoots.filter((g) => g.goal.type === "caboss").map((g) => g.key));
+  const bossKeys = new Set(goalRoots.filter((g) => isCaPlanPart(g.goal)).map((g) => g.key));
   const closure = (key, out = new Set(), skip = null) => {
     if (out.has(key) || !nodes.has(key) || skip?.has(key)) return out;
     out.add(key);

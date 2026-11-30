@@ -11,7 +11,7 @@ import {
   applyManual, withinReach, compactProfile, sinceLast, accountKind, missingSections,
   planRoute, hoursRangeText, caTierPlan, isGeneralCa, SHOWCASE_KINDS, showcaseChoices, showcasePicks, showcaseSuggestion, showcaseToShare,
 } from "./recommender.js";
-import { SKILLS, DIARIES, CA_TIERS } from "./knowledge-base.js";
+import { SKILLS, DIARIES, CA_TIERS, CA_TIER_POINTS } from "./knowledge-base.js";
 import { loadGameIcons, spriteUrl, itemUrl, iconImg, skullHTML, helmHTML } from "./game-icons.js";
 import { SYNC_API, UPLOAD_LIVE, REPORT_URL } from "./config.js";
 import { cleanServerText } from "./server-text.js";
@@ -80,6 +80,8 @@ const state = {
   reach: [], // the Within reach entries on screen
   locked: [], // content hidden until unlocked (lockedContent), for the dialog
   tab: "skills", // open tab in the Account panel
+  caBoss: "", // the Combat tab shows one boss's tasks only ("" = every boss)
+  caHideDone: localStorage.getItem("tm.caHideDone") === "1", // the Combat tab leaves out finished tasks
   clogOpen: null, // the collection log page (or CA tier) open in the Account panel
   // Where the open profile came from: sample | local (pasted) | sync (uploaded)
   source: null,
@@ -1571,25 +1573,35 @@ const TAB_RENDER = {
     // Every task, by tier: unfinished first, each linking to its wiki entry. One tier open at a
     // time, like the collection log pages.
     const tasks = ca.tasks ?? [];
+    // One boss at a time, and optionally only what's left. A boss that's no longer in the profile
+    // (a different profile was loaded) falls back to every boss.
+    const bosses = caBossOptions(tasks);
+    const boss = bosses.some((b) => b.value === state.caBoss) ? state.caBoss : "";
+    const shown = tasks.filter((x) => (!boss || caBossKey(x) === boss) && (!state.caHideDone || !x.done));
     const lists = CA_TIERS.map((t) => {
-      const list = tasks.filter((x) => x.tier === t).sort((x, y) => Number(!!x.done) - Number(!!y.done) || String(x.monster).localeCompare(String(y.monster)) || x.name.localeCompare(y.name));
+      const list = shown.filter((x) => x.tier === t).sort((x, y) => Number(!!x.done) - Number(!!y.done) || String(x.monster).localeCompare(String(y.monster)) || x.name.localeCompare(y.name));
       if (!list.length) return "";
-      const done = list.filter((x) => x.done).length;
+      // The count is for the boss picked (finished tasks included), however many are hidden.
+      const ofTier = tasks.filter((x) => x.tier === t && (!boss || caBossKey(x) === boss));
+      const done = ofTier.filter((x) => x.done).length;
       const key = `ca:${t}`;
       return `
         <details class="clogpage" name="clogpage" data-page="${esc(key)}" ${state.clogOpen === key ? "open" : ""}>
           <summary><span>${iconImg(spriteUrl(`ca-${t.toLowerCase()}`), { cls: "gicon tiny" })}${t} tasks</span>
-            <span class="pill ${done === list.length ? "ok" : ""}">${done}/${list.length}</span></summary>
-          <ul class="clogitems catasks">${list.map((x) => `
-            <li class="${x.done ? "have" : "need"}" title="${esc(x.description ?? "")}">
-              <span><span><a class="plainlink" href="${esc(wikiGo(x.name))}" target="_blank" rel="noopener noreferrer">${esc(x.name)}</a>${x.monster && x.monster !== "Other" ? ` <span class="muted small">· ${esc(x.monster)}</span>` : ""}</span>
-                ${x.description ? `<span class="catdesc">${esc(x.description)}</span>` : ""}</span>
-              <span class="q">${x.done ? (x.manual ? "marked" : "✓") : "to do"}</span>
-            </li>`).join("")}</ul>
+            <span class="pill ${done === ofTier.length ? "ok" : ""}">${done}/${ofTier.length}</span></summary>
+          <ul class="clogitems catasks">${list.map((x) => caTaskCard(x)).join("")}</ul>
         </details>`;
     }).join("");
+    const filters = tasks.length ? `
+      <div class="cafilters">
+        <label>Boss <select data-ca-filter="boss"><option value="">All bosses</option>${bosses.map((b) => `<option value="${esc(b.value)}" ${b.value === boss ? "selected" : ""}>${esc(b.label)}</option>`).join("")}</select></label>
+        <label class="check"><input type="checkbox" data-ca-filter="hide" ${state.caHideDone ? "checked" : ""}> Hide completed tasks</label>
+      </div>` : "";
+    const empty = tasks.length && !lists
+      ? `<p class="note">${boss ? `No ${state.caHideDone ? "unfinished " : ""}tasks at ${esc(bosses.find((b) => b.value === boss).label)}.` : "Every task is done. ✓"}</p>` : "";
     return `<table class="list"><thead><tr><th>Tier</th><th class="num">Tasks</th><th class="num">Points needed</th></tr></thead><tbody>${rows}</tbody></table>
       <p class="note">${ca.points ?? 0} points · current reward tier: ${esc(a.caRank)}${a.caNext ? ` · ${a.caNext.gap} to ${a.caNext.tier}` : ""}${a.caNext && tasks.length && !isReadOnly() ? `<button id="cabtn" type="button" class="btn tiny" data-ca-plan>Plan a tier</button>` : ""}</p>
+      ${filters}${empty}
       ${lists ? `<div class="clogpages">${lists}</div>` : ""}`;
   },
   clog(s) {
@@ -2076,10 +2088,47 @@ $("#plandlg").addEventListener("change", (e) => {
   renderPlan();
 });
 
+// ---- Combat achievement task cards and boss filter ---------------------------------------------
+/** The key a task files under for the boss filter: tasks not tied to a boss share "Other". */
+const caBossKey = (t) => (isGeneralCa(t.monster) ? "Other" : t.monster);
+
+/** Every boss that has a task in the profile, A to Z, with the general tasks last. */
+function caBossOptions(tasks) {
+  const keys = [...new Set(tasks.map(caBossKey))];
+  return keys
+    .map((value) => ({ value, label: value === "Other" ? "Tasks not tied to a boss" : value }))
+    .sort((a, b) => Number(a.value === "Other") - Number(b.value === "Other") || a.label.localeCompare(b.label));
+}
+
+/**
+ * One task as the Combat tab shows it, and the planner too, so the two read the same. With `pick`
+ * (planner) the card gets a checkbox and says its tier and points where the tab says "to do".
+ */
+function caTaskCard(x, pick = null) {
+  const title = `<span><a class="plainlink" href="${esc(wikiGo(x.name))}" target="_blank" rel="noopener noreferrer">${esc(x.name)}</a>${x.monster && x.monster !== "Other" ? ` <span class="muted small">· ${esc(x.monster)}</span>` : ""}</span>`;
+  const body = `<span>${title}${x.description ? `<span class="catdesc">${esc(x.description)}</span>` : ""}</span>`;
+  if (pick) {
+    const pts = CA_TIER_POINTS[x.tier] ?? 1;
+    return `<li class="need pick ${pick.on ? "on" : ""}" title="${esc(x.description ?? "")}"><label>
+      <input type="checkbox" data-ca-task="${esc(String(x.id))}" ${pick.on ? "checked" : ""}>
+      ${body}<span class="q">${esc(x.tier)} · ${pts} pt${pts === 1 ? "" : "s"}</span></label></li>`;
+  }
+  return `
+    <li class="${x.done ? "have" : "need"}" title="${esc(x.description ?? "")}">
+      ${body}
+      <span class="q">${x.done ? (x.manual ? "marked" : "✓") : "to do"}</span>
+    </li>`;
+}
+
 // ---- Combat achievement planner ----------------------------------------------------------------
 // Choose a reward tier and the bosses to get there with (tasks up to a tier you pick), then add
 // them as goals: the tier itself plus one "every task up to X at boss" goal each, and plan a route.
-const caPick = { tier: null, maxTier: null, on: new Set() };
+// Whole bosses or single tasks: ticking a boss ticks all its tasks, and you can open a boss to
+// tick just the ones you want. A boss with every task ticked becomes a boss goal; one with only
+// some becomes a goal per task.
+const caPick = { tier: null, maxTier: null, tasks: new Set(), open: new Set() };
+const caIds = (b) => b.tasks.map((t) => String(t.id));
+const caPts = (t) => CA_TIER_POINTS[t.tier] ?? 1;
 /** Reward tiers not reached yet, easiest first. */
 const caTiersLeft = () => {
   const ca = state.snap.combatAchievements ?? {};
@@ -2092,8 +2141,13 @@ const plural = (n, w, many = `${w}s`) => `${n} ${n === 1 ? w : many}`;
 function caReset(tier, maxTier = tier) {
   Object.assign(caPick, { tier, maxTier });
   const plan = caTierPlan(state.snap, tier, { maxTier });
-  const chosen = state.goals.filter((g) => g.type === "caboss" && g.forTier === tier && g.tier === maxTier && !goalProgress(g, state.snap).done).map((g) => g.monster);
-  caPick.on = new Set(chosen.length ? chosen : plan.suggested);
+  const open = state.goals.filter((g) => g.forTier === tier && !goalProgress(g, state.snap).done);
+  const bosses = new Set(open.filter((g) => g.type === "caboss" && g.tier === maxTier).map((g) => g.monster));
+  const single = new Set(open.filter((g) => g.type === "catask").map((g) => String(g.task)));
+  const ids = new Set();
+  for (const b of plan.bosses) for (const id of caIds(b)) if (bosses.has(b.monster) || single.has(id)) ids.add(id);
+  caPick.tasks = ids.size ? ids : new Set(plan.suggested.flatMap((m) => caIds(plan.bosses.find((b) => b.monster === m))));
+  caPick.open = new Set();
 }
 
 function openCaPlanner(tier = null) {
@@ -2115,8 +2169,10 @@ function renderCaPlanner() {
     <label>Reward tier <select data-ca="tier">${opt(left, caPick.tier)}</select></label>
     <label>Count tasks up to <select data-ca="max">${opt(CA_TIERS, caPick.maxTier)}</select></label>`;
   const plan = caTierPlan(state.snap, caPick.tier, { maxTier: caPick.maxTier });
-  const picked = plan.bosses.filter((b) => caPick.on.has(b.monster));
-  const pts = picked.reduce((n, b) => n + b.points, 0);
+  const pickedOf = (b) => b.tasks.filter((t) => caPick.tasks.has(String(t.id)));
+  const picked = plan.bosses.filter((b) => pickedOf(b).length);
+  const pickedTasks = picked.reduce((n, b) => n + pickedOf(b).length, 0);
+  const pts = picked.reduce((n, b) => n + pickedOf(b).reduce((s, t) => s + caPts(t), 0), 0);
   const pct = Math.min(100, Math.round(((plan.have + pts) / plan.need) * 100));
   const status = pts >= plan.gap
     ? `<span class="ok">Enough to reach ${esc(plan.tier)} ✓${pts > plan.gap ? ` (${pts - plan.gap} to spare)` : ""}</span>`
@@ -2128,11 +2184,22 @@ function renderCaPlanner() {
     const sub = [tiers, TIER_LABEL[b.effort],
       b.locked ? `<span class="lock">Needs ${esc(b.locked.needs.join(", "))} (planned on the route)</span>` : "",
       b.wilderness ? "Wilderness" : ""].filter(Boolean).join(" · ");
-    return `<li class="${b.locked ? "locked" : ""}"><label>
-      <input type="checkbox" data-ca-boss="${esc(b.monster)}" ${caPick.on.has(b.monster) ? "checked" : ""}>
-      <span class="cn">${esc(caBossName(b))}</span>
-      <span class="cp">${b.points} pts · ${plural(b.tasks.length, "task")}</span>
-      <span class="cs">${sub}</span></label></li>`;
+    const mine = pickedOf(b);
+    const all = mine.length === b.tasks.length;
+    const open = caPick.open.has(b.monster);
+    const mineLeft = mine.reduce((s, t) => s + caPts(t), 0);
+    const count = !mine.length || all
+      ? `${b.points} pts · ${plural(b.tasks.length, "task")}`
+      : `${mineLeft} of ${b.points} pts · ${mine.length} of ${plural(b.tasks.length, "task")}`;
+    return `<li class="${b.locked ? "locked" : ""}">
+      <div class="cahead"><label>
+        <input type="checkbox" data-ca-boss="${esc(b.monster)}" ${all ? "checked" : ""} ${mine.length && !all ? "data-partial" : ""}>
+        <span class="cn">${esc(caBossName(b))}</span>
+        <span class="cp">${count}</span>
+        <span class="cs">${sub}</span></label>
+        <button type="button" class="btn tiny ghost cax" data-ca-open="${esc(b.monster)}" aria-expanded="${open}" title="${open ? "Hide" : "Choose"} individual tasks">${open ? "▾" : "▸"} Tasks</button></div>
+      ${open ? `<ul class="clogitems catasks capick">${b.tasks.map((t) => caTaskCard(t, { on: caPick.tasks.has(String(t.id)) })).join("")}</ul>` : ""}
+    </li>`;
   };
   $("#cabody").innerHTML = `
     <div class="casum">
@@ -2147,9 +2214,25 @@ function renderCaPlanner() {
     ${short}
     <div class="planfoot">
       <button type="button" class="btn primary" data-ca-act="add" ${picked.length ? "" : "disabled"}>Add as goals and plan a route</button>
-      <span class="muted small">Adds the ${esc(plan.tier)} tier and ${plural(picked.length, "boss goal")}.</span>
+      <span class="muted small">Adds the ${esc(plan.tier)} tier${(() => {
+        const { whole, singles } = caSplit(plan);
+        return [whole.length ? plural(whole.length, "boss goal") : "", singles.length ? plural(singles.length, "task goal") : ""].filter(Boolean).map((s) => ` and ${s}`).join("");
+      })()}.</span>
     </div>
-    <p class="plannote">Bosses are ordered by points for the work (easier tasks are quicker points), with locked ones last. Tasks marked done by hand count as done.</p>`;
+    <p class="plannote">Bosses are ordered by points for the work (easier tasks are quicker points), with locked ones last. Open a boss to pick single tasks. Tasks marked done by hand count as done.</p>`;
+  // A boss with only some of its tasks ticked shows a dash in its box.
+  for (const box of $("#cabody").querySelectorAll("[data-partial]")) box.indeterminate = true;
+}
+
+/** What the ticks turn into: a goal for each boss with every task ticked, a goal for each single task of the rest. */
+function caSplit(plan) {
+  const whole = [], singles = [];
+  for (const b of plan.bosses) {
+    const mine = b.tasks.filter((t) => caPick.tasks.has(String(t.id)));
+    if (mine.length === b.tasks.length) whole.push(b);
+    else singles.push(...mine.map((t) => ({ task: t, boss: b })));
+  }
+  return { whole, singles };
 }
 
 /** Add the tier and the picked bosses as goals (reusing ones you have), then open the route planner. */
@@ -2164,7 +2247,16 @@ function addCaGoals() {
     ids.push(goal.id);
   };
   add({ type: "ca", tier: caPick.tier });
-  for (const b of plan.bosses) if (caPick.on.has(b.monster)) add({ type: "caboss", monster: b.monster, tier: caPick.maxTier, forTier: caPick.tier });
+  const { whole, singles } = caSplit(plan);
+  for (const b of whole) add({ type: "caboss", monster: b.monster, tier: caPick.maxTier, forTier: caPick.tier });
+  // Single tasks, same shape as a goal made from a task's card. A boss goal this plan made earlier
+  // for the same boss gives way to the tasks picked now.
+  const partial = new Set(singles.map((s) => s.boss.monster));
+  state.goals = state.goals.filter((g) => !(g.type === "caboss" && g.forTier === caPick.tier && g.tier === caPick.maxTier && partial.has(g.monster)));
+  for (const { task: t } of singles) {
+    const top = CA_TIERS.indexOf(t.tier);
+    add({ type: "catask", task: t.id, name: t.name, tier: t.tier, effort: top <= 1 ? "Quick" : top <= 3 ? "Medium" : "Long", forTier: caPick.tier });
+  }
   saveGoals();
   renderGoals();
   renderReach();
@@ -2178,17 +2270,36 @@ $("#cadlg").addEventListener("change", (e) => {
   if (sel?.dataset.ca === "tier") caReset(sel.value);
   else if (sel?.dataset.ca === "max") caReset(caPick.tier, sel.value);
   const box = e.target.closest("[data-ca-boss]");
-  if (box) { if (box.checked) caPick.on.add(box.dataset.caBoss); else caPick.on.delete(box.dataset.caBoss); }
-  if (sel || box) {
-    const list = $("#cadlg .cabosses"), top = list?.scrollTop;
-    renderCaPlanner();
-    if (box && $("#cadlg .cabosses")) $("#cadlg .cabosses").scrollTop = top;
+  const one = e.target.closest("[data-ca-task]");
+  if (box) {
+    const b = caTierPlan(state.snap, caPick.tier, { maxTier: caPick.maxTier }).bosses.find((x) => x.monster === box.dataset.caBoss);
+    for (const id of b ? caIds(b) : []) { if (box.checked) caPick.tasks.add(id); else caPick.tasks.delete(id); }
   }
+  if (one) { if (one.checked) caPick.tasks.add(one.dataset.caTask); else caPick.tasks.delete(one.dataset.caTask); }
+  if (sel || box || one) renderCaPlannerKeepScroll();
 });
+
+/** Redraw the planner without the boss list jumping back to the top. */
+function renderCaPlannerKeepScroll() {
+  const top = $("#cadlg .cabosses")?.scrollTop;
+  renderCaPlanner();
+  if (top != null && $("#cadlg .cabosses")) $("#cadlg .cabosses").scrollTop = top;
+}
 $("#cadlg").addEventListener("click", (e) => {
   const act = e.target.closest("[data-ca-act]")?.dataset.caAct;
-  if (act === "suggest") { caPick.on = new Set(caTierPlan(state.snap, caPick.tier, { maxTier: caPick.maxTier }).suggested); renderCaPlanner(); return; }
-  if (act === "clear") { caPick.on.clear(); renderCaPlanner(); return; }
+  if (act === "suggest") {
+    const plan = caTierPlan(state.snap, caPick.tier, { maxTier: caPick.maxTier });
+    caPick.tasks = new Set(plan.suggested.flatMap((m) => caIds(plan.bosses.find((b) => b.monster === m))));
+    renderCaPlanner();
+    return;
+  }
+  if (act === "clear") { caPick.tasks.clear(); renderCaPlanner(); return; }
+  const toggle = e.target.closest("[data-ca-open]")?.dataset.caOpen;
+  if (toggle != null) {
+    if (!caPick.open.delete(toggle)) caPick.open.add(toggle);
+    renderCaPlannerKeepScroll();
+    return;
+  }
   if (act === "add") { addCaGoals(); return; }
   if (e.target.closest("[data-close]") || e.target === e.currentTarget) e.currentTarget.close();
 });
@@ -2262,6 +2373,20 @@ $("#tabbody").addEventListener("toggle", (e) => {
     state.clogOpen = null;
   }
 }, true);
+
+// Combat tab filters: one boss, and hiding finished tasks. Viewing only, so they work on shared pages too.
+$("#tabbody").addEventListener("change", (e) => {
+  const f = e.target.closest?.("[data-ca-filter]");
+  if (!f) return;
+  const which = f.dataset.caFilter;
+  if (which === "boss") state.caBoss = f.value;
+  else {
+    state.caHideDone = f.checked;
+    localStorage.setItem("tm.caHideDone", f.checked ? "1" : "0");
+  }
+  renderTabs();
+  $(`#tabbody [data-ca-filter="${which}"]`)?.focus();
+});
 
 $("#tabbody").addEventListener("click", (e) => {
   if (isReadOnly()) return;

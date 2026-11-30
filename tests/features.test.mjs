@@ -492,6 +492,23 @@ test("CA tier planner: bosses with tasks up to a tier, and a pick that covers th
   assert.ok(route.steps.every((s) => !s.shared), "the tier goal doesn't make boss steps shared");
 });
 
+test("CA tier planner: single tasks picked for a tier come before the tier on the route", async () => {
+  const { caTierPlan, planRoute, goalTitle } = await import("../web/recommender.js");
+  const { CA_TIERS } = await import("../web/knowledge-base.js");
+  const snap = sampleAccount();
+  const ca = snap.combatAchievements;
+  const tier = CA_TIERS.find((t) => ca.thresholds[t] > ca.points);
+  const boss = caTierPlan(snap, tier).bosses.find((b) => !b.general && b.tasks.length > 1);
+  assert.ok(boss, "the sample has a boss with several tasks left");
+  const one = boss.tasks[0];
+  const goals = [{ id: "t", type: "ca", tier },
+    { id: "k", type: "catask", task: one.id, name: one.name, tier: one.tier, forTier: tier }];
+  const route = planRoute(snap, goals);
+  const at = (title) => route.steps.findIndex((s) => s.completes.includes(title));
+  assert.ok(at(goalTitle(goals[1])) >= 0 && at(goalTitle(goals[1])) < at(goalTitle(goals[0])), "the task comes before the tier");
+  assert.ok(route.steps.every((s) => !s.shared), "the tier goal doesn't make the task's steps shared");
+});
+
 test("CA tier planner: a reached tier needs nothing, and a boss goal is done when its tasks are", async () => {
   const { caTierPlan, goalProgress } = await import("../web/recommender.js");
   const snap = clone(sampleAccount());

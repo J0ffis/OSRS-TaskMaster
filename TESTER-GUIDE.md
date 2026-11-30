@@ -144,7 +144,9 @@ download, so they update when you download again.
 - In the **Diaries** tab, green tiers are done and yellow ones are in progress. Click a square to
   open that tier on the wiki.
 - In the **Combat** tab, **Plan a tier** picks the bosses whose tasks get you to the next combat
-  achievement reward tier, and adds them as goals with a route.
+  achievement reward tier, and adds them as goals with a route. Open a boss in the planner to
+  tick single tasks. Above the task lists, **Boss** shows one boss's tasks only and **Hide
+  completed tasks** leaves out what you've finished.
 - **★ Showcase** under your name lets you show off a favourite item or pet, boss, quest and
   skill. Each is optional: only the ones you pick appear. You can also click **☆** next to
   anything in the **Skills**, **Quests**, **Collection log** and **Pets** tabs (click **★** again

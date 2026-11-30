@@ -231,6 +231,17 @@ main { max-width: 1160px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 40px) 8
 .cabosses .cs { grid-column: 2 / 4; color: var(--muted); font-size: 12.5px; }
 .cabosses .lock { color: var(--gold); }
 .cabosses li.locked .cn { color: var(--muted); }
+.cabosses .cahead { display: flex; align-items: start; gap: 6px; }
+.cabosses .cahead label { flex: 1; min-width: 0; }
+.cabosses .cax { margin: 6px 2px 0 0; white-space: nowrap; }
+.cabosses .capick { margin: 0 0 8px; padding-left: 26px; }
+.capick li.pick { padding: 0; }
+.capick li.pick label { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 4px 9px; width: 100%; cursor: pointer; }
+.capick li.pick label > span:nth-of-type(1) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.capick li.pick input { margin-top: 2px; flex: none; }
+.capick li.pick.on { background: rgba(139, 191, 90, .1); border-color: rgba(139, 191, 90, .3); border-style: solid; }
+.cafilters { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 4px 0 10px; font-size: 13.5px; }
+.cafilters label { display: inline-flex; gap: 6px; align-items: center; }
 #cabtn { margin-left: 8px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 .chip { --c: var(--muted); display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: transparent;

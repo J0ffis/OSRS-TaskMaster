@@ -223,9 +223,14 @@ achievement reward tier (`caTierPlan` in `recommender.js`):
 3. **Pick for me** ticks the fewest bosses, in that order, that cover the points still needed
    (dropping any the others make redundant); when even all of them fall short it ticks them all
    and says by how much.
-4. **Add as goals and plan a route** adds the tier as a goal plus one goal per boss ("Every task
-   up to Elite at Vorkath", type `caboss`, remembering the tier it's for), reusing goals you
-   already have, and opens the route planner with them ticked. The route puts each boss's quest
+   Each boss has a **Tasks** button that opens its unfinished tasks as cards like the ones in the
+   Combat tab (name, boss, description, with the tier and points where the tab says "to do"), so
+   you can tick single tasks instead of the whole boss. A boss with only some tasks ticked shows
+   a dash in its box and counts only those points.
+4. **Add as goals and plan a route** adds the tier as a goal, then one goal per boss with every
+   task ticked ("Every task up to Elite at Vorkath", type `caboss`, remembering the tier it's
+   for) and one goal per task for bosses with only some ticked (type `catask`, same tier
+   memory), reusing goals you already have, and opens the route planner with them ticked. The route puts each boss's quest
    and Slayer unlocks before it, and the tier goal after its bosses.
 
 The quest snapshot (requirements, length and quest point reward) is refreshed by
