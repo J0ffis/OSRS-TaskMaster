@@ -1,5 +1,5 @@
 // OSRS TaskMaster website: the page around the recommender.
-// Gets profiles (paste, file drop, the local server, or an Automatic upload link), renders the
+// Gets profiles (paste, file drop, or an Automatic upload link), renders the
 // suggestion cards, goals and tabs, and saves goals. Suggestions themselves come from
 // recommender.js; game facts from knowledge-base.js. Pasted profiles stay in localStorage;
 // uploaded ones are read from, and their goals and picks saved to, the sync service (config.js).
@@ -14,6 +14,7 @@ import {
 import { SKILLS, DIARIES, CA_TIERS } from "./knowledge-base.js";
 import { loadGameIcons, spriteUrl, itemUrl, iconImg, skullHTML, helmHTML } from "./game-icons.js";
 import { SYNC_API, UPLOAD_LIVE } from "./config.js";
+import { saveQueue } from "./save-queue.js";
 // Data guards (tests/guards.test.mjs): values a profile can't really have.
 import { profileIssues } from "./recommender.js";
 
@@ -78,7 +79,7 @@ const state = {
   locked: [], // content hidden until unlocked (lockedContent), for the dialog
   tab: "skills", // open tab in the Account panel
   clogOpen: null, // the collection log page (or CA tier) open in the Account panel
-  // Where the open profile came from: sample | local (pasted) | server (Start-LocalServer.ps1) | sync (uploaded)
+  // Where the open profile came from: sample | local (pasted) | sync (uploaded)
   source: null,
   showcase: {}, // what the player chose to show off: { item, boss, quest, skill } (each optional)
   showcaseTab: "item", // the slot open in the showcase picker
@@ -92,11 +93,10 @@ async function api(path, opts) {
   return r.status === 204 ? null : r.json();
 }
 
-// Two ways to run the site:
-// - Server mode: Start-LocalServer.ps1 is running; the plugin syncs to it and goals are saved there.
-// - Browser mode (the hosted site): players paste the profile the plugin copies. Profiles and
-//   goals are kept in this browser's localStorage only; nothing is uploaded anywhere.
-let serverMode = false;
+// Pasted profiles: the plugin's Copy my profile, pasted or dropped here. They and their goals are
+// kept in this browser's localStorage only; nothing is uploaded anywhere. (Uploaded profiles,
+// opened from a link, are below.) The site is the same plain files everywhere: GitHub Pages, or
+// scripts\Start-LocalServer.ps1 on this PC.
 const keyOf = (name) => String(name).trim().toLowerCase().replace(/[\s_-]+/g, " ");
 const local = {
   names: () => JSON.parse(localStorage.getItem("tm.profileNames") || "[]"),
@@ -107,8 +107,9 @@ const local = {
     const names = local.names().filter((n) => keyOf(n) !== keyOf(name));
     localStorage.setItem("tm.profileNames", JSON.stringify([name, ...names]));
   },
+  has: (name) => localStorage.getItem(`tm.profile:${keyOf(name)}`) !== null,
   forget(name) {
-    for (const k of ["profile", "goals", "marks", "hidden", "history", "seen", "prev", "route", "showcase"]) localStorage.removeItem(`tm.${k}:${keyOf(name)}`);
+    for (const k of ["profile", "goals", "marks", "hidden", "history", "seen", "prev", "route", "showcase", "source"]) localStorage.removeItem(`tm.${k}:${keyOf(name)}`);
     localStorage.setItem("tm.profileNames", JSON.stringify(local.names().filter((n) => keyOf(n) !== keyOf(name))));
   },
   goals: (name) => JSON.parse(localStorage.getItem(`tm.goals:${keyOf(name)}`) || "[]"),
@@ -133,6 +134,14 @@ const links = {
   remove: (id) => links.save(links.all().filter((l) => l.id !== id)),
 };
 
+// A name can be in this browser twice: pasted, and as a link to its upload. Opening it by name
+// (coming back to the site, the known list) opens whichever was used last: "local" or "sync".
+const lastSource = {
+  get: (name) => localStorage.getItem(`tm.source:${keyOf(name)}`),
+  set: (name, kind) => localStorage.setItem(`tm.source:${keyOf(name)}`, kind),
+};
+const pasteWasLast = (name) => lastSource.get(name) === "local" && local.has(name);
+
 async function syncApi(path, opts) {
   let r;
   try { r = await fetch(SYNC_API + path, opts); } catch { throw Object.assign(new Error("offline"), { status: 0, sync: true }); }
@@ -145,15 +154,16 @@ async function syncApi(path, opts) {
 const isReadOnly = () => state.source?.kind === "sync" && (!state.source.edit || state.viewAsVisitor);
 
 /**
- * Open a profile. `name` is looked up in this order: a profile linked in this browser, one
- * pasted into this browser, the local server (server mode), then public profiles. `opts.id`
+ * Open a profile. `name` is looked up in this order: a profile linked in this browser (unless
+ * its pasted copy was used last), one pasted into this browser, then public profiles. `opts.id`
  * opens an uploaded profile directly (from a link).
  */
 async function load(name, opts = {}) {
   showError(null);
   let source;
+  let sameUpload = false; // opts.refresh: the same upload as on screen, only its goals or settings changed
   const link = opts.id ? { id: opts.id, edit: opts.edit ?? links.byId(opts.id)?.edit ?? null }
-    : name !== SAMPLE && !opts.local ? links.byName(name) : null;
+    : name !== SAMPLE && !opts.local && !pasteWasLast(name) ? links.byName(name) : null;
   try {
     if (name === SAMPLE) {
       const id = sampleAccount(state.sampleType).id;
@@ -164,26 +174,28 @@ async function load(name, opts = {}) {
       source = { kind: "sample" };
     } else if (link) {
       const r = await syncApi(`/v1/profile/${encodeURIComponent(link.id)}`);
+      // Back on the tab (opts.refresh) and nothing changed: the page stays exactly as it is.
+      if (opts.refresh && unchangedUpload(r)) return keepUpload();
+      sameUpload = opts.refresh && state.source?.id === link.id && r.updatedAt === state.source.updatedAt;
       state.snap = r.profile; state.goals = r.goals;
       // A share link (no edit token) opened in the owner's own browser still opens as the owner,
       // since this browser has their edit token; the page says so and offers the visitor view.
-      source = { kind: "sync", id: link.id, edit: link.edit ?? null, public: r.public, picksAt: r.picksAt ?? null, ownerViaShare: opts.ownerViaShare ?? !!(opts.id && !opts.edit && link.edit) };
-    } else if (!serverMode && local.get(name)) {
+      source = { kind: "sync", id: link.id, edit: link.edit ?? null, public: r.public, picksAt: r.picksAt ?? null, updatedAt: r.updatedAt ?? null, ownerViaShare: opts.ownerViaShare ?? !!(opts.id && !opts.edit && link.edit) };
+    } else if (local.has(name)) {
       state.snap = local.get(name);
       state.goals = local.goals(name);
       source = { kind: "local" };
-    } else if (serverMode && await api(`/api/profile/${encodeURIComponent(name)}`).then((s) => (state.snap = s), () => null)) {
-      state.goals = await api(`/api/goals/${encodeURIComponent(name)}`).catch(() => []);
-      source = { kind: "server" };
+    } else if (!UPLOAD_LIVE) {
+      // Automatic upload isn't live yet, so there are no public profiles to look up.
+      throw Object.assign(new Error("not found"), { status: 404 });
     } else {
       const r = await syncApi(`/v1/public/${encodeURIComponent(name)}`);
       state.snap = r.profile; state.goals = r.goals;
-      source = { kind: "sync", id: r.id, edit: links.byId(r.id)?.edit ?? null, public: true, picksAt: r.picksAt ?? null };
+      source = { kind: "sync", id: r.id, edit: links.byId(r.id)?.edit ?? null, public: true, picksAt: r.picksAt ?? null, updatedAt: r.updatedAt ?? null };
     }
     // Samples keep SAMPLE as their name (storeName, the sample drop-down and #sample= rely on it).
     if (name !== SAMPLE) name = state.snap.player?.name ?? name;
-    // Wealth tracking was removed; drop any old net-worth goals.
-    state.goals = (state.goals ?? []).filter((g) => g.type !== "wealth");
+    state.goals = withoutWealth(state.goals);
     state.goalsSeen = new Set(state.goals.map((g) => g.id));
     delete state.snap.wealth;
     state.raw = state.snap;
@@ -195,7 +207,7 @@ async function load(name, opts = {}) {
     state.route = loadRoute(key);
     state.showcase = loadShowcase(key);
   } catch (e) {
-    if (location.protocol === "file:") return showError("Open the site through the server (http://localhost:8787), not as a file.");
+    if (location.protocol === "file:") return showError("Open the site through a web server, not as a file: run .\\scripts\\Start-LocalServer.ps1, then open http://127.0.0.1:8787/.");
     // A name lookup that can't reach the upload service reads like "not found": pasting still works.
     if (e.sync && e.status === 0 && (opts.id || link)) return showError("Couldn't reach the OSRS TaskMaster upload service. Check your connection and try again.");
     if (e.sync && e.status === 0) e.status = 404;
@@ -206,9 +218,10 @@ async function load(name, opts = {}) {
       refreshKnown();
       return showError("That link doesn't work any more: its owner reset their links or deleted their uploaded data. If it's yours, click Open website in the RuneLite panel for your current link.");
     }
+    if (e.sync && e.status === 429) return showError("Too many name lookups from here in the last minute. Try again in a minute.");
     if (e.status === 404) return showError(`No profile for "${name}" yet. If it's yours: in RuneLite, open the OSRS TaskMaster panel and ${UPLOAD_LIVE ? "either click Copy my profile and paste it here, or switch on Automatic upload and click Open website" : "click Copy my profile, then paste it here"}.`);
     if (e.status === 400) return showError("That doesn't look like an OSRS name (1–12 letters, numbers, spaces, - or _).");
-    return showError(serverMode ? "Couldn't reach the OSRS TaskMaster server. Is Start-LocalServer.ps1 running?" : "Something went wrong loading that profile. Try again in a moment.");
+    return showError("Something went wrong loading that profile. Try again in a moment.");
   }
   // Leaving a view-only profile: bring back this browser's own settings (its hidden list was just
   // loaded for the new profile), then fetch the owner's view if this one is view-only too.
@@ -223,8 +236,11 @@ async function load(name, opts = {}) {
   state.source = source;
   state.viewAsVisitor = !!(opts.viewAsVisitor && source.edit);
   state.loadedAt = Date.now();
-  state.seed = 0;
-  state.excluded.clear();
+  // The same upload keeps its Shuffle and Swaps; a new upload or another profile starts over.
+  if (!sameUpload) {
+    state.seed = 0;
+    state.excluded.clear();
+  }
   state.picks = [];
   if (source.kind === "sync") {
     links.put({ id: source.id, edit: source.edit, name });
@@ -236,6 +252,7 @@ async function load(name, opts = {}) {
     history.replaceState(null, "", `#sample=${state.sampleType}`);
   }
   if (name !== SAMPLE) localStorage.setItem("tm.last", name);
+  if (source.kind === "local" || source.kind === "sync") lastSource.set(name, source.kind);
   refreshKnown();
   $("#name").value = name === SAMPLE ? "" : name;
   $("#intro").hidden = true;
@@ -356,15 +373,42 @@ function flash(card) {
   setTimeout(() => card.classList.remove("focus"), 2600);
 }
 
-/** Uploaded profiles: fetch the latest when the player comes back to the tab. */
+/** Wealth tracking was removed; drop any old net-worth goals. */
+const withoutWealth = (goals) => (goals ?? []).filter((g) => g.type !== "wealth");
+
+/**
+ * Uploaded profiles: fetch the latest when the player comes back to the tab. If nothing changed,
+ * the page stays as it is; the same upload with other goals keeps its Shuffle and Swaps.
+ */
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && state.source?.kind === "sync" && Date.now() - (state.loadedAt ?? 0) > 60_000) {
     // Same link as before: keep the edit token, how the page was opened, and the owner's preview of
     // the visitor view (otherwise the owner's page would claim it came from a share link).
     const { id, edit, ownerViaShare } = state.source;
-    load(state.name, { id, edit, ownerViaShare, viewAsVisitor: state.viewAsVisitor });
+    load(state.name, { id, edit, ownerViaShare, viewAsVisitor: state.viewAsVisitor, refresh: true });
   }
 });
+
+/**
+ * The reply to a refresh (GET /v1/profile/:id) has nothing the page doesn't: the same upload,
+ * goals and public setting, and the same saved picks (a visitor's view comes with them).
+ */
+function unchangedUpload(r) {
+  const s = state.source;
+  return s?.kind === "sync" && r.id === s.id && r.updatedAt === s.updatedAt && r.public === s.public
+    && (r.picksAt ?? null) === s.picksAt && JSON.stringify(withoutWealth(r.goals)) === JSON.stringify(state.goals);
+}
+
+/** Nothing new: the cards stay put, and only "Uploaded … ago" moves on. */
+function keepUpload() {
+  state.loadedAt = Date.now();
+  renderSummary();
+}
+
+// Goal saves for uploaded profiles go one at a time, newest last (save-queue.js says why).
+const goalSaves = saveQueue(({ id, edit, body }) => syncApi(`/v1/goals/${encodeURIComponent(id)}`, {
+  method: "PUT", headers: { "Content-Type": "application/json", "X-Edit-Token": edit }, body,
+}));
 
 async function saveGoals() {
   if (state.name === SAMPLE) return localStorage.setItem(`tm.sampleGoals:${state.sampleType}`, JSON.stringify(state.goals));
@@ -373,26 +417,27 @@ async function saveGoals() {
     // `known`: every goal this page has seen, so the service keeps goals added meanwhile from the
     // RuneLite panel instead of this (older) list wiping them.
     for (const g of state.goals) state.goalsSeen.add(g.id);
+    const { id, edit } = state.source;
     const body = JSON.stringify({ goals: state.goals, known: [...state.goalsSeen] });
-    return syncApi(`/v1/goals/${encodeURIComponent(state.source.id)}`, {
-      method: "PUT", headers: { "Content-Type": "application/json", "X-Edit-Token": state.source.edit }, body,
-    }).then((r) => {
-      if (!Array.isArray(r?.goals) || r.goals.length === state.goals.length) return;
-      state.goals = r.goals;
-      for (const g of r.goals) state.goalsSeen.add(g.id);
-      renderGoals();
-      renderCards(true);
-    }).catch(() => alert("Couldn't save goals: the OSRS TaskMaster upload service didn't respond. Your change will be lost when you leave this page."));
+    const r = await goalSaves(id, { id, edit, body });
+    // Skipped or overtaken: a newer change was made meanwhile, and its own save follows.
+    if (!r.current) return;
+    if (r.error) return alert("Couldn't save goals: the OSRS TaskMaster upload service didn't respond. Your change will be lost when you leave this page.");
+    // Goals the service kept that this page hadn't seen (added from the RuneLite panel meanwhile).
+    const goals = r.reply?.goals;
+    if (state.source?.id !== id || !Array.isArray(goals) || goals.length === state.goals.length) return;
+    state.goals = goals;
+    for (const g of goals) state.goalsSeen.add(g.id);
+    renderGoals();
+    renderCards(true);
+    return;
   }
-  if (!serverMode) return local.saveGoals(state.name, state.goals);
-  await api(`/api/goals/${encodeURIComponent(state.name)}`, {
-    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(state.goals),
-  }).catch(() => showToastError());
+  local.saveGoals(state.name, state.goals);
 }
 
 // ---- Progress marked by hand ---------------------------------------------------------------
 // For players who don't sync after every session: quests, diary tiers and combat achievements can
-// be ticked off here. Marks are kept in this browser (in both modes) and dropped once a sync shows
+// be ticked off here. Marks are kept in this browser (pasted and uploaded profiles alike) and dropped once a sync shows
 // the same thing done, so the game always wins.
 
 const marksKey = (name) => `tm.marks:${keyOf(name)}`;
@@ -498,7 +543,11 @@ function trackPrevious(name, raw, goals) {
   const cur = compactProfile(raw, goals);
   hist = hist.filter((h) => h.syncedAt <= cur.syncedAt).sort((x, y) => x.syncedAt - y.syncedAt);
   const last = hist[hist.length - 1];
-  if (!last || last.syncedAt < cur.syncedAt) {
+  // A profile with values that can't be right (profileIssues: e.g. one taken before the game had
+  // sent everything after a hop) isn't kept: compared with later, it would show progress that
+  // didn't happen ("+3 quests"). The page still shows it, with its warning.
+  const sound = !profileIssues(raw).length;
+  if (sound && (!last || last.syncedAt < cur.syncedAt)) {
     // Keep the newest sync, but don't let one every few minutes crowd the history: replace the
     // newest entry when it's less than 30 minutes after the one before it.
     const before = hist[hist.length - 2];
@@ -526,7 +575,6 @@ function showError(msg) {
   el.textContent = msg ?? "";
   if (msg) { $("#intro").hidden = false; $("#app").hidden = true; }
 }
-function showToastError() { alert("Couldn't save goals: the server didn't respond."); }
 
 // ---- Rendering ---------------------------------------------------------------------------
 
@@ -1203,14 +1251,22 @@ function cardHTML(c, i) {
 /** Under "Fastest logs first", the rough time a log or pet card takes, so the order makes sense. */
 function estHTML(c) {
   const text = estText(c);
-  return text ? `<span class="est" title="Rough time on average, from drop rates where known: what Fastest logs first orders by">${esc(text)}</span>` : "";
+  const tip = c.timeGuess
+    ? "TaskMaster's rough guess: the OSRS Wiki gives no drop rate or kill rate to work it out from. What Fastest logs first orders by"
+    : "Average time from the OSRS Wiki's drop rates: at your own pace where the plugin has timed your kills, otherwise at the kill rates the wiki's money making guides assume. What Fastest logs first orders by";
+  return text ? `<span class="est" title="${tip}">${esc(text)}</span>` : "";
 }
-/** "~12 h", "20+ h" or "under 1 h" for a log or pet suggestion under Fastest logs first, else null. */
+/**
+ * "~12 h", "20+ h" or "under 1 h" for a log or pet suggestion under Fastest logs first, with
+ * " (guess)" when it's TaskMaster's rough guess rather than worked out from the wiki; else null.
+ * The RuneLite panel shows the same text.
+ */
 function estText(c) {
   if (!state.fastest || c.hours == null || !HUNT_CATEGORIES.has(c.category)) return null;
   const h = c.hours;
   // At its tier's floor (the drop rates alone say quicker): "20+ h" rather than a precise-looking number.
-  return c.hoursRaw < h ? `${fmtHours(h)}+ h` : h < 1 ? "under 1 h" : `~${fmtHours(h)} h`;
+  const text = c.hoursRaw < h ? `${fmtHours(h)}+ h` : h < 1 ? "under 1 h" : `~${fmtHours(h)} h`;
+  return c.timeGuess ? `${text} (guess)` : text;
 }
 const fmtHours = (h) => Math.round(h).toLocaleString();
 
@@ -1790,6 +1846,7 @@ function planNotes(plan) {
   return `
     ${plan.unchecked?.length ? `<p class="plannote">Not in this profile, so not planned (if you haven't done them, copy a fresh profile from the plugin): ${esc(plan.unchecked.join(", "))}.</p>` : ""}
     ${plan.unknown.length ? `<p class="plannote">Not in our requirement tables, so their own requirements aren't included (check the wiki): ${esc(plan.unknown.join(", "))}.</p>` : ""}
+    ${plan.unordered?.length ? `<p class="plannote">Left out because our requirement tables have them waiting for each other, so they can't be put in order (check the wiki): ${esc(plan.unordered.join(", "))}.</p>` : ""}
     ${plan.skipped.length ? `<p class="plannote">Custom goals aren't planned: ${esc(plan.skipped.join(", "))}.</p>` : ""}
     <p class="plannote">Quest requirements are from the OSRS Wiki, down every prerequisite chain. Times use the wiki training guides' XP rates and assume you start each skill where you are now. Boosts, quest XP rewards and items you already own aren't counted.${accountKind(state.snap).iron ? " As an Ironman, quest and diary items you can't buy are steps of their own (only the quests and diary tiers we've checked so far)." : ""}</p>`;
 }
@@ -2281,7 +2338,8 @@ function readHash() {
     const p = new URLSearchParams(raw);
     return { id: p.get("id"), edit: p.get("edit"), focus: p.get("focus") };
   }
-  return { name: decodeURIComponent(raw) };
+  // A broken address (#%E0) opens the page as if it had none.
+  try { return { name: decodeURIComponent(raw) }; } catch { return {}; }
 }
 
 window.addEventListener("hashchange", () => {
@@ -2335,14 +2393,14 @@ async function importFile(file) {
 }
 
 function refreshKnown() {
-  // Profiles this browser knows about: pasted ones (or the local server's), plus opened links.
+  // Profiles this browser knows about: pasted ones, plus opened links.
   const names = [];
-  for (const n of [...((serverMode ? refreshKnown.server : local.names()) ?? []).map((n) => n.replace(/_/g, " ")), ...links.all().map((l) => l.name)]) {
+  for (const n of [...local.names().map((n) => n.replace(/_/g, " ")), ...links.all().map((l) => l.name)]) {
     if (n && !names.some((m) => keyOf(m) === keyOf(n))) names.push(n);
   }
   $("#known").innerHTML = names.map((n) => `<option value="${esc(n)}">`).join("");
   const list = $("#knownlist");
-  if (!serverMode && names.length) {
+  if (names.length) {
     list.hidden = false;
     list.innerHTML = `Profiles in this browser: ${names.map((n) => `<button type="button" class="link" data-open="${esc(n)}">${esc(n)}</button>`).join(", ")}`;
   } else list.hidden = true;
@@ -2367,7 +2425,6 @@ function setupImport() {
   $("#importslot").innerHTML = importBoxHTML();
   $("#importdlgslot").innerHTML = importBoxHTML();
   document.addEventListener("paste", (e) => {
-    if (serverMode) return;
     const text = e.clipboardData?.getData("text") ?? "";
     // In a paste box, or anywhere outside a text field.
     const field = e.target.closest?.("input, textarea, select");
@@ -2380,9 +2437,9 @@ function setupImport() {
   document.addEventListener("change", (e) => {
     if (e.target.matches(".importbox input[type=file]")) importFile(e.target.files[0]).finally(() => { e.target.value = ""; });
   });
-  document.addEventListener("dragover", (e) => { if (!serverMode && e.dataTransfer?.types?.includes("Files")) e.preventDefault(); });
+  document.addEventListener("dragover", (e) => { if (e.dataTransfer?.types?.includes("Files")) e.preventDefault(); });
   document.addEventListener("drop", (e) => {
-    if (serverMode || !e.dataTransfer?.files?.length) return;
+    if (!e.dataTransfer?.files?.length) return;
     e.preventDefault();
     importFile(e.dataTransfer.files[0]);
   });
@@ -2419,17 +2476,6 @@ function setupImport() {
   try { setQuestReqs(await api("data/quest-reqs.json")); } catch { /* fall back to the hand-made quest tables */ }
   // Game icons are local files too (exported from the game cache); without them the page uses text.
   await loadGameIcons();
-  // Server mode only when this page is served by Start-LocalServer.ps1, which answers on localhost
-  // only; anywhere else (the hosted site) profiles are pasted in and kept in the browser, and the
-  // page doesn't ask for a server that can't be there.
-  if (["localhost", "127.0.0.1"].includes(location.hostname)) {
-    try {
-      const names = await api("api/profiles");
-      if (Array.isArray(names)) { serverMode = true; refreshKnown.server = names; }
-    } catch { /* a plain static server, or the local server isn't running */ }
-  }
-  document.body.classList.remove("booting");
-  document.body.classList.toggle("static", !serverMode);
   setupImport();
   // The logo goes back to the start page. A plain click stays on this page; opening it in a new
   // tab (Ctrl/middle click) behaves like a normal link.
@@ -2447,6 +2493,6 @@ function setupImport() {
   if (last) {
     $("#name").value = last;
     // Profiles this browser already has (pasted or linked) open straight away.
-    if (h.name || (!serverMode && local.get(last)) || links.byName(last)) load(last);
+    if (h.name || local.has(last) || links.byName(last)) load(last);
   }
 })();

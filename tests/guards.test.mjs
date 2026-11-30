@@ -3,7 +3,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { candidates, profileIssues, xpForLevel, STYLE_EFFORT } from "../web/recommender.js";
+import { readFileSync } from "node:fs";
+import { candidates, profileIssues, slayerTask, xpForLevel, STYLE_EFFORT } from "../web/recommender.js";
 import { CATEGORIES } from "../web/recommender.js";
 import { loadDropRates, sampleAccount, sampleGoals, SAMPLE_IDS, fullAccount, FULL_GOALS } from "./test-account.mjs";
 
@@ -35,6 +36,31 @@ for (const [name, snap, goals] of ACCOUNTS) {
   });
 }
 
+// The standing rule for numbers shown to players: a time says where it comes from, the OSRS Wiki
+// (drop rates, money making guides' kill rates, training guides), the player's own pace (timed by
+// the plugin) or TaskMaster's rough guess.
+const TIME = /\b\d[\d,]*(?:–\d[\d,]*)?\s*(?:hours?|minutes?|min|h)\b|under an hour|under 5 minutes/;
+const SOURCE = /OSRS Wiki|your pace|rough guess/;
+test("every time shown on a card says where it comes from: the OSRS Wiki, your pace or a rough guess", () => {
+  for (const [name, snap, goals] of ACCOUNTS) {
+    let wiki = 0, guess = 0;
+    for (const c of candidates(snap, goals, ALL_CONTENT)) {
+      // The card's own lines (`why`), not its detail: a task's detail is the game's text ("in less
+      // than 30 minutes").
+      const texts = c.why.filter(Boolean);
+      if (texts.some((t) => TIME.test(t))) assert.ok(texts.some((t) => SOURCE.test(t)), `${name}: ${c.id} shows a time without its source: ${texts.join(" | ")}`);
+      // Log and pet cards carry an estimate for Fastest logs first, flagged when it's a guess.
+      if (c.hours != null && (c.category === "clog" || c.category === "pets")) {
+        assert.equal(typeof c.timeGuess, "boolean", `${name}: ${c.id} says whether its time is a guess`);
+        c.timeGuess ? guess++ : wiki++;
+      }
+    }
+    assert.ok(wiki > 0 && guess > 0, `${name}: some log times come from the wiki (${wiki}) and some are guesses (${guess})`);
+    const slayer = slayerTask(snap, goals);
+    if (slayer?.detail) assert.match(slayer.detail, SOURCE, `${name}: the Slayer card's time`);
+  }
+});
+
 test("profile issues: none for real-shaped profiles", () => {
   for (const [name, snap] of ACCOUNTS) assert.deepEqual(profileIssues(snap), [], name);
   assert.deepEqual(profileIssues(null), []);
@@ -59,6 +85,55 @@ test("profile issues: impossible values are named", () => {
   for (const t of short.combatAchievements.tasks) t.done = true;
   short.combatAchievements.points = 0;
   assert.deepEqual(profileIssues(short).map((i) => i.key), ["combatAchievements"]);
+});
+
+test("profile issues: a profile taken before the game sent everything is flagged (kept out of the 8-hour history)", () => {
+  // Quests not sent yet, quest points already in.
+  const quests = clone(sampleAccount());
+  for (const q of quests.quests) q.state = "NOT_STARTED";
+  assert.deepEqual(profileIssues(quests).map((i) => i.key), ["quests"]);
+  assert.match(profileIssues(quests)[0].text, /^\d+ quest points, but no quest finished$/);
+  // The other way round: quests in, quest points not yet.
+  const points = clone(sampleAccount());
+  points.questPoints = 0;
+  assert.deepEqual(profileIssues(points).map((i) => i.key), ["quests"]);
+  assert.match(profileIssues(points)[0].text, /^No quest points, but \d+ finished quests that give some$/);
+  // A brand-new account (no quest points, nothing finished) is fine.
+  const fresh = clone(sampleAccount());
+  fresh.questPoints = 0;
+  for (const q of fresh.quests) q.state = "NOT_STARTED";
+  assert.deepEqual(profileIssues(fresh), []);
+});
+
+test("profile issues: quest points must be what the finished quests give", () => {
+  const issues = (snap) => profileIssues(snap).map((i) => i.text);
+  // Some quests not in yet: the points are more than the finished ones give.
+  const some = clone(sampleAccount());
+  some.quests.filter((q) => q.state === "FINISHED").slice(0, 25).forEach((q) => { q.state = "NOT_STARTED"; });
+  assert.match(issues(some)[0] ?? "", /^Quest points \(\d+\) don't match the quests marked finished \(\d+\)$/);
+  // Points not all in yet: fewer than the finished quests give.
+  const fewer = clone(sampleAccount());
+  fewer.questPoints -= 1;
+  assert.deepEqual(issues(fewer).length, 1);
+  // Quests the profile doesn't list may be done (newer than the player's RuneLite): the points can
+  // be over what the listed quests give, by up to what the unlisted ones give, and no more.
+  const newer = clone(sampleAccount());
+  const listed = new Set(newer.quests.map((q) => q.name));
+  const wiki = JSON.parse(readFileSync(new URL("../web/data/quest-reqs.json", import.meta.url), "utf8")).quests;
+  const unlisted = Object.entries(wiki).reduce((n, [q, r]) => n + (listed.has(q) ? 0 : r.points ?? 0), 0);
+  newer.questPoints += unlisted;
+  assert.deepEqual(issues(newer), [], `${unlisted} points from quests the profile doesn't list`);
+  newer.questPoints += 1;
+  assert.equal(issues(newer).length, 1);
+  // A short list (an old or trimmed profile) can't be checked exactly.
+  const short = clone(sampleAccount());
+  short.quests = short.quests.filter((q) => q.state === "FINISHED").slice(0, 20);
+  assert.deepEqual(issues(short), []);
+  // A finished quest the wiki snapshot doesn't know: its points are unknown, so no check.
+  const unknown = clone(sampleAccount());
+  unknown.quests.push({ name: "A quest from next week", state: "FINISHED" });
+  unknown.questPoints += 4;
+  assert.deepEqual(issues(unknown), []);
 });
 
 test("stale game data is reported, fresh data isn't", async () => {

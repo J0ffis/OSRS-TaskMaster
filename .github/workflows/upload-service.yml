@@ -1,0 +1,40 @@
+# Tests the Automatic upload service (sync/) on every push and pull request that changes it:
+# `npm run test:local` starts a throwaway copy of the service (empty database in a temp folder,
+# the settings that get deployed) and runs sync/test against it. Nothing is deployed and no
+# Cloudflare account is used.
+#
+# scripts/Start-AutoUploadTest.ps1 is in the paths because sync/test/config.test.mjs reads it.
+# Actions are pinned to a commit; the comment says which release that is.
+name: Upload service
+
+on:
+  push:
+    paths: ["sync/**", "scripts/Start-AutoUploadTest.ps1", ".github/workflows/upload-service.yml"]
+  pull_request:
+    paths: ["sync/**", "scripts/Start-AutoUploadTest.ps1", ".github/workflows/upload-service.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upload-service-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sync
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: sync/package-lock.json
+      - name: Install wrangler
+        run: npm ci --no-audit --no-fund
+      - name: Service tests
+        run: npm run test:local

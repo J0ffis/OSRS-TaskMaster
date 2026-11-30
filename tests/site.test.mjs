@@ -83,7 +83,7 @@ test("site: the page only ever loads its own files", () => {
   assert.doesNotMatch(html, /<(script|link)[^>]+(src|href)="https?:/i, "index.html loads something from another site");
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i, "index.html has an inline script");
   assert.doesNotMatch(read("styles.css"), /url\(\s*["']?https?:|@import/i, "styles.css loads something from another site");
-  // Every fetch goes to a path on the same site (data files, icons, the local server's /api).
+  // Every fetch goes to a path on the same site (data files, icons, samples).
   for (const [file, src] of Object.entries(scripts)) {
     for (const m of src.matchAll(/\b(?:fetch|api)\(\s*([`"'])([^`"']*)/g)) {
       assert.doesNotMatch(m[2], /^(https?:)?\/\//i, `${file} fetches ${m[2]}`);
@@ -93,4 +93,22 @@ test("site: the page only ever loads its own files", () => {
   const links = [...(html + app).matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)].map((m) => m[0]);
   assert.ok(links.length > 5);
   for (const a of links) assert.match(a, /rel="noopener noreferrer"/, a);
+});
+
+test("site: the Content-Security-Policy allows the page's own files and the upload service, nothing else", () => {
+  const meta = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
+  assert.ok(meta, "index.html has a Content-Security-Policy meta tag");
+  assert.ok(html.indexOf(meta[0]) < html.indexOf("<link"), "it comes before anything the page loads");
+  const csp = Object.fromEntries(meta[1].split(";").map((d) => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v]));
+  assert.deepEqual(csp["default-src"], ["'self'"]);
+  assert.deepEqual(csp["script-src"], ["'self'"], "no inline scripts or eval");
+  assert.deepEqual(csp["img-src"], ["'self'"], "icons are this site's own files");
+  assert.deepEqual(csp["style-src"], ["'self'", "'unsafe-inline'"]);
+  assert.deepEqual(csp["base-uri"], ["'none'"]);
+  // The upload service: every address config.js can pick, and no other site.
+  const service = [...scripts["config.js"].matchAll(/"(https?:\/\/[^"]+)"/g)].map((m) => m[1]);
+  assert.equal(service.length, 2, "config.js has the local and the live service address");
+  assert.deepEqual(csp["connect-src"], ["'self'", ...service]);
+  // Cards set style attributes, which 'unsafe-inline' allows; inline event handlers it doesn't.
+  assert.doesNotMatch(html + app, /\son[a-z]+="/, "an inline event handler (onclick=...) would be blocked");
 });

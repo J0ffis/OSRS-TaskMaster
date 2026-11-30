@@ -118,6 +118,13 @@ function needMatches(where, re, names) {
 // ---- Tiers ------------------------------------------------------------------------------
 for (const [k, v] of Object.entries(KB.PAGE_EFFORT)) { needPage(`PAGE_EFFORT`, k); needTier(`PAGE_EFFORT "${k}"`, v); }
 for (const [k, v] of Object.entries(KB.MONSTER_EFFORT)) { needMonster(`MONSTER_EFFORT`, k); needTier(`MONSTER_EFFORT "${k}"`, v); }
+// Kill-count CA aliases: each key must be a combat achievement boss with a kill-count task.
+for (const [k, names] of Object.entries(KB.KC_CA_NAMES)) {
+  if (!game.combatAchievements.some((t) => t.monster === k && /\b\d[\d,]*\s+times\b/i.test(t.description ?? ""))) {
+    err(`KC_CA_NAMES`, `"${k}" has no "N times" combat achievement task.${hint(k, monsters)}`);
+  }
+  if (!Array.isArray(names) || !names.length || names.some((n) => typeof n !== "string" || !n.trim())) err(`KC_CA_NAMES "${k}"`, "needs a list of kill-count names.");
+}
 for (const [k, v] of Object.entries(KB.ITEM_EFFORT)) {
   needItem(`ITEM_EFFORT`, k);
   needTier(`ITEM_EFFORT "${k}"`, v?.effort);
@@ -130,6 +137,20 @@ for (const k of Object.keys(KB.SLAYER_EFFORT_MINUTES)) if (!["Quick", "Medium"].
 for (const k of Object.keys(KB.CLOG_EASE)) needPage("CLOG_EASE", k);
 for (const k of Object.keys(KB.CLUE_PAGE_BASE)) needPage("CLUE_PAGE_BASE", k);
 for (const k of Object.keys(KB.MINUTES_PER_ATTEMPT)) needPage("MINUTES_PER_ATTEMPT", k);
+// Times shown to players: the wiki's rates, each with the money making guide it comes from.
+for (const [k, v] of Object.entries(KB.WIKI_ATTEMPTS_PER_HOUR)) {
+  const where = `WIKI_ATTEMPTS_PER_HOUR "${k}"`;
+  needPage(where, k);
+  if (k in KB.MINUTES_PER_ATTEMPT) err(where, "is also in MINUTES_PER_ATTEMPT (rough guesses): keep it in one table.");
+  const rate = v?.rate ?? [];
+  if (!(rate.length === 1 || rate.length === 2) || !rate.every((n) => n > 0) || rate[0] > (rate[1] ?? rate[0])) {
+    err(where, "`rate` should be [per hour] or [slowest, fastest], above 0.");
+  }
+  if (!v?.guide) err(where, "needs the `guide` it comes from (the page name under Money making guide/).");
+}
+for (const [k, v] of Object.entries(KB.SOURCE_RULES)) {
+  if (v.perHour != null && (!(v.perHour > 0) || !v.guide)) err(`SOURCE_RULES "${k}"`, "`perHour` needs a number above 0 and the `guide` it comes from.");
+}
 for (const k of KB.WILDERNESS_PAGES) needPage("WILDERNESS_PAGES", k);
 for (const k of KB.WILDERNESS_MONSTERS) needMonster("WILDERNESS_MONSTERS", k);
 for (const k of Object.keys(KB.TAB_MINUTES)) if (!tabs.includes(k)) err("TAB_MINUTES", `"${k}" isn't a collection log tab (${tabs.join(", ")}).`);
@@ -165,7 +186,6 @@ for (const [skill, q] of Object.entries(KB.SKILL_UNLOCK_QUESTS ?? {})) {
   if (!skills.has(skill)) err("SKILL_UNLOCK_QUESTS", `"${skill}" isn't a skill.${hint(skill, skills)}`);
   needQuest(`SKILL_UNLOCK_QUESTS ${skill}`, q);
 }
-for (const t of Object.keys(KB.DIARY_TIER_TOTAL)) if (!DIARY_TIERS.includes(t)) err("DIARY_TIER_TOTAL", `"${t}" isn't a diary tier.`);
 KB.CONTENT_REQS.forEach((r, i) => {
   const where = `CONTENT_REQS[${i}]`;
   needMatches(where, r.match, [...pages, ...monsters]);

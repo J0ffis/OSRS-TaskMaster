@@ -32,6 +32,18 @@ version = '0.1.0'
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release.set(11)
+    // Every compiler warning about this plugin's code, so new ones show up in the build output
+    // (and in CI). Left out: "classfile" (annotations missing from RuneLite's own jars) and
+    // "processing" (annotations that Lombok doesn't handle): dozens of lines, none about our code.
+    options.compilerArgs += ['-Xlint:all,-classfile,-processing']
+}
+
+// Show which test failed and why in the console, not only in build/reports.
+tasks.withType(Test).configureEach {
+    testLogging {
+        events 'failed', 'skipped'
+        exceptionFormat 'full'
+    }
 }
 
 // Launch RuneLite in developer mode with this plugin loaded: .\gradlew run

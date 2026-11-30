@@ -4,8 +4,9 @@
 # Run it by double-clicking "Test Auto-Upload.bat" in the project folder.
 #
 # What it does, in order:
-#   1. Finds Node.js (or offers to download a private copy, like Java: no admin rights, nothing
-#      installed system-wide) and, the first time, installs the upload service's tools (about 50 MB).
+#   1. Finds Node.js (or offers to download a private copy, like Java: checked against its
+#      published checksum, no admin rights, nothing installed system-wide) and, the first time,
+#      installs the upload service's tools (about 50 MB).
 #   2. Prepares the local database (safe to repeat; existing test data is kept).
 #   3. Starts the upload service on http://127.0.0.1:8789 and the website on http://127.0.0.1:8790
 #      in the background (their output goes to sync\.wrangler\logs; closing this window stops them).
@@ -47,6 +48,11 @@ function Read-YesNo($question) {
   $a = Read-Host "   $question [Y/n]"
   return ($a -eq "" -or $a -match "^(y|yes)$")
 }
+# A download is only unpacked if it matches the SHA-256 checksum its publisher lists for it.
+function Assert-Checksum($file, $expected) {
+  $actual = (Get-FileHash -Algorithm SHA256 -Path $file).Hash
+  if ($actual -ne "$expected".Trim()) { throw "the download doesn't match its published SHA-256 checksum, so it wasn't used (expected $expected, got $actual)" }
+}
 function Test-Port($port) {
   try { $c = New-Object Net.Sockets.TcpClient; $c.Connect("127.0.0.1", $port); $c.Close(); return $true } catch { return $false }
 }
@@ -84,8 +90,15 @@ if (-not $node) {
       Where-Object { $_.lts -and $_.files -contains "win-x64-zip" } | Select-Object -First 1
     if (-not $release) { throw "couldn't find the current Node.js LTS release" }
     $ver = $release.version
+    $file = "node-$ver-win-x64.zip"
+    # Each Node.js release lists its files' checksums in SHASUMS256.txt ("<sha256>  <file>").
+    $sums = Invoke-RestMethod -UseBasicParsing -Uri "https://nodejs.org/dist/$ver/SHASUMS256.txt"
+    $sum = [regex]::Match("$sums", "(?m)^([0-9a-f]{64})\s+$([regex]::Escape($file))\s*$")
+    if (-not $sum.Success) { throw "Node.js lists no checksum for $file" }
     Write-Info "Downloading Node.js $ver..."
-    Invoke-WebRequest -UseBasicParsing -Uri "https://nodejs.org/dist/$ver/node-$ver-win-x64.zip" -OutFile $zip
+    Invoke-WebRequest -UseBasicParsing -Uri "https://nodejs.org/dist/$ver/$file" -OutFile $zip
+    Write-Info "Checking the download..."
+    Assert-Checksum $zip $sum.Groups[1].Value
     Write-Info "Unpacking..."
     if (Test-Path $unpack) { Remove-Item $unpack -Recurse -Force }
     Expand-Archive -Path $zip -DestinationPath $unpack -Force
@@ -152,8 +165,12 @@ function Start-Background($name, $dir, $arguments) {
 }
 # --ip 127.0.0.1: on Windows "localhost" can mean the IPv6 address only, and the plugin, the
 # website and the checks below all use 127.0.0.1.
+# --var: the websites that may use this local service. wrangler.toml lists only the live website
+# (it's what gets deployed); this adds the local ones. Same list as the "dev" script in
+# sync\package.json (sync\test\config.test.mjs checks they match).
+$Origins = "https://j0ffis.github.io,http://127.0.0.1:8787,http://localhost:8787,http://127.0.0.1:8790"
 $service = Start-Background "upload-service" $Sync @("`"$wrangler`"", "dev", "--ip", "127.0.0.1", "--port", $ServicePort,
-  "--local", "--persist-to", "`"$State`"", "--show-interactive-dev-session=false")
+  "--local", "--persist-to", "`"$State`"", "--var", "ALLOWED_ORIGINS:$Origins", "--show-interactive-dev-session=false")
 $website = Start-Background "website" $Root @("`"$(Join-Path $PSScriptRoot 'serve-website.mjs')`"", $WebPort)
 
 function Show-Log($name) {

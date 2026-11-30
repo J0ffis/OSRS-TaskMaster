@@ -1,4 +1,5 @@
-# Private, per-machine data: sync token, synced profiles and goals
+# Private data the old local server (server/Server.java, retired) kept: its sync token and the
+# profiles and goals sent to it. Checkouts may still have the folder, so keep ignoring it.
 server/data/
 
 # Private notes kept on this PC only (e.g. LAUNCH-PLAN.local.md)

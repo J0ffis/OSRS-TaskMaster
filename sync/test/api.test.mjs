@@ -36,6 +36,13 @@ test("upload, then read by id", async () => {
   assert.equal(got.data.public, false);
 });
 
+test("your pace: the profile's pace section (totals only) is kept as uploaded", async () => {
+  const key = newKey(), { id } = await ids(key);
+  const pace = { bosses: { Zulrah: { perHour: 22.5, kills: 40, day: "2026-11-30" } }, slayer: { "Abyssal demons": { perHour: 150, kills: 30, day: "2026-11-30" } } };
+  assert.equal((await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq(), { pace }) } })).status, 200);
+  assert.deepEqual((await api("GET", `/v1/profile/${id}`)).data.profile.pace, pace);
+});
+
 test("private profiles can't be found by name", async () => {
   const key = newKey(), name = uniq();
   await api("PUT", "/v1/profile", { key, body: { profile: profile(name) } });
@@ -79,13 +86,31 @@ test("goals need the edit token", async () => {
   assert.deepEqual((await api("GET", `/v1/profile/${id}`)).data.goals, goals);
 });
 
-test("goals survive the next profile upload", async () => {
+// Takes about 30 seconds: it waits out the gap between uploads, as the plugin does.
+test("an upload within 30 s is refused with Retry-After; sent again then, it lands and keeps goals and picks", async () => {
   const key = newKey(), { id, edit } = await ids(key);
-  await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq()) } });
+  const name = uniq();
+  assert.equal((await api("PUT", "/v1/profile", { key, body: { profile: profile(name) } })).status, 200);
   await api("PUT", `/v1/goals/${id}`, { body: [{ id: "g", type: "custom", text: "Fire cape" }], headers: { "X-Edit-Token": edit } });
-  // Uploads closer than 30 s apart are skipped, so this checks the skip path keeps goals too.
-  await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq()) } });
-  assert.equal((await api("GET", `/v1/profile/${id}`)).data.goals.length, 1);
+  await api("PUT", `/v1/picks/${id}`, { body: { tiers: { Quick: [{ id: "keep", title: "Do keep" }] } }, headers: { "X-Edit-Token": edit } });
+
+  // "Show my profile publicly" switched on right after that upload: refused, not quietly dropped.
+  const soon = await api("PUT", "/v1/profile", { key, body: { profile: profile(name, { questPoints: 9 }), public: true } });
+  assert.equal(soon.status, 429);
+  const wait = Number(soon.headers.get("Retry-After"));
+  assert.ok(wait >= 1 && wait <= 30, `Retry-After ${wait}`);
+  assert.equal(soon.data.retryAfter, wait);
+  assert.equal((await api("GET", `/v1/public/${name}`)).status, 404, "still private");
+  assert.equal((await api("GET", `/v1/profile/${id}`)).data.profile.questPoints, undefined, "the refused profile isn't stored");
+
+  await new Promise((r) => setTimeout(r, wait * 1000 + 300));
+  const again = await api("PUT", "/v1/profile", { key, body: { profile: profile(name, { questPoints: 9 }), public: true } });
+  assert.equal(again.status, 200);
+  assert.equal(again.data.public, true);
+  const got = await api("GET", `/v1/public/${name}`);
+  assert.equal(got.data.profile.questPoints, 9);
+  assert.equal(got.data.goals.length, 1, "goals survive the upload");
+  assert.equal((await api("GET", `/v1/picks/${id}`)).data.picks.tiers.Quick[0].id, "keep", "picks survive the upload");
 });
 
 test("bad uploads are refused", async () => {
@@ -202,14 +227,6 @@ test("picks: the pinned route is saved for the panel, cleaned and capped", async
   assert.deepEqual(got.view.route, { goals: ["g1", "g2"], keys: ["quest:Q0"] }, "visitors get the goal ids");
   await api("PUT", `/v1/picks/${id}`, { body: { tiers: {}, route: "nonsense" }, headers: { "X-Edit-Token": edit } });
   assert.equal((await api("GET", `/v1/picks/${id}`)).data.picks.route, null, "unpinned or bad: no route");
-});
-
-test("picks: a new upload keeps them", async () => {
-  const key = newKey(), { id, edit } = await ids(key);
-  await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq()) } });
-  await api("PUT", `/v1/picks/${id}`, { body: { tiers: { Quick: [pick("keep")] } }, headers: { "X-Edit-Token": edit } });
-  await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq()) } });
-  assert.equal((await api("GET", `/v1/picks/${id}`)).data.picks.tiers.Quick[0].id, "keep");
 });
 
 test("make it a goal (panel): adds the goal the saved pick carries, once", async () => {
@@ -333,4 +350,16 @@ test("picks: a log row's time estimate (Fastest logs first) reaches the panel, t
   const got = (await api("GET", `/v1/picks/${id}`)).data.picks.tiers.Medium;
   assert.deepEqual(got.map((p) => p.est), ["~12 h", null, null, "x".repeat(20)]);
   assert.deepEqual(got.map((p) => p.id), ["a", "b", "c", "d"], "order is kept: the panel shows them as the website sent them");
+});
+
+// Last on purpose: it uses up this PC's name lookups for a minute. (Running `npm test` again
+// against the same `npm run dev` within that minute fails the lookup tests; `npm run test:local`
+// starts a new service each time.)
+test("rate limit: name lookups past 20 a minute get 429 with Retry-After; calls with an id don't count", async () => {
+  let r;
+  for (let i = 0; i < 25 && r?.status !== 429; i++) r = await api("GET", `/v1/public/${uniq()}`);
+  assert.equal(r.status, 429, "refused within 21 lookups");
+  assert.equal(r.headers.get("Retry-After"), "60");
+  assert.match(r.data.error, /Try again in a minute/);
+  assert.equal((await api("GET", "/v1/profile/AAAAAAAAAAAAAAAAAAAAAA")).status, 404, "reading by id isn't limited");
 });

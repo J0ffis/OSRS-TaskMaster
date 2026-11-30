@@ -5,6 +5,8 @@
 #
 # Before publishing, the checks job runs the knowledge-base checker and the suggestion tests
 # (tests/). If either fails, the site isn't published and the live site stays as it was.
+# The plugin and the upload service have their own workflows (plugin.yml, upload-service.yml).
+# Actions are pinned to a commit; the comment says which release that is.
 name: Publish website
 
 on:
@@ -19,16 +21,18 @@ on:
 permissions:
   contents: read
 
+# A newer push waits for the running publish instead of cancelling it: a deploy cut off halfway
+# can leave Pages in a bad state (GitHub's own Pages template does the same).
 concurrency:
   group: pages-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
       - name: Check knowledge-base.js
@@ -48,10 +52,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: web
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

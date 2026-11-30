@@ -26,7 +26,7 @@ uploaded.
 | Combat achievements | Points, reward tiers and completed tasks |
 | Collection log | Totals, the page layout from the game cache, and obtained items when you click Search |
 | Pets | The collection log's "All Pets" page |
-| Kill counts | "Your X kill count is: N" chat messages, and the kill count shown at the top of a boss's collection log page when you open it |
+| Kill counts | The game's kill-count chat messages (bosses, raids, Wintertodt and the like), and the kill count shown at the top of a boss's collection log page when you open it |
 
 **Never read:** your bank, inventory, equipment or anything about your wealth.
 
@@ -41,7 +41,8 @@ The latest profile is also saved on your PC in `.runelite/osrs-taskmaster/<name>
 > (see the [tester guide](../TESTER-GUIDE.md#4-automatic-upload-test-auto-uploadbat)).
 
 Rather not copy and paste? Switch on **Automatic upload** in the plugin's settings. Your profile
-then uploads on login and as you play, and **Open website** shows your latest suggestions on any
+then uploads on login, as you play, and once more when you log out or hop worlds, and
+**Open website** shows your latest suggestions on any
 browser, with your goals.
 
 - **Your next grinds** appears in the panel: your suggestions per tier (Quick wins, Balanced,
@@ -55,7 +56,8 @@ browser, with your goals.
   The list itself is made by the website, so opening the website gives you a fresh one; the
   panel picks it up within 5 minutes.
   With **Fastest logs first** switched on on the website, collection log and pet rows come
-  quickest first and show a rough time ("Collection log · ~12 h"); Refresh steps on to the next
+  quickest first and show a rough time ("Collection log · ~12 h", from the wiki's drop and kill
+  rates, or "~12 h (guess)" where the wiki has no figure to work from); Refresh steps on to the next
   quickest. The list also gets a **Collection log** choice: log and pet rows only, from every
   tier, quickest first. It goes away when you switch Fastest logs first off.
 - **Your route** appears above it once you pin a route with the website's route planner: the
@@ -74,7 +76,12 @@ browser, with your goals.
   **Reset my links** gives you new links and stops every old one working; your goals are kept.
 - Switch on **Show my profile publicly** to let anyone look you up by name on the website.
 - **Delete my uploaded data** removes your profile and goals from the server and switches
-  uploads off.
+  uploads off. It shows while Automatic upload is on, and for an account that has uploaded
+  before even when upload is off, so you can still delete it later.
+- Times on the website and in the panel use **your own pace** once you've done 10 or more kills
+  of a boss (or on a Slayer task) with the plugin running: it times your kill-count messages and
+  keeps only the totals (kills per hour and how many kills that's from, never when each kill
+  happened).
 - Uploads contain the same data as above (never your bank, inventory or gear). As with any
   website, the server can see your IP address while uploading; if you'd rather it didn't, keep
   using copy and paste, which never sends anything.

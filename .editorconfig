@@ -19,7 +19,7 @@ indent_style = space
 indent_size = 2
 charset = latin1
 
-# RuneLite plugin and local server: tabs, like RuneLite's own code.
+# RuneLite plugin and the icon tool: tabs, like RuneLite's own code.
 [*.java]
 indent_style = tab
 

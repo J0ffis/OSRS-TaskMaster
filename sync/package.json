@@ -4,11 +4,12 @@
   "description": "OSRS TaskMaster auto-upload service (Cloudflare Worker + D1).",
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev --ip 127.0.0.1 --port 8789 --local",
+    "dev": "wrangler dev --ip 127.0.0.1 --port 8789 --local --var ALLOWED_ORIGINS:https://j0ffis.github.io,http://127.0.0.1:8787,http://localhost:8787,http://127.0.0.1:8790",
     "db:local": "wrangler d1 execute taskmaster --local --file=schema.sql",
     "db:remote": "wrangler d1 execute taskmaster --remote --file=schema.sql",
     "deploy": "wrangler deploy",
-    "test": "node --test \"test/*.test.mjs\""
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:local": "node test/with-service.mjs"
   },
   "devDependencies": {
     "wrangler": "^4"

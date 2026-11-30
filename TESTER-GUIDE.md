@@ -40,7 +40,7 @@ isn't live for everyone yet, which is why it only works through **Test Auto-Uplo
 3. A black window opens and walks you through setup:
    - **Java:** if it asks to download Java, type **Y** and press Enter. This is a private copy
      (about 190 MB) that only TaskMaster uses. It doesn't install anything system-wide or need
-     admin rights.
+     admin rights, and it's checked against the checksum its publisher lists before it's used.
    - **Login:** if you have a **Jagex account** (you log in through the Jagex Launcher), follow
      the steps it shows once:
      1. Open the Start menu and search for **RuneLite (configure)**.
@@ -96,13 +96,14 @@ only; nothing is sent anywhere else just yet.
    start, the black window shows why: send a screenshot of it.
 4. Log in to the game. Open the **OSRS TaskMaster** panel and click **Open website**. There's
    nothing to set up in RuneLite's settings, and the browser doesn't open until you click it.
-5. Just play. Your progress uploads by itself, at most every 5 minutes as it changes, and the
+5. Just play. Your progress uploads by itself, at most every 5 minutes as it changes and once more
+   when you log out or hop worlds, and the
    website picks it up when you switch back to it. **Your next grinds** in the panel fills in once
    you've opened the website; click **Sync** there to update it.
 
-**What it looks like:** the panel's note says *Automatic upload is on*, and it has two more
-buttons, **Upload now** and **Copy share link**, plus **Your next grinds** (your suggestions, a
-tier at a time) and **Reset my links**. Once you pin a route on the website, **Your route** shows
+**What it looks like:** the panel's note says *Automatic upload is on*, and it has a **Copy share
+link** button, plus **Your next grinds** (your suggestions, a tier at a time; **Sync** there
+uploads straight away), **Reset my links** and **Delete my uploaded data**. Once you pin a route on the website, **Your route** shows
 above the suggestions. The website opens at `http://127.0.0.1:8790/#id=…`, and your name shows
 *Uploaded … ago* and **Owner**. Links only work on this PC.
 
@@ -145,7 +146,8 @@ again.
   **Also include**. Wilderness tasks are marked **☠ Wilderness: PvP risk**: other players can
   attack you there, and you can lose what you carry.
 - Hunting collection log slots? Turn on **Fastest logs first** under the category chips: log and
-  pet cards then come quickest first, each with a rough time ("~12 h"), and Shuffle moves on to
+  pet cards then come quickest first, each with a rough time ("~12 h", or "~12 h (guess)" where
+  the OSRS Wiki gives nothing to work it out from), and Shuffle moves on to
   the next quickest. Switch off the other categories to see only log cards. With Automatic
   upload, the RuneLite panel's list then also offers **Collection log**: just your log and pet
   slots, quickest first.

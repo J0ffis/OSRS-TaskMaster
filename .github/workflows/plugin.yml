@@ -1,0 +1,38 @@
+# Builds the RuneLite plugin (plugin/) and runs its tests, on every push and pull request that
+# changes it. Nothing is published: the Plugin Hub builds the plugin itself.
+#
+# - The Gradle wrapper jar (plugin/gradle/wrapper/gradle-wrapper.jar) is a binary nobody reads, so
+#   it's checked against Gradle's published checksums before anything runs it.
+# - Windows, like the launchers and the PCs this is built on (the repository has gradlew.bat only).
+# - Java 11, the version the plugin is compiled for (options.release 11 in build.gradle).
+# - Actions are pinned to a commit; the comment says which release that is.
+name: Plugin
+
+on:
+  push:
+    paths: ["plugin/**", ".github/workflows/plugin.yml"]
+  pull_request:
+    paths: ["plugin/**", ".github/workflows/plugin.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Check the Gradle wrapper
+        uses: gradle/actions/wrapper-validation@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: 11
+          cache: gradle
+      - name: Build and test
+        run: .\plugin\gradlew.bat -p plugin build --console=plain
