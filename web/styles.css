@@ -81,7 +81,7 @@ main { max-width: 1160px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 40px) 8
 .error { color: var(--bad); background: #2b1612; border: 1px solid #5b2a22; padding: 10px 12px; border-radius: 8px; }
 
 /* Summary */
-.summary { display: grid; grid-template-columns: auto 1fr; gap: 18px 28px; align-items: center;
+.summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px 28px; align-items: center;
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px; }
 .who h2 { font: 600 26px var(--serif); margin: 0; display: flex; align-items: center; flex-wrap: wrap; }
 .who .muted { font-size: 13px; }
@@ -135,10 +135,12 @@ main { max-width: 1160px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 40px) 8
 .sk:not(:hover):not(:focus-within) .star:not(.on) { display: none; }
 .sampletype { display: flex; align-items: center; gap: 8px; margin: 6px 0 4px; }
 .sampletype select { padding: 4px 8px; font-size: 13px; }
-.stats { display: flex; flex-wrap: wrap; gap: 8px 26px; justify-content: flex-end; }
+/* Three equal columns, two rows, whatever the name column beside them holds (a showcase, a public
+   profile note): the numbers line up the same on the owner's page and on a view-only page. */
+.stats { display: grid; grid-template-columns: repeat(3, minmax(92px, max-content)); gap: 10px 26px; justify-content: end; }
 .stat { min-width: 92px; }
 .stat b { display: block; font: 600 20px var(--serif); font-variant-numeric: tabular-nums; }
-.stat span { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+.stat span { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; white-space: nowrap; }
 .stale { color: var(--gold); }
 
 /* Section head */
@@ -593,9 +595,10 @@ a.tierbox:hover { outline: 2px solid var(--gold-dim); outline-offset: 1px; }
   .cards { grid-template-columns: 1fr; }
   .lower { grid-template-columns: 1fr; }
   .summary { grid-template-columns: 1fr; }
-  .stats { justify-content: flex-start; }
+  .stats { justify-content: start; }
 }
 @media (max-width: 560px) {
+  .stats { grid-template-columns: repeat(2, minmax(92px, max-content)); }
   .top { flex-direction: column; align-items: stretch; }
   #name { flex: 1; width: auto; }
 }

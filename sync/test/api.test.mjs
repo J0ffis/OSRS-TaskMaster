@@ -214,6 +214,25 @@ test("picks: the owner's view is saved for visitors, cleaned", async () => {
   assert.equal((await api("GET", `/v1/picks/${id}`)).data.picks.view, null, "no view saved");
 });
 
+test("picks: the owner's showcase is kept in the view for visitors, as plain names", async () => {
+  const key = newKey(), { id, edit } = await ids(key);
+  await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq()) } });
+  const put = (view) => api("PUT", `/v1/picks/${id}`, { body: { tiers: {}, view }, headers: { "X-Edit-Token": edit } });
+  const viewOf = async () => (await api("GET", `/v1/picks/${id}`)).data.picks.view;
+  await put({ style: "mix", showcase: { item: " Abyssal whip ", boss: "Vorkath", quest: "", skill: "slayer", extra: "no", pet: "x" } });
+  assert.deepEqual((await viewOf()).showcase, { item: "Abyssal whip", boss: "Vorkath", skill: "slayer" }, "four slots, trimmed, empty ones dropped");
+  await put({ style: "mix", showcase: { item: 5, boss: ["x"], quest: null, skill: {} } });
+  assert.equal((await viewOf()).showcase, undefined, "only text is kept");
+  await put({ style: "mix", showcase: { item: "x".repeat(500) } });
+  assert.equal((await viewOf()).showcase.item.length, 80, "names are cut to 80 characters");
+  await put({ style: "mix", showcase: "Abyssal whip" });
+  assert.equal((await viewOf()).showcase, undefined, "not an object");
+  await put({ style: "mix", showcase: [{ item: "a" }] });
+  assert.equal((await viewOf()).showcase, undefined, "not a list");
+  await put({ style: "mix" });
+  assert.equal((await viewOf()).showcase, undefined, "no showcase, none saved");
+});
+
 test("picks: the pinned route is saved for the panel, cleaned and capped", async () => {
   const key = newKey(), { id, edit } = await ids(key);
   await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq()) } });

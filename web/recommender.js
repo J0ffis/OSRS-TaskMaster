@@ -1252,6 +1252,24 @@ export function showcasePicks(snap, saved) {
   return out;
 }
 
+/** The longest showcase name that is shared (sync/src/index.js cleans to the same length). */
+export const SHOWCASE_NAME_MAX = 80;
+
+/**
+ * The saved showcase as it is shared with visitors of a share link or public profile: only the
+ * four known slots, only plain names (a visitor's page looks them up in the same profile with
+ * showcasePicks), empty slots left out.
+ */
+export function showcaseToShare(saved) {
+  const out = {};
+  if (!saved || typeof saved !== "object") return out;
+  for (const kind of SHOWCASE_KINDS) {
+    const v = saved[kind];
+    if (typeof v === "string" && v.trim()) out[kind] = v.trim().slice(0, SHOWCASE_NAME_MAX);
+  }
+  return out;
+}
+
 /**
  * The one choice the picker offers first for a slot, or null: the rarest pet (else rarest item),
  * the most-killed boss, the skill with the most XP. Quests have no obvious favourite.

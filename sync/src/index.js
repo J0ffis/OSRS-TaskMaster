@@ -307,6 +307,11 @@ async function savePicks(request, env, id) {
 // whether log cards come fastest first.
 const VIEW_STYLES = ["quick", "balanced", "long", "mix"];
 const VIEW_CONTENT = ["minigames", "wilderness", "clues"];
+// The owner's showcase: a favourite item or pet, boss, quest and skill, as plain names. Visitors'
+// pages look them up in the same profile, so nothing else is stored. (Same length as
+// SHOWCASE_NAME_MAX in web/recommender.js.)
+const SHOWCASE_SLOTS = ["item", "boss", "quest", "skill"];
+const SHOWCASE_NAME_MAX = 80;
 function cleanView(v) {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const off = Array.isArray(v.off) ? v.off.filter((k) => typeof k === "string" && /^[a-z]{2,12}$/.test(k)).slice(0, 12) : [];
@@ -317,11 +322,19 @@ function cleanView(v) {
   // had when pinned (for "4 of 19 steps done").
   const route = v.route && typeof v.route === "object" && Array.isArray(v.route.goals)
     ? { goals: strings(v.route.goals, 50, 60), keys: strings(v.route.keys, 300, 160) } : null;
+  const showcase = {};
+  if (v.showcase && typeof v.showcase === "object" && !Array.isArray(v.showcase)) {
+    for (const slot of SHOWCASE_SLOTS) {
+      const name = cleanText(v.showcase[slot], SHOWCASE_NAME_MAX).trim();
+      if (name) showcase[slot] = name;
+    }
+  }
   return {
     style: VIEW_STYLES.includes(v.style) ? v.style : "balanced", off, content, hidden,
     // "Fastest logs first": log and pet suggestions in time order, quickest first.
     ...(v.fastest === true ? { fastest: true } : {}),
     ...(route?.goals.length ? { route } : {}),
+    ...(Object.keys(showcase).length ? { showcase } : {}),
   };
 }
 

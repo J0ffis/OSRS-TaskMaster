@@ -19,7 +19,7 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   stays with the account that holds it until that account hasn't uploaded for 30 days.
 - **Who can change what:** only a request with the edit token can change goals or picks; anyone
   else gets 403, and the website shows such visitors a *View only* page: the owner's own view
-  (grind style, category filters, opt-in content and the suggestions they hid with *Not for me*,
+  (grind style, category filters, opt-in content, the suggestions they hid with *Not for me*, their showcase,
   saved as `view` with the picks) with no tiers, Shuffle, Swap, filters or goal controls. Owners
   can preview it with *See it as others do*. The owner's
   *Copy share link* (in the plugin and on the website) only ever contains the id.
