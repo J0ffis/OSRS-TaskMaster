@@ -36,6 +36,13 @@ test("upload, then read by id", async () => {
   assert.equal(got.data.public, false);
 });
 
+test("your pace: the profile's pace section (totals only) is kept as uploaded", async () => {
+  const key = newKey(), { id } = await ids(key);
+  const pace = { bosses: { Zulrah: { perHour: 22.5, kills: 40, day: "2026-11-30" } }, slayer: { "Abyssal demons": { perHour: 150, kills: 30, day: "2026-11-30" } } };
+  assert.equal((await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq(), { pace }) } })).status, 200);
+  assert.deepEqual((await api("GET", `/v1/profile/${id}`)).data.profile.pace, pace);
+});
+
 test("private profiles can't be found by name", async () => {
   const key = newKey(), name = uniq();
   await api("PUT", "/v1/profile", { key, body: { profile: profile(name) } });

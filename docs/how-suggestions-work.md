@@ -96,7 +96,12 @@ For collection log items the tier comes from the drop rate: expected hours =
 times") show the time for the kills left, and their tier is the harder of the task's own tier and
 that time. The hour limits are `EFFORT_HOURS`.
 
-Every time a player sees says where it comes from:
+Every time a player sees says where it comes from, in this order:
+- **Your pace:** the plugin times your own kills (the profile's `pace`: kills per hour per boss
+  and per Slayer task, totals only; see [what the plugin reads](data-sources.md)). Once it's from
+  at least 10 kills measured in the last 120 days, it's used first ("about 3 hours for the 60
+  kills left at your pace (22 kills an hour, from your last 40 kills)"). A boss counted under
+  several names (raid modes) combines them (`paceOf`).
 - **OSRS Wiki:** `WIKI_ATTEMPTS_PER_HOUR` holds the kills (or chests, raids, completions) per
   hour that each boss's money making guide states its profit assumes, read 2026-11-29, with the
   guide's name. Where the wiki has guides for several setups it's a range ("about 4–6 hours at

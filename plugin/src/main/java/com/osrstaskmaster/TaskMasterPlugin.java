@@ -127,6 +127,10 @@ public class TaskMasterPlugin extends Plugin
 		"(?i)congratulations|well done|collection log");
 	private final CompletionTracker completions = new CompletionTracker();
 	private final SlayerTaskWatch slayerWatch = new SlayerTaskWatch();
+	/** Your pace per boss and Slayer task (totals in ProgressStore). */
+	private final KillPace pace = new KillPace();
+	/** Slayer kills timed since the store was last saved: saved when leaving the world, not per kill. */
+	private boolean paceUnsaved;
 	private final Map<Skill, Integer> lastLevels = new java.util.EnumMap<>(Skill.class);
 	private int ticksUntilCompletionCheck = -1;
 
@@ -225,6 +229,8 @@ public class TaskMasterPlugin extends Plugin
 		clientToolbar.removeNavigation(navButton);
 		overlayManager.remove(completionOverlay);
 		session++;
+		savePace();
+		pace.pause();
 		resetCompletions();
 		loadedAccount = -1;
 		settle.reset();
@@ -255,10 +261,23 @@ public class TaskMasterPlugin extends Plugin
 				// coming back isn't a task, and nothing is read until the next login settles.
 				flushPending();
 				slayerWatch.pause();
+				// Time away from the world isn't killing time; the pace timed so far is kept.
+				pace.pause();
+				savePace();
 				settle.gameState(e.getGameState());
 				break;
 			default:
 				break;
+		}
+	}
+
+	/** Slayer kills timed since the last save: save them now. Client thread. */
+	private void savePace()
+	{
+		if (paceUnsaved)
+		{
+			paceUnsaved = false;
+			store.save();
 		}
 	}
 
@@ -568,6 +587,9 @@ public class TaskMasterPlugin extends Plugin
 			// The chat message is always the latest count; merge only keeps one entry per boss
 			// whatever the capitalisation (a collection log page may have added it first).
 			ClogKillCounts.merge(store.killCounts, kc.getKey(), kc.getValue());
+			// A chat message comes as the kill happens, so it times your pace too.
+			pace.killCount(store.bossPace, kc.getKey(), kc.getValue(), System.currentTimeMillis());
+			paceUnsaved = false;
 			store.save();
 			dirty = true;
 		}
@@ -594,6 +616,12 @@ public class TaskMasterPlugin extends Plugin
 		if (settle.settled() && slayerVarp)
 		{
 			noteSlayerTask();
+		}
+		// A kill on the task (the count going down) times your pace on it.
+		if (settle.settled() && varp == VarPlayerID.SLAYER_COUNT
+			&& pace.slayerCount(store.slayerPace, collector.currentSlayerTaskName(), e.getValue(), System.currentTimeMillis()))
+		{
+			paceUnsaved = true;
 		}
 		int varbit = e.getVarbitId();
 		if (varbit == VarbitID.SLAYER_TASKS_COMPLETED || varbit == VarbitID.SLAYER_WILDERNESS_TASKS_COMPLETED)

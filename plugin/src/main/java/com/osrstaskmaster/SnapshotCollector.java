@@ -117,7 +117,20 @@ public class SnapshotCollector
 		s.put("diaryStarted", diaryStarted());
 		s.put("combatAchievements", combatAchievements());
 		s.put("slayer", slayer());
+		s.put("pace", pace());
 		return s;
+	}
+
+	/**
+	 * Your own pace, as KillPace keeps it: kills per hour, how many kills that's from and the day
+	 * it was measured, per boss (kill-count chat names) and per Slayer task. Totals only.
+	 */
+	private Map<String, Object> pace()
+	{
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("bosses", KillPace.forProfile(store.bossPace));
+		out.put("slayer", KillPace.forProfile(store.slayerPace));
+		return out;
 	}
 
 	// ---- Slayer ---------------------------------------------------------------------------

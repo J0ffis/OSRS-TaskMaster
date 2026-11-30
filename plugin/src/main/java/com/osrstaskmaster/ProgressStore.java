@@ -40,6 +40,10 @@ public class ProgressStore
 	/** The latest finished Slayer tasks, newest last, at most {@link #RECENT_SLAYER} of them. */
 	public List<FinishedTask> slayerFinished = new ArrayList<>();
 	static final int RECENT_SLAYER = 20;
+	/** Your pace per boss, under the kill-count chat name (see KillPace): totals only. */
+	public Map<String, KillPace.Entry> bossPace = new LinkedHashMap<>();
+	/** Your pace per Slayer task, under the task's name. */
+	public Map<String, KillPace.Entry> slayerPace = new LinkedHashMap<>();
 
 	public static class FinishedTask
 	{
@@ -91,6 +95,8 @@ public class ProgressStore
 		StoredTask storedSlayer;
 		int slayerTasksDone;
 		List<FinishedTask> slayerFinished;
+		Map<String, KillPace.Entry> bossPace;
+		Map<String, KillPace.Entry> slayerPace;
 	}
 
 	/** Saved progress read back, or null when it can't be read (damaged, or a format this version doesn't know). */
@@ -115,6 +121,8 @@ public class ProgressStore
 		storedSlayer = null;
 		slayerTasksDone = 0;
 		slayerFinished = new ArrayList<>();
+		bossPace = new LinkedHashMap<>();
+		slayerPace = new LinkedHashMap<>();
 
 		String json = configManager.getRSProfileConfiguration(TaskMasterConfig.GROUP, KEY);
 		if (json == null || json.isEmpty())
@@ -136,6 +144,8 @@ public class ProgressStore
 		storedSlayer = s.storedSlayer;
 		slayerTasksDone = Math.max(0, s.slayerTasksDone);
 		if (s.slayerFinished != null) slayerFinished = s.slayerFinished;
+		if (s.bossPace != null) bossPace = s.bossPace;
+		if (s.slayerPace != null) slayerPace = s.slayerPace;
 		// Re-save so any fields from older versions (e.g. wealth) are dropped.
 		save();
 	}
@@ -149,6 +159,8 @@ public class ProgressStore
 		s.storedSlayer = storedSlayer;
 		s.slayerTasksDone = slayerTasksDone;
 		s.slayerFinished = slayerFinished;
+		s.bossPace = bossPace;
+		s.slayerPace = slayerPace;
 		configManager.setRSProfileConfiguration(TaskMasterConfig.GROUP, KEY, gson.toJson(s));
 	}
 }

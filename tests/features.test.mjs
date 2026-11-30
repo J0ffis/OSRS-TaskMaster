@@ -156,6 +156,56 @@ test("kill-count tasks say how long the kills left take, and are never a lower t
   }
 });
 
+// ---- Your pace (the plugin times your own kills) -----------------------------------------------
+
+const today = new Date().toISOString().slice(0, 10);
+const withPace = (bosses, slayer = {}) => {
+  const snap = clone(fullAccount());
+  snap.killCounts = { ...snap.killCounts, Zulrah: 10 };
+  snap.pace = { bosses, slayer };
+  return snap;
+};
+const zulrahLine = (snap) => candidates(snap, [], { content: { minigames: true, wilderness: true, clues: true } })
+  .filter((c) => c.id.startsWith("ca:") && c.meta.monster === "Zulrah")
+  .flatMap((c) => c.why).find((w) => / kills? left/.test(w));
+
+test("your pace: kill times use the player's own rate once it's from enough recent kills", () => {
+  const line = zulrahLine(withPace({ Zulrah: { perHour: 30, kills: 40, day: today } }));
+  assert.match(line, /kills left at your pace \(30 kills an hour, from your last 40 kills\)$/);
+  // Too few kills, or measured long ago: the wiki's rate instead.
+  assert.match(zulrahLine(withPace({ Zulrah: { perHour: 30, kills: 5, day: today } })), /at 20 kills an hour \(OSRS Wiki money making guide\)$/);
+  assert.match(zulrahLine(withPace({ Zulrah: { perHour: 30, kills: 40, day: "2020-01-01" } })), /OSRS Wiki/);
+});
+
+test("your pace: log cards use it too, and it isn't a guess", () => {
+  const list = candidates(withPace({ Zulrah: { perHour: 30, kills: 40, day: today } }), [], {});
+  const fang = list.find((c) => c.id.startsWith("clog:") && c.meta.page === "Zulrah" && c.why.some((w) => /from Zulrah/.test(w)));
+  assert.ok(fang, "a Zulrah drop card");
+  assert.ok(fang.why.some((w) => /at your pace \(30 kills an hour/.test(w)), fang.why.join(" | "));
+  assert.equal(fang.timeGuess, false);
+});
+
+test("your pace: a boss's counts under several names (raid modes) are combined", async () => {
+  const { paceOf } = await import("../web/recommender.js");
+  const snap = withPace({
+    "Chambers of Xeric": { perHour: 3, kills: 10, day: today },
+    "Chambers of Xeric Challenge Mode": { perHour: 1.5, kills: 10, day: "2026-01-01" },
+  });
+  // 20 raids in 10/3 + 10/1.5 = 10 hours.
+  assert.deepEqual(paceOf(snap, "Chambers of Xeric"), { perHour: 2, kills: 20, day: today });
+  assert.equal(paceOf(snap, "Zulrah"), null);
+});
+
+test("your pace: the Slayer card uses the player's pace on that task", async () => {
+  const { slayerTask } = await import("../web/recommender.js");
+  const snap = sampleAccount("main"); // on an Abyssal demons task
+  const name = snap.slayer.task.name;
+  snap.pace = { bosses: {}, slayer: { [name.toLowerCase()]: { perHour: 150, kills: 30, day: today } } };
+  const card = slayerTask(snap, []);
+  assert.match(card.detail, /of killing left at your pace \(150 kills an hour, from your last 30 kills\)\.$/);
+  assert.equal(card.timeGuess, false);
+});
+
 // ---- Sections missing from a profile --------------------------------------------------------
 
 test("missing sections: none for a current profile, named for one from an older plugin", async () => {

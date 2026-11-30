@@ -85,14 +85,56 @@ function dropChance(itemName, page) {
   return { p: chance(best), from: best.from, rarity: best.rarity, rule: SOURCE_RULES[best.from] ?? null };
 }
 
+// ---- Your pace ------------------------------------------------------------------------------
+// The plugin times the player's own kills: profile `pace` = { bosses: { kill-count name: { perHour,
+// kills, day } }, slayer: { task name: … } }, totals only. Used ahead of the wiki's rate once it's
+// from at least PACE_MIN_KILLS kills measured within PACE_MAX_DAYS of the profile.
+const PACE_MIN_KILLS = 10;
+const PACE_MAX_DAYS = 120;
+/** A pace entry fit to use: from enough kills and recent enough. Else null. */
+function usablePace(p, snap) {
+  if (!(p?.perHour > 0) || !(p.kills >= PACE_MIN_KILLS)) return null;
+  const day = Date.parse(p.day ?? "");
+  return Number.isFinite(day) && (snap?.syncedAt || Date.now()) - day > PACE_MAX_DAYS * 864e5 ? null : p;
+}
+/**
+ * The player's pace at a boss or raid (a log page or a combat achievement's monster):
+ * { perHour, kills, day } over every kill-count name it counts under (raid modes, KC_PAGE_NAMES,
+ * KC_CA_NAMES), or null when there isn't a usable one.
+ */
+export function paceOf(snap, name) {
+  const bosses = snap?.pace?.bosses;
+  if (!bosses || !name) return null;
+  const wanted = new Set([name, ...(KC_PAGE_NAMES[name] ?? []), ...(KC_CA_NAMES[name] ?? [])].map(kcName));
+  const hits = Object.entries(bosses)
+    .filter(([k, p]) => (wanted.has(kcName(k)) || wanted.has(kcModeless(k))) && p?.perHour > 0 && p.kills > 0)
+    .map(([, p]) => p);
+  if (!hits.length) return null;
+  const kills = hits.reduce((t, p) => t + p.kills, 0);
+  const hours = hits.reduce((t, p) => t + p.kills / p.perHour, 0);
+  const day = hits.map((p) => p.day).filter(Boolean).sort().at(-1) ?? null;
+  return usablePace({ perHour: Math.round((kills / hours) * 10) / 10, kills, day }, snap);
+}
+/** The player's pace on a Slayer task (by its name, any capitals), or null. */
+function slayerPaceOf(snap, task) {
+  const entry = Object.entries(snap?.pace?.slayer ?? {}).find(([k]) => norm(k) === norm(task));
+  return entry ? usablePace(entry[1], snap) : null;
+}
+
 /**
  * How long one attempt (a kill, chest, raid or completion) at `page` takes, and where that comes
- * from: { minutes, perHour: [slowest, fastest], unit, guide, guess }. The OSRS Wiki's money making
- * guide rate when there is one (WIKI_ATTEMPTS_PER_HOUR, or a SOURCE_RULES reward table), else
- * TaskMaster's rough guess (`guess: true`, `perHour` null), which the page labels as such.
- * Null when there's nothing to go on and no tab to fall back to.
+ * from: { minutes, perHour: [slowest, fastest], unit, guide, guess, pace }. In order: the player's
+ * own pace (paceOf, `pace` set), the OSRS Wiki's money making guide rate (WIKI_ATTEMPTS_PER_HOUR,
+ * or a SOURCE_RULES reward table), else TaskMaster's rough guess (`guess: true`, `perHour` null),
+ * which the page labels as such. Null when there's nothing to go on and no tab to fall back to.
  */
-export function attemptTime(page, tab, rule = null) {
+export function attemptTime(page, tab, rule = null, snap = null) {
+  // A reward table's own rate (Tempoross permits) isn't a kill rate, so pace doesn't apply there.
+  const mine = rule?.perHour ? null : paceOf(snap, page);
+  if (mine) {
+    const unit = WIKI_ATTEMPTS_PER_HOUR[page]?.unit ?? "kills";
+    return { minutes: 60 / mine.perHour, perHour: [mine.perHour, mine.perHour], unit, guide: null, guess: false, pace: mine };
+  }
   const wiki = rule?.perHour ? { rate: [rule.perHour], unit: rule.unit, guide: rule.guide } : WIKI_ATTEMPTS_PER_HOUR[page];
   if (wiki) {
     const [slow, fast = slow] = wiki.rate;
@@ -114,14 +156,15 @@ const eachText = (minutes) => (minutes >= 1 ? `${Math.round(minutes * 10) / 10} 
  */
 function attemptsTimeText(attempts, t, what = "") {
   const h = attempts * t.minutes / 60;
+  if (t.pace) return `${hoursRangeText({ low: h, high: h })}${what} at your pace (${t.pace.perHour} ${t.unit} an hour, from your last ${t.pace.kills.toLocaleString()} ${t.unit})`;
   if (t.guess) return `${h < 1 ? "under an hour" : `roughly ${hoursText(h)}`}${what} (TaskMaster's rough guess: ${eachText(t.minutes)} each)`;
   const range = hoursRangeText({ low: attempts / t.perHour[1], high: attempts / t.perHour[0] });
   return `${range}${what} at ${rateText(t)} (OSRS Wiki money making guide)`;
 }
 
 /** Expected time to get an item: { hours, guess, text } from attempts needed and attemptTime. */
-function expectedHours(chance, page, tab) {
-  const t = attemptTime(page, tab, chance.rule) ?? attemptTime(page, "Bosses");
+function expectedHours(chance, page, tab, snap) {
+  const t = attemptTime(page, tab, chance.rule, snap) ?? attemptTime(page, "Bosses", null, snap);
   const attempts = 1 / chance.p;
   return { hours: attempts * t.minutes / 60, guess: t.guess, text: attemptsTimeText(attempts, t) };
 }
@@ -582,7 +625,7 @@ const hoursText = (h) => (h < 1 ? "under an hour" : `${Math.round(h)} hour${Math
  * { hours, guess, line }.
  */
 function killHours({ need, have }, monster, snap) {
-  const t = attemptTime(monster, snap.collectionLog?.pages?.[monster]?.tab);
+  const t = attemptTime(monster, snap.collectionLog?.pages?.[monster]?.tab, null, snap);
   if (!t) return null;
   const left = have == null ? need : need - have;
   if (left <= 0) return null;
@@ -761,7 +804,7 @@ function wordLabel(word, members) {
  * items are Balanced > clue pages taper up as they fill > the wiki drop rate (expected hours) >
  * the hand-made rare list > easy content is Quick > everything else is Balanced.
  */
-function itemEffort(item, page, tab, pageRatio) {
+function itemEffort(item, page, tab, pageRatio, snap) {
   const fixed = ITEM_EFFORT_LC[String(item.name).toLowerCase()];
   if (fixed) return fixed.effort;
   if (PAGE_EFFORT[page]) return PAGE_EFFORT[page];
@@ -773,7 +816,7 @@ function itemEffort(item, page, tab, pageRatio) {
     return EFFORTS[Math.min(2, base + taper)];
   }
   const chance = tab !== "Minigames" ? dropChance(item.name, page) : null;
-  if (chance) return hoursToEffort(expectedHours(chance, page, tab).hours);
+  if (chance) return hoursToEffort(expectedHours(chance, page, tab, snap).hours);
   if (rarity(item.name)) return "Long";
   return (CLOG_EASE[page] ?? 0) >= 6 ? "Quick" : "Medium";
 }
@@ -785,13 +828,13 @@ function itemEffort(item, page, tab, pageRatio) {
  * because the raw rate understates the grind (superior drops, raids, team content, duplicate
  * protection), the estimate is at least that tier's lower limit, which makes it a rough guess too.
  */
-function itemHours(item, page, tab, effort) {
+function itemHours(item, page, tab, effort, snap) {
   const chance = tab === "Clues" || tab === "Minigames" ? null : dropChance(item.name, page);
   const forced = ITEM_EFFORT_LC[String(item.name).toLowerCase()] || PAGE_EFFORT[page] || tab === "Raids"
     || PROTECTED_ITEMS.some((re) => re.test(item.name));
   const tier = effort === CHALLENGE ? "Long" : effort;
   if (!chance) return { hours: EFFORT_FALLBACK_HOURS[tier] ?? EFFORT_FALLBACK_HOURS.Medium, guess: true };
-  const e = expectedHours(chance, page, tab);
+  const e = expectedHours(chance, page, tab, snap);
   const floor = forced ? tierFloor(effort) : 0;
   return e.hours >= floor ? { hours: e.hours, guess: e.guess } : { hours: floor, guess: true };
 }
@@ -822,7 +865,7 @@ function clogCandidates(snap) {
     const got = nonPet.length - missing.length;
     const ratio = got / nonPet.length;
     const ease = CLOG_EASE[name] ?? 0;
-    const effortOf = (i) => itemEffort(i, name, p.tab, ratio);
+    const effortOf = (i) => itemEffort(i, name, p.tab, ratio, snap);
     // Show the game's own counts (pets included) so numbers match the in-game log; effort and
     // scoring above still leave pets out.
     const shownGot = p.items.filter((i) => i.quantity > 0).length;
@@ -840,7 +883,7 @@ function clogCandidates(snap) {
     const longMissing = missing.filter((i) => effortOf(i) === "Long").length;
     const pageEffort = usual === "Long" && longMissing > CHALLENGE_MIN_MISSING ? CHALLENGE : usual;
     const rares = missing.filter((i) => rarity(i.name));
-    const hoursOf = (i) => itemHours(i, name, p.tab, effortOf(i));
+    const hoursOf = (i) => itemHours(i, name, p.tab, effortOf(i), snap);
     out.push({
       id: `clogpage:${name}`,
       category: "clog",
@@ -897,7 +940,7 @@ function clogCandidates(snap) {
       const rank = kc ? nonPet.filter((i) => isKcReward(i.name) && kcSeries(i.name) === kcSeries(item.name)).findIndex((i) => i.id === item.id) : 0;
       if (fixed?.why) why.push(fixed.why);
       else if (kc) why.push(rank ? "A kill-count reward: needs many more completions than the last rank" : "A kill-count reward: unlocks after a set number of completions");
-      else if (chance) why.push(`${chance.rarity} from ${chance.from}: on average ${expectedHours(chance, name, p.tab).text}`);
+      else if (chance) why.push(`${chance.rarity} from ${chance.from}: on average ${expectedHours(chance, name, p.tab, snap).text}`);
       else if (band) why.push(`A ${band} drop: plan for a long haul`);
       else if (ease >= 6) why.push(`${name} is one of the quicker logs to fill`);
       why.push(progressLine);
@@ -953,7 +996,7 @@ function petCandidates(snap) {
       why,
       progress: null,
       effort: "Long",
-      ...timeFields(itemHours(pet, pet.source ?? "", page?.tab, "Long"), "Long"),
+      ...timeFields(itemHours(pet, pet.source ?? "", page?.tab, "Long", snap), "Long"),
       base: 14 + otherRatio * 18 + (kills != null ? 4 : 0),
       meta: { pet: pet.name, page: pet.source },
     });
@@ -1009,13 +1052,16 @@ export function slayerTask(snap, goals = []) {
   if (goal) why.push(`Moves your goal "${goalTitle(goal)}" forward`);
   if (s.streak) why.push(`${s.streak}-task streak${s.points != null ? ` · ${fmt(s.points)} Slayer points` : ""}`);
 
-  // Boss tasks with a wiki rate use it; everything else is TaskMaster's rough guess, labelled so.
-  const wikiBoss = t.boss ? Object.keys(WIKI_ATTEMPTS_PER_HOUR).find((k) => norm(k) === norm(t.name)) : null;
+  // Your own pace on this task first; then a boss task's wiki rate; else TaskMaster's rough guess,
+  // labelled so.
+  const mine = slayerPaceOf(snap, t.name);
+  const wikiBoss = !mine && t.boss ? Object.keys(WIKI_ATTEMPTS_PER_HOUR).find((k) => norm(k) === norm(t.name)) : null;
   const wiki = wikiBoss ? attemptTime(wikiBoss) : null;
-  const perHour = wiki ? 60 / wiki.minutes : SLAYER_KILLS_PER_HOUR[String(t.name).toLowerCase()]
+  const perHour = mine ? mine.perHour : wiki ? 60 / wiki.minutes : SLAYER_KILLS_PER_HOUR[String(t.name).toLowerCase()]
     ?? (t.boss ? SLAYER_DEFAULT_KILLS_PER_HOUR.boss : SLAYER_DEFAULT_KILLS_PER_HOUR.task);
   const minutesLeft = (t.remaining / perHour) * 60;
-  const timeLine = wiki ? `About ${fmtMinutes(minutesLeft)} of killing left at ${rateText(wiki)} (OSRS Wiki money making guide)`
+  const timeLine = mine ? `About ${fmtMinutes(minutesLeft)} of killing left at your pace (${mine.perHour} kills an hour, from your last ${mine.kills} kills)`
+    : wiki ? `About ${fmtMinutes(minutesLeft)} of killing left at ${rateText(wiki)} (OSRS Wiki money making guide)`
     : `Roughly ${fmtMinutes(minutesLeft)} of killing left (TaskMaster's rough guess: ${Math.round(perHour)} kills an hour)`;
 
   // Bosses that also count for this task, each with what still locks it (empty when open).
@@ -1034,7 +1080,7 @@ export function slayerTask(snap, goals = []) {
     bosses,
     title: `${t.boss ? "Slayer boss task" : "Slayer task"}: ${t.remaining} ${t.name} left`,
     detail: `${done}/${total} killed${t.location ? ` in ${t.location}` : ""}. ${timeLine}.`,
-    timeGuess: !wiki,
+    timeGuess: !mine && !wiki,
     why,
     progress: total ? done / total : null,
     minutesLeft,

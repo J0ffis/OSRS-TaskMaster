@@ -37,10 +37,11 @@ for (const [name, snap, goals] of ACCOUNTS) {
 }
 
 // The standing rule for numbers shown to players: a time says where it comes from, the OSRS Wiki
-// (drop rates, money making guides' kill rates, training guides) or TaskMaster's rough guess.
+// (drop rates, money making guides' kill rates, training guides), the player's own pace (timed by
+// the plugin) or TaskMaster's rough guess.
 const TIME = /\b\d[\d,]*(?:–\d[\d,]*)?\s*(?:hours?|minutes?|min|h)\b|under an hour|under 5 minutes/;
-const SOURCE = /OSRS Wiki|rough guess/;
-test("every time shown on a card says where it comes from: the OSRS Wiki or a rough guess", () => {
+const SOURCE = /OSRS Wiki|your pace|rough guess/;
+test("every time shown on a card says where it comes from: the OSRS Wiki, your pace or a rough guess", () => {
   for (const [name, snap, goals] of ACCOUNTS) {
     let wiki = 0, guess = 0;
     for (const c of candidates(snap, goals, ALL_CONTENT)) {

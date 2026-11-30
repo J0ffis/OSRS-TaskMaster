@@ -78,6 +78,10 @@ browser, with your goals.
 - **Delete my uploaded data** removes your profile and goals from the server and switches
   uploads off. It shows while Automatic upload is on, and for an account that has uploaded
   before even when upload is off, so you can still delete it later.
+- Times on the website and in the panel use **your own pace** once you've done 10 or more kills
+  of a boss (or on a Slayer task) with the plugin running: it times your kill-count messages and
+  keeps only the totals (kills per hour and how many kills that's from, never when each kill
+  happened).
 - Uploads contain the same data as above (never your bank, inventory or gear). As with any
   website, the server can see your IP address while uploading; if you'd rather it didn't, keep
   using copy and paste, which never sends anything.

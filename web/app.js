@@ -1253,7 +1253,7 @@ function estHTML(c) {
   const text = estText(c);
   const tip = c.timeGuess
     ? "TaskMaster's rough guess: the OSRS Wiki gives no drop rate or kill rate to work it out from. What Fastest logs first orders by"
-    : "Average time from the OSRS Wiki's drop rates and the kill rates its money making guides assume. What Fastest logs first orders by";
+    : "Average time from the OSRS Wiki's drop rates: at your own pace where the plugin has timed your kills, otherwise at the kill rates the wiki's money making guides assume. What Fastest logs first orders by";
   return text ? `<span class="est" title="${tip}">${esc(text)}</span>` : "";
 }
 /**
