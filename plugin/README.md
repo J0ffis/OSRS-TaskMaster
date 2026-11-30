@@ -69,13 +69,23 @@ browser, with your goals.
   *TaskMaster: Goal completed: 85 Slayer* (or *Suggestion completed*). Only things you finish
   while playing count, each once. A few goal kinds aren't checked in game (pets and items
   you named, "any missing piece", goals you tick by hand).
-- **What is sent:** the profile above (including your character name, which the website shows),  and a secret per-account upload key the plugin makes. If you switch on **Show my profile  publicly**, it also sends a one-way tag made from your RuneLite account hash, so the server can  tell whether a name is yours; the account hash itself never leaves RuneLite, and nothing like  it is sent for a private profile. Your IP address is visible to the server, which doesn't log it.
+- **What is sent:** the profile above (including your character name, which the website shows),
+  and a secret per-account upload key the plugin makes. If you switch on **Show my profile
+  publicly**, it also sends a one-way tag made from your RuneLite account hash, so the server can
+  tell whether a name is yours; the account hash itself never leaves RuneLite, and nothing like
+  it is sent for a private profile. Your IP address is visible to the server, which doesn't log it.
 - Your profile is **private** by default: only people with your link can see it.
   **Copy share link** (here or on the website) gives friends a view-only link: they see your
   suggestions and goals but can't change anything.
 - **Open website** uses your own link, which can change your goals. If you shared it by mistake,
   **Reset my links** gives you new links and stops every old one working; your goals are kept.
-- Switch on **Show my profile publicly** to let anyone look you up by name on the website.
+- Switch on **Show my profile publicly** to let anyone look you up by name on the website. It is
+  off by default and only works with Automatic upload on. **The name isn't verified:** the
+  service can't check that a profile belongs to the name on it, so the first account to claim a
+  name keeps it, and every public page says it is uploaded by a player and unverified, with a
+  **Report this profile** link. If someone has taken your name, or you want a public profile
+  removed, report it there and it is removed by hand. Switching it off, or **Delete my uploaded
+  data**, removes your public page yourself.
 - **Delete my uploaded data** removes your profile and goals from the server and switches
   uploads off. It shows while Automatic upload is on, and for an account that has uploaded
   before even when upload is off, so you can still delete it later.

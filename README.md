@@ -183,7 +183,7 @@ npm run dev        # http://127.0.0.1:8789
 npm test           # end-to-end tests against the service above, in a second terminal
 ```
 
-Set the plugin's **Upload server** setting to `http://127.0.0.1:8789` to test against it (the
+Use `Test Auto-Upload.bat` to test against it (the plugin's upload address is fixed, so only RuneLite's developer mode can point it at `http://127.0.0.1:8789`; the
 one-click test sets it for that run only, without changing your settings).
 Deploying it to Cloudflare is covered in [sync/README.md](sync/README.md).
 

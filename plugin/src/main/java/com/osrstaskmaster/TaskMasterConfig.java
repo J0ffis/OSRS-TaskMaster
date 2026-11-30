@@ -119,7 +119,9 @@ public interface TaskMasterConfig extends Config
 		keyName = "publicProfile",
 		name = "Show my profile publicly",
 		description = "Let anyone look up your suggestions by your name on the website."
-			+ " Off: only people you give your link to can see it.",
+			+ " Off: only people you give your link to can see it."
+			+ " Names aren't verified: the first account to claim a name keeps it, and a public page"
+			+ " says it is uploaded by a player and unverified. Needs Automatic upload.",
 		section = uploadSection,
 		position = 12
 	)
