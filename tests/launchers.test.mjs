@@ -43,3 +43,54 @@ test("launchers: .bat files have Windows line endings", () => {
     assert.ok(!/[^\r]\n/.test(text), `${bat} has a line without CRLF`);
   }
 });
+
+// The four ways of testing, one file each:
+//   Start TaskMaster.bat    copy and paste, the published website
+//   Test Auto-Upload.bat    everything local: service, website, RuneLite (nothing leaves this PC)
+//   Test Live Service.bat   this folder's website and plugin against the LIVE service
+//   Local Server.bat        the local service and website only, no RuneLite
+const read = (f) => readFileSync(join(root, f), "utf8");
+const java = read("plugin/src/main/java/com/osrstaskmaster/TaskMasterConfig.java");
+
+test("launchers: each .bat starts its own script and tells the user when PowerShell itself fails", () => {
+  const want = {
+    "Start TaskMaster.bat": /scripts\\Start-TaskMaster\.ps1/,
+    "Test Auto-Upload.bat": /scripts\\Start-AutoUploadTest\.ps1/,
+    "Test Live Service.bat": /scripts\\Start-LiveTest\.ps1/,
+    "Local Server.bat": /scripts\\Start-AutoUploadTest\.ps1" -NoRuneLite/,
+  };
+  for (const [bat, script] of Object.entries(want)) {
+    const text = read(bat);
+    assert.match(text, script, `${bat} runs the wrong script`);
+    assert.match(text, /if errorlevel 1 if not errorlevel 2/, `${bat} should pause when PowerShell itself fails`);
+  }
+});
+
+test("launchers: Test Live Service uses the plugin's live address and this folder's website", () => {
+  const live = java.match(/DEFAULT_UPLOAD_SERVER = "([^"]+)"/)[1];
+  assert.match(live, /^https:\/\//, "the live service is https");
+  const script = read("scripts/Start-LiveTest.ps1");
+  // The address is read from the plugin, never copied into the script, so it can't go stale.
+  assert.ok(!script.includes(live), "Start-LiveTest.ps1 reads DEFAULT_UPLOAD_SERVER instead of repeating the address");
+  assert.ok(script.includes("DEFAULT_UPLOAD_SERVER ="), "Start-LiveTest.ps1 reads DEFAULT_UPLOAD_SERVER");
+  assert.ok(script.includes('"-PuploadServer=$Server", "-Pwebsite=$WebUrl"'), "RuneLite gets the live service and the local website for this run");
+  assert.match(script, /\$WebUrl = "http:\/\/127\.0\.0\.1:\$WebPort\/"/);
+  // A website served from this PC looks for its service on this port (web/config.js): the forwarder listens there.
+  const local = read("web/config.js").match(/LOCAL \? "http:\/\/127\.0\.0\.1:(\d+)"/)[1];
+  assert.match(script, new RegExp(`\\$BridgePort = ${local}\\b`), "the forwarder listens where a local page looks for the service");
+  assert.match(script, /\$WebPort = 8790\b/);
+  assert.ok(script.includes('$Server, "http://127.0.0.1:$WebPort"'), "the forwarder serves only that website");
+  assert.match(script, /\[switch\]\$NoRuneLite/);
+  // One Node.js download for both launchers: this one asks Test Auto-Upload's script for it.
+  assert.ok(script.includes('Start-AutoUploadTest.ps1") -NodeOnly'), "Node.js comes from Start-AutoUploadTest.ps1 -NodeOnly");
+  assert.match(read("scripts/Start-AutoUploadTest.ps1"), /\[switch\]\$NodeOnly/);
+  assert.match(read("scripts/Start-AutoUploadTest.ps1"), /if \(\$NodeOnly\) \{ exit 0 \}/);
+});
+
+test("launchers: the dev client script offers -Local and -Live for one run", () => {
+  const script = read("scripts/Start-RuneLiteDev.ps1");
+  assert.match(script, /\[switch\]\$Local/);
+  assert.match(script, /\[switch\]\$Live/);
+  assert.ok(script.includes('"-PuploadServer=http://127.0.0.1:8789", "-Pwebsite=http://127.0.0.1:8790/"'), "-Local points at Local Server.bat");
+  assert.ok(script.includes("DEFAULT_UPLOAD_SERVER ="), "-Live reads the plugin's live address");
+});

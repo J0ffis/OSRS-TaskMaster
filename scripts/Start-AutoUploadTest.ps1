@@ -17,11 +17,14 @@
 #
 #   -Reset      start with an empty local database (deletes the test uploads)
 #   -NoRuneLite only start the service and website (e.g. RuneLite is already running)
+#   -NodeOnly   only make sure Node.js is set up (offering the download if needed), then stop:
+#               Start-LiveTest.ps1 uses this so there is one Node.js download, with one checksum check
 # Keep this file ASCII-only: Windows PowerShell 5.1 misreads other characters in scripts without a BOM.
 
 param(
   [switch]$Reset,
-  [switch]$NoRuneLite
+  [switch]$NoRuneLite,
+  [switch]$NodeOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -57,9 +60,11 @@ function Test-Port($port) {
   try { $c = New-Object Net.Sockets.TcpClient; $c.Connect("127.0.0.1", $port); $c.Close(); return $true } catch { return $false }
 }
 
-Write-Host ""
-Write-Host "  OSRS TaskMaster: Automatic upload test (on this PC only)" -ForegroundColor Cyan
-Write-Host "  --------------------------------------------------------" -ForegroundColor Cyan
+if (-not $NodeOnly) {
+  Write-Host ""
+  Write-Host "  OSRS TaskMaster: Automatic upload test (on this PC only)" -ForegroundColor Cyan
+  Write-Host "  --------------------------------------------------------" -ForegroundColor Cyan
+}
 
 # ---- 1. Node.js and the service's tools ------------------------------------------------------
 
@@ -118,6 +123,7 @@ if (-not $node) {
 $npm = Join-Path (Split-Path $node) "npm.cmd"
 $env:PATH = "$(Split-Path $node);$env:PATH"
 Write-Ok "Using Node.js from $node"
+if ($NodeOnly) { exit 0 }
 
 $wrangler = Join-Path $Sync "node_modules\wrangler\bin\wrangler.js"
 if (-not (Test-Path $wrangler)) {

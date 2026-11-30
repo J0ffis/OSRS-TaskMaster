@@ -27,16 +27,21 @@ never reads your bank, inventory or equipment.
 Follow the step-by-step **[tester guide](TESTER-GUIDE.md)**. One download covers both ways of
 testing; the plugin is the same, and the file you double-click picks the mode:
 
-| | `Start TaskMaster.bat` | `Test Auto-Upload.bat` (optional) |
-|---|---|---|
-| Mode | Copy and paste | Automatic upload |
-| Website | The live site (GitHub Pages, published from `main`) | This download's `web/`, served on http://127.0.0.1:8790/ |
-| Upload service | None | A local copy of `sync/` on http://127.0.0.1:8789, data in `sync\.wrangler` |
-| Plugin settings | Saved settings (Automatic upload off by default) | Automatic upload on and pointed at the local service, for that run only |
-| Needs | Java (downloaded if missing) | Java and Node.js (both downloaded if missing) |
+| | `Start TaskMaster.bat` | `Test Auto-Upload.bat` (optional) | `Test Live Service.bat` (optional) |
+|---|---|---|---|
+| Mode | Copy and paste | Automatic upload, everything local | Automatic upload, real service |
+| Website | The live site (GitHub Pages, published from `main`) | This download's `web/`, served on http://127.0.0.1:8790/ | The same local copy of `web/` |
+| Upload service | None | A local copy of `sync/` on http://127.0.0.1:8789, data in `sync\.wrangler` | The real one (`sync.taskmasterhq.app`); the local website reaches it through a forwarder (`scripts/live-bridge.mjs`) on http://127.0.0.1:8789 |
+| Plugin settings | Saved settings (Automatic upload off by default) | Automatic upload on and pointed at the local service, for that run only | Automatic upload on and pointed at the real service, for that run only |
+| Needs | Java (downloaded if missing) | Java and Node.js (both downloaded if missing) | Java and Node.js (both downloaded if missing) |
 
-Neither launcher changes the other's settings, so a tester can switch back and forth. Nothing in
-the test mode reaches the live website or any server off the PC.
+Neither launcher changes the other's settings, so a tester can switch back and forth. Copy and
+paste and `Test Auto-Upload.bat` never reach the real service or any server off the PC;
+`Test Live Service.bat` uploads to the real one, so what it saves is real (**Delete my uploaded
+data** removes it). `Local Server.bat` starts just the local service and website, without
+RuneLite, for staging a feature: start your own client with
+`.\scripts\Start-RuneLiteDev.ps1 -Local`. Adding `-Live` instead points a dev client at the real
+service for one run.
 
 Both ways ship from `main`: testers download it with **Code → Download ZIP**, and every push to
 `main` that touches `web/` republishes the live site. So anything merged to `main` reaches copy
@@ -113,6 +118,8 @@ full list of what the plugin reads is in [docs/data-sources.md](docs/data-source
   [publishing to the Plugin Hub](docs/plugin-hub.md).
 - `Start TaskMaster.bat` / `Forget TaskMaster login.bat` (deletes an old plain-text login file) – double-click entry points for testers.
 - `Test Auto-Upload.bat` – try Automatic upload on this PC (`scripts/Start-AutoUploadTest.ps1`).
+- `Test Live Service.bat` – this download's website and plugin against the real upload service (`scripts/Start-LiveTest.ps1`, `scripts/live-bridge.mjs`).
+- `Local Server.bat` – host the local upload service and website without RuneLite, for staging features (`Start-AutoUploadTest.ps1 -NoRuneLite`).
 - `.editorconfig` / `.gitattributes` – formatting and line-ending rules, so every editor and
   checkout stays consistent.
 

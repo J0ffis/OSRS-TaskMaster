@@ -24,7 +24,9 @@ You can switch between them whenever you like: close RuneLite and start the othe
 doesn't change the other's settings, and both have the same website features. Automatic upload
 also works with the live site: the plugin's settings have an **Automatic upload** switch, off by
 default, that sends your profile to TaskMaster's upload service instead of keeping it on your PC.
-**Test Auto-Upload.bat** is for trying it without sending anything off your PC.
+**Test Auto-Upload.bat** is for trying it without sending anything off your PC, and
+**Test Live Service.bat** is for trying it against the real upload service (see
+[section 5](#5-automatic-upload-with-the-real-service-test-live-servicebat)).
 
 ## 1. Download it
 
@@ -115,13 +117,37 @@ when it happened.
 Your test uploads are kept between runs on your PC (in the `sync\.wrangler` folder). To start
 again with none, delete that folder.
 
+## 5. Automatic upload with the real service (Test Live Service.bat)
+
+This is **Automatic upload** the way it works for everyone: your progress goes to TaskMaster's real
+upload service (**https://sync.taskmasterhq.app**), not to a test server on your PC. Use it to check
+the whole thing end to end. **What you upload is saved there**; **Delete my uploaded data** in the
+RuneLite panel removes it again.
+
+1. Close RuneLite if it's open. Double-click **Test Live Service.bat** in the extracted folder.
+2. If Node.js isn't set up yet it offers the same private download as **Test Auto-Upload.bat**
+   (type **Y** and press Enter). Java and the Jagex login work as in
+   [First start](#2-first-start-both-ways).
+3. It checks the real service answers, then starts this download's website on your PC
+   (**http://127.0.0.1:8790/**) and a small forwarder (**http://127.0.0.1:8789**) that lets that
+   website talk to the real service. **Leave the black window open** while you test; closing
+   RuneLite stops everything. If it can't start, the window shows why: send a screenshot of it.
+4. Log in to the game. Open the **OSRS TaskMaster** panel and click **Open website**. Nothing to
+   set up in RuneLite's settings: for this run it uploads to the real service with Automatic upload
+   on (your saved settings aren't changed).
+
+It looks and works like [section 4](#4-automatic-upload-test-auto-uploadbat), with two
+differences: your profile is kept on the real service, so it's still there next time you start
+this, and links open on this PC only (the website comes from your download, not from the
+published site).
+
 ## Getting a newer version
 
 When you're told there's a new version, download the ZIP again and extract it over the old
 folder (or into a new one). Java, Node.js and the login step aren't asked for again. With copy and
 paste, website changes reach you straight away, since the live site is always the newest; with
-**Test Auto-Upload.bat**, the website comes from your download, so it updates when you download
-again.
+**Test Auto-Upload.bat** or **Test Live Service.bat**, the website comes from your download, so
+it updates when you download again.
 
 ## Tips
 
