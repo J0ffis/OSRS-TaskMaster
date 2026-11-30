@@ -17,7 +17,7 @@ public interface TaskMasterConfig extends Config
 	/** The website the panel opens and links to. Fixed, like the upload service (not a setting). */
 	String DEFAULT_WEBSITE = "https://tasks.taskmasterhq.app/";
 	/** The OSRS TaskMaster upload service (sync/ in the project). Set when it's deployed. */
-	String DEFAULT_UPLOAD_SERVER = "https://osrs-taskmaster-sync.j0ffis.workers.dev";
+	String DEFAULT_UPLOAD_SERVER = "https://sync.taskmasterhq.app";
 
 	/**
 	 * The go-live switch for Automatic upload, shared with UPLOAD_LIVE in web/config.js. Flip both
@@ -26,7 +26,7 @@ public interface TaskMasterConfig extends Config
 	 * to Test Auto-Upload.bat: switching it on here would upload to a server that isn't running.
 	 * Test Auto-Upload.bat turns uploading on for its run whatever this says.
 	 */
-	boolean UPLOAD_LIVE = false;
+	boolean UPLOAD_LIVE = true;
 
 	@ConfigItem(
 		keyName = "autoSync",

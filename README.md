@@ -17,7 +17,8 @@ collection log, pets and any goals you set yourself, including goals to get spec
 
 Your data comes from a small RuneLite plugin that reads your own game client. By default you
 copy your profile from the plugin and paste it on the website, which keeps it in your browser.
-**Automatic upload**, which skips the copy and paste, is in testing and not live yet. Nothing calls
+**Automatic upload**, which skips the copy and paste, is optional and off until you switch it on in
+the plugin's settings. Nothing calls
 the hiscores, the wiki, Wise Old Man, TempleOSRS or any other community service, and the plugin
 never reads your bank, inventory or equipment.
 
@@ -41,9 +42,9 @@ Both ways ship from `main`: testers download it with **Code → Download ZIP**, 
 `main` that touches `web/` republishes the live site. So anything merged to `main` reaches copy
 and paste testers on their next visit to the site, and Automatic upload testers when they
 download again (their website and plugin both come from the download). Keep both working: a
-change to `main` must not need the upload service for copy and paste, and the website must not
-mention Automatic upload on the live site until the service is deployed (see
-[Running the Automatic upload service](#running-the-automatic-upload-service)).
+change to `main` must not need the upload service for copy and paste. The upload service is
+deployed at `sync.taskmasterhq.app` and the switch is on, so the live site mentions Automatic
+upload (see [Running the Automatic upload service](#running-the-automatic-upload-service)).
 
 ## How it works
 
@@ -199,7 +200,8 @@ both with one command:
 .\scripts\Set-UploadLive.ps1 -Off      # back to not live
 ```
 
-While it's off (now, until the service is deployed): the plugin's *Automatic upload* settings
+The service has been deployed and the switch is on (2026-11-30). While it's off (the state before
+the service was deployed, and what `-Off` gives you): the plugin's *Automatic upload* settings
 section is closed and labelled as not live, the panel's copy-and-paste note points testers to
 `Test Auto-Upload.bat`, and the website only mentions Automatic upload on the local test site.
 When it's on, all three switch to their normal wording. `Test Auto-Upload.bat` and copy and paste

@@ -148,18 +148,26 @@ real owner can then claim the name by switching **Show my profile publicly** on.
    ```powershell
    npm run deploy
    ```
-   It prints the service address, e.g. `https://osrs-taskmaster-sync.<your-subdomain>.workers.dev`.
-5. If that address differs from the one in the project, update it in both places and push:
+   `wrangler.toml` has a `routes` entry that puts the service on its own address,
+   `https://sync.taskmasterhq.app` (the domain has to be in the same Cloudflare account;
+   Cloudflare creates the DNS record and certificate on deploy). Without a `routes` entry it
+   prints a `https://osrs-taskmaster-sync.<your-subdomain>.workers.dev` address instead.
+5. If the address differs from the one in the project, update it everywhere and push:
    - `web/config.js` → `SYNC_API`
+   - `web/index.html` → `connect-src` in the Content-Security-Policy (`tests/site.test.mjs` checks it)
    - `plugin/.../TaskMasterConfig.java` → `DEFAULT_UPLOAD_SERVER`
 6. Check it: open `<address>/v1` in a browser; it should say `"ok": true`.
+
+This was done on 2026-11-30: the service runs at `https://sync.taskmasterhq.app` and allows the
+websites in `ALLOWED_ORIGINS` in `wrangler.toml`.
 
 Redeploy with `npm run deploy` whenever `src/index.js` changes. Free-tier limits (requests and
 database reads/writes per day) are visible in the Cloudflare dashboard.
 
 The service limits name lookups, deletes and link resets itself (`[[ratelimits]]` in
 `wrangler.toml`). A dashboard rate-limiting rule (**Security → WAF**) can't help here: those
-rules belong to a domain of your own, and a `workers.dev` address is in Cloudflare's. Cloudflare's
-docs don't say whether the rate limiting binding is on the Free plan. If `npm run deploy` refuses
+rules belong to a domain of your own, and a `workers.dev` address is in Cloudflare's (the service
+now runs on `sync.taskmasterhq.app`, so a WAF rule is possible if it's ever needed). The rate
+limiting binding was accepted on the Free plan. If `npm run deploy` ever refuses
 it, remove the `[[ratelimits]]` block and deploy again: the service then runs without it, and
 only the 30 s upload gap limits anything.

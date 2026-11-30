@@ -2,6 +2,10 @@ name = "osrs-taskmaster-sync"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
+# The service answers on its own address. Cloudflare creates the DNS record and the certificate
+# for it when this is deployed (the domain must be in the same Cloudflare account).
+routes = [{ pattern = "sync.taskmasterhq.app", custom_domain = true }]
+
 # Websites allowed to read profiles and save goals (comma separated). Only the live website goes
 # here, because this is what gets deployed: its own address (tasks.taskmasterhq.app) and the older
 # GitHub Pages one, which redirects there but may still be open in someone's browser. When the
@@ -26,4 +30,4 @@ period = 60
 [[d1_databases]]
 binding = "DB"
 database_name = "taskmaster"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "c80fd5c6-6938-4cc4-ab8e-667fe5d0e724"

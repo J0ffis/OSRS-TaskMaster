@@ -22,7 +22,9 @@ progress gets to the website:
 
 You can switch between them whenever you like: close RuneLite and start the other file. One
 doesn't change the other's settings, and both have the same website features. Automatic upload
-isn't live for everyone yet, which is why it only works through **Test Auto-Upload.bat** for now.
+also works with the live site: the plugin's settings have an **Automatic upload** switch, off by
+default, that sends your profile to TaskMaster's upload service instead of keeping it on your PC.
+**Test Auto-Upload.bat** is for trying it without sending anything off your PC.
 
 ## 1. Download it
 
@@ -79,7 +81,7 @@ Then click **Copy my profile** again and use **Update profile** on the website.
 
 If you want to test **Automatic upload**, start this way instead. Your progress then goes to
 the website by itself, and the RuneLite panel shows your next grinds. Everything runs on your PC
-only; nothing is sent anywhere else just yet.
+only; nothing is sent anywhere else.
 
 1. Close RuneLite if it's open. Double-click **Test Auto-Upload.bat** in the extracted folder.
 2. The first time, it asks to download **Node.js**: type **Y** and press Enter. Like Java, it's a
