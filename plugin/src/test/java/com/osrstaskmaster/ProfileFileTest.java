@@ -26,7 +26,7 @@ public class ProfileFileTest
 	public void writesANewFile() throws Exception
 	{
 		Path file = dir.getRoot().toPath().resolve("Zezima.json");
-		TaskMasterPlugin.writeAtomically(file, bytes("{\"a\":1}"));
+		ProfileFiles.writeAtomically(file, bytes("{\"a\":1}"));
 		assertArrayEquals(bytes("{\"a\":1}"), Files.readAllBytes(file));
 	}
 
@@ -35,7 +35,7 @@ public class ProfileFileTest
 	{
 		Path file = dir.getRoot().toPath().resolve("Zezima.json");
 		Files.write(file, bytes("old, longer than the new one"));
-		TaskMasterPlugin.writeAtomically(file, bytes("new"));
+		ProfileFiles.writeAtomically(file, bytes("new"));
 		assertArrayEquals(bytes("new"), Files.readAllBytes(file));
 		File[] left = dir.getRoot().listFiles();
 		assertEquals("only the profile file is left", 1, left.length);
@@ -51,7 +51,7 @@ public class ProfileFileTest
 		Files.createDirectories(blocked.resolve("inside"));
 		try
 		{
-			TaskMasterPlugin.writeAtomically(blocked, bytes("new"));
+			ProfileFiles.writeAtomically(blocked, bytes("new"));
 		}
 		catch (java.io.IOException expected)
 		{

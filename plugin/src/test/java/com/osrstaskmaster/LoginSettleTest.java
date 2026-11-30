@@ -91,11 +91,11 @@ public class LoginSettleTest
 	@Test
 	public void retryAfterIsReadSafely()
 	{
-		assertEquals(12, TaskMasterPlugin.retryAfterSeconds("12"));
-		assertEquals(12, TaskMasterPlugin.retryAfterSeconds(" 12 "));
-		assertEquals("at least a second", 1, TaskMasterPlugin.retryAfterSeconds("0"));
-		assertEquals("at most two minutes", 120, TaskMasterPlugin.retryAfterSeconds("86400"));
-		assertEquals("missing", 30, TaskMasterPlugin.retryAfterSeconds(null));
-		assertEquals("an HTTP date instead of seconds", 30, TaskMasterPlugin.retryAfterSeconds("Wed, 21 Oct 2026 07:28:00 GMT"));
+		assertEquals(12, UploadWire.retryAfterSeconds("12"));
+		assertEquals(12, UploadWire.retryAfterSeconds(" 12 "));
+		assertEquals("at least a second", 1, UploadWire.retryAfterSeconds("0"));
+		assertEquals("at most two minutes", 120, UploadWire.retryAfterSeconds("86400"));
+		assertEquals("missing", 30, UploadWire.retryAfterSeconds(null));
+		assertEquals("an HTTP date instead of seconds", 30, UploadWire.retryAfterSeconds("Wed, 21 Oct 2026 07:28:00 GMT"));
 	}
 }

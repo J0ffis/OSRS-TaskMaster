@@ -20,7 +20,7 @@ public class UploadBodyTest
 		Map<String, Object> profile = new LinkedHashMap<>();
 		profile.put("player", java.util.Collections.singletonMap("name", "Zezima \"Z\""));
 		profile.put("questPoints", 300);
-		String body = TaskMasterPlugin.uploadBody(gson, gson.toJson(profile), true, -1234567890123L);
+		String body = UploadWire.body(gson, gson.toJson(profile), true, -1234567890123L);
 		// The same as building the whole body as one object.
 		Map<String, Object> whole = new LinkedHashMap<>();
 		whole.put("profile", profile);
@@ -30,7 +30,7 @@ public class UploadBodyTest
 		JsonObject parsed = new JsonParser().parse(body).getAsJsonObject();
 		assertEquals("Zezima \"Z\"", parsed.getAsJsonObject("profile").getAsJsonObject("player").get("name").getAsString());
 		assertEquals("the account goes as text", "-1234567890123", parsed.get("account").getAsString());
-		assertFalse(new JsonParser().parse(TaskMasterPlugin.uploadBody(gson, "{}", false, 1)).getAsJsonObject().get("public").getAsBoolean());
+		assertFalse(new JsonParser().parse(UploadWire.body(gson, "{}", false, 1)).getAsJsonObject().get("public").getAsBoolean());
 	}
 
 	@Test

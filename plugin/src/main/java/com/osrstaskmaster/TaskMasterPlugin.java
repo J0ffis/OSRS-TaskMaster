@@ -8,13 +8,7 @@ import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -32,10 +26,7 @@ import javax.inject.Named;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
-import net.runelite.api.EnumComposition;
-import net.runelite.api.StructComposition;
 import net.runelite.api.GameState;
-import net.runelite.api.ItemComposition;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.StatChanged;
@@ -95,16 +86,6 @@ import okhttp3.Response;
 public class TaskMasterPlugin extends Plugin
 {
 	private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
-	/** Fired once per obtained item when the collection log search is opened: args = [_, itemId, quantity]. */
-	private static final int SCRIPT_CLOG_ITEM = 4100;
-	/** Fired when a collection log page draws its item grid. */
-	private static final int SCRIPT_CLOG_DRAW_LIST = 2731;
-	private static final String[] CLOG_TABS = {"Bosses", "Raids", "Clues", "Minigames", "Other"};
-	// Collection log layout in the game cache: tabs enum -> tab struct -> pages enum -> page struct -> items enum.
-	private static final int CLOG_TABS_ENUM = 2102;
-	private static final int PARAM_CLOG_TAB_PAGES = 683;
-	private static final int PARAM_CLOG_PAGE_NAME = 689;
-	private static final int PARAM_CLOG_PAGE_ITEMS = 690;
 
 	@Inject private Client client;
 	@Inject private ClientThread clientThread;
@@ -117,6 +98,7 @@ public class TaskMasterPlugin extends Plugin
 	@Inject private TaskMasterConfig config;
 	@Inject private SnapshotCollector collector;
 	@Inject private ProgressStore store;
+	@Inject private CollectionLog collectionLog;
 	@Inject private ScheduledExecutorService executor;
 	@Inject private OverlayManager overlayManager;
 	@Inject private ChatMessageManager chatMessageManager;
@@ -239,7 +221,7 @@ public class TaskMasterPlugin extends Plugin
 		retry = null;
 		retryScheduled = false;
 		dirty = false;
-		clogRetryTitle = null;
+		collectionLog.reset();
 		// inFlight stays: a request still on its way clears it when its reply comes, and until
 		// then nothing may start another (a delete must not race an upload).
 	}
@@ -317,15 +299,9 @@ public class TaskMasterPlugin extends Plugin
 			checkCompletions();
 		}
 		// A collection log page whose kill counts weren't drawn yet when it was read: once more.
-		if (clogRetryTitle != null)
+		if (collectionLog.retryKillCounts())
 		{
-			String title = clogRetryTitle;
-			clogRetryTitle = null;
-			if (title.equals(clogTitle()) && readClogKillCounts(title) > 0)
-			{
-				store.save();
-				dirty = true;
-			}
+			dirty = true;
 		}
 		long now = System.currentTimeMillis();
 		long minGap = config.minMinutesBetweenSyncs() * 60_000L;
@@ -380,20 +356,8 @@ public class TaskMasterPlugin extends Plugin
 	@Subscribe
 	public void onScriptPreFired(ScriptPreFired e)
 	{
-		if (e.getScriptId() != SCRIPT_CLOG_ITEM || e.getScriptEvent() == null)
+		if (collectionLog.onItemScript(e))
 		{
-			return;
-		}
-		Object[] args = e.getScriptEvent().getArguments();
-		if (args == null || args.length < 3 || !(args[1] instanceof Integer) || !(args[2] instanceof Integer))
-		{
-			return;
-		}
-		int itemId = (Integer) args[1];
-		int qty = (Integer) args[2];
-		if (itemId > 0 && qty > 0)
-		{
-			store.clogItems.put(itemId, qty);
 			dirty = true;
 		}
 	}
@@ -401,167 +365,20 @@ public class TaskMasterPlugin extends Plugin
 	@Subscribe
 	public void onScriptPostFired(ScriptPostFired e)
 	{
-		if (e.getScriptId() != SCRIPT_CLOG_DRAW_LIST)
+		if (e.getScriptId() == CollectionLog.SCRIPT_CLOG_DRAW_LIST)
 		{
-			return;
+			// Read the page that is now on screen.
+			clientThread.invokeLater(() ->
+			{
+				if (collectionLog.readPage())
+				{
+					dirty = true;
+				}
+			});
 		}
-		// Read the page that is now on screen.
-		clientThread.invokeLater(this::readClogPage);
 	}
 
-	/** The page whose kill counts to read again next tick, if they weren't drawn yet. */
 	private String clogRetryTitle;
-
-	/** The open page's title: the header's title text, or the header container's first line. */
-	private String clogTitle()
-	{
-		for (int id : new int[]{InterfaceID.Collection.HEADER_TEXT, InterfaceID.Collection.HEADER})
-		{
-			Widget w = client.getWidget(id);
-			if (w == null)
-			{
-				continue;
-			}
-			String t = w.getText();
-			Widget[] kids = w.getDynamicChildren();
-			if ((t == null || Text.removeTags(t).trim().isEmpty()) && kids != null && kids.length > 0)
-			{
-				t = kids[0].getText();
-			}
-			t = t == null ? "" : Text.removeTags(t).replace(' ', ' ').trim();
-			if (!t.isEmpty())
-			{
-				return t;
-			}
-		}
-		return "";
-	}
-
-	private void readClogPage()
-	{
-		String title = clogTitle();
-		if (title.isEmpty())
-		{
-			log.info("OSRS TaskMaster: a collection log page was drawn, but its title wasn't found");
-			return;
-		}
-		// Kill counts first: they don't depend on reading the item tiles below.
-		boolean found = readClogKillCounts(title) > 0;
-		// The header may be filled in after the item list: try once more next tick.
-		clogRetryTitle = found ? null : title;
-		Widget[] items = null;
-		for (int id : new int[]{InterfaceID.Collection.ITEMS, InterfaceID.Collection.ITEMS_CONTENTS})
-		{
-			Widget w = client.getWidget(id);
-			Widget[] kids = w == null ? null : w.getDynamicChildren();
-			if (kids != null && kids.length > 0)
-			{
-				items = kids;
-				break;
-			}
-		}
-		if (items == null)
-		{
-			if (found)
-			{
-				store.save();
-				dirty = true;
-			}
-			return;
-		}
-		int tabIdx = client.getVarbitValue(VarbitID.COLLECTION_LAST_TAB);
-		ProgressStore.Page page = new ProgressStore.Page();
-		page.tab = tabIdx >= 0 && tabIdx < CLOG_TABS.length ? CLOG_TABS[tabIdx] : "Unknown";
-		for (Widget w : items)
-		{
-			int id = w.getItemId();
-			if (id <= 0)
-			{
-				continue;
-			}
-			page.items.add(id);
-			boolean obtained = w.getOpacity() == 0;
-			if (obtained)
-			{
-				store.clogItems.put(id, Math.max(1, w.getItemQuantity()));
-			}
-			else
-			{
-				store.clogItems.putIfAbsent(id, 0);
-			}
-		}
-		store.clogPages.put(title, page);
-		store.save();
-		dirty = true;
-	}
-
-	/**
-	 * The page header's kill count lines ("Zulrah kills: 87"), so bosses killed before the plugin
-	 * was installed get a count without waiting for the next kill message. The lines are children
-	 * of the header container (Collection.HEADER: title, "Obtained: x/y", then the counts), not of
-	 * its title text (HEADER_TEXT), so both are read, with every kind of child.
-	 */
-	private int readClogKillCounts(String title)
-	{
-		List<String> texts = new ArrayList<>();
-		for (int id : new int[]{InterfaceID.Collection.HEADER, InterfaceID.Collection.HEADER_TEXT})
-		{
-			collectAllTexts(client.getWidget(id), texts, 3);
-		}
-		List<Map.Entry<String, Integer>> found = ClogKillCounts.parseAll(texts, title);
-		List<Map.Entry<String, Integer>> changed = new ArrayList<>();
-		for (Map.Entry<String, Integer> kc : found)
-		{
-			if (ClogKillCounts.merge(store.killCounts, kc.getKey(), kc.getValue()))
-			{
-				changed.add(kc);
-			}
-		}
-		// The game draws a page several times: log only counts that changed. A page with none at all
-		// (most non-boss pages) logs its header texts at debug level, for diagnosing new layouts.
-		if (!changed.isEmpty())
-		{
-			log.info("OSRS TaskMaster: kill counts from the '{}' collection log page: {}", title, changed);
-		}
-		else if (found.isEmpty() && log.isDebugEnabled())
-		{
-			List<String> shown = new ArrayList<>();
-			for (String t : texts)
-			{
-				if (t != null && !t.trim().isEmpty())
-				{
-					shown.add(Text.removeTags(t).replace(' ', ' ').trim());
-				}
-			}
-			log.debug("OSRS TaskMaster: no kill counts in the '{}' collection log header {}", title, shown);
-		}
-		return found.size();
-	}
-
-	/**
-	 * Every text under a widget, as the game has it (tags and all, hidden widgets too, nulls
-	 * included): its own and its children's of every kind (dynamic, static, nested), down to
-	 * `levels` more levels. For the collection log header, whose layout varies by page.
-	 * (Compare {@link #collectShownTexts}.)
-	 */
-	private static void collectAllTexts(Widget w, List<String> out, int levels)
-	{
-		if (w == null || levels < 0)
-		{
-			return;
-		}
-		out.add(w.getText());
-		for (Widget[] kids : new Widget[][]{w.getDynamicChildren(), w.getStaticChildren(), w.getNestedChildren()})
-		{
-			if (kids != null)
-			{
-				for (Widget k : kids)
-				{
-					collectAllTexts(k, out, levels - 1);
-				}
-			}
-		}
-	}
 
 	// ---- Kill counts --------------------------------------------------------------------
 
@@ -776,7 +593,7 @@ public class TaskMasterPlugin extends Plugin
 		}
 		long started = System.nanoTime();
 		Map<String, Object> snapshot = collector.collect();
-		snapshot.put("collectionLog", collectionLog());
+		snapshot.put("collectionLog", collectionLog.snapshot());
 		// A copy, because the profile becomes JSON off the client thread while chat messages keep
 		// changing the store's map. Everything else in the profile is built fresh for it.
 		snapshot.put("killCounts", new LinkedHashMap<>(store.killCounts));
@@ -787,64 +604,6 @@ public class TaskMasterPlugin extends Plugin
 		return snapshot;
 	}
 
-	private File exportDir()
-	{
-		return new File(RuneLite.RUNELITE_DIR, "osrs-taskmaster");
-	}
-
-	/** The player's name in a profile (null if it has none). */
-	private static String nameOf(Map<String, Object> snap)
-	{
-		Object player = snap.get("player");
-		Object name = player instanceof Map ? ((Map<?, ?>) player).get("name") : null;
-		return name instanceof String ? (String) name : null;
-	}
-
-	/**
-	 * Saves the profile to .runelite/osrs-taskmaster/<name>.json. Runs on the executor, never the
-	 * client thread. The name comes from the profile, so this also works after logging out.
-	 */
-	private void writeFile(String json, String name)
-	{
-		String file = (name == null ? "profile" : name.replaceAll("[^A-Za-z0-9 _-]", "_")) + ".json";
-		try
-		{
-			File dir = exportDir();
-			Files.createDirectories(dir.toPath());
-			writeAtomically(new File(dir, file).toPath(), json.getBytes(StandardCharsets.UTF_8));
-		}
-		catch (IOException ex)
-		{
-			log.warn("OSRS TaskMaster: could not save the profile file", ex);
-		}
-	}
-
-	/**
-	 * Writes a file so that it's always either the old version or the new one, never half of
-	 * one (RuneLite closing mid-write, a full disk, the website reading it meanwhile): the bytes
-	 * go to a temp file next to it, which then replaces it in one move.
-	 */
-	static void writeAtomically(Path target, byte[] data) throws IOException
-	{
-		Path tmp = Files.createTempFile(target.toAbsolutePath().getParent(), target.getFileName().toString(), ".tmp");
-		try
-		{
-			Files.write(tmp, data);
-			try
-			{
-				Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-			}
-			catch (AtomicMoveNotSupportedException ex)
-			{
-				Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
-			}
-		}
-		finally
-		{
-			Files.deleteIfExists(tmp); // only still there if something failed
-		}
-	}
-
 	/**
 	 * The profile as JSON, made once and off the client thread (a full profile is a few hundred
 	 * KB): saved to the file, uploaded when {@code u} is given, and with {@code apply} judged for
@@ -852,7 +611,7 @@ public class TaskMasterPlugin extends Plugin
 	 */
 	private void publish(Map<String, Object> snap, Upload u, boolean manual, boolean apply)
 	{
-		String name = nameOf(snap);
+		String name = ProfileFiles.nameOf(snap);
 		int s = session;
 		if (u != null)
 		{
@@ -869,7 +628,7 @@ public class TaskMasterPlugin extends Plugin
 				{
 					log.debug("OSRS TaskMaster: profile JSON ({} KB) made in {} ms", json.length() / 1024, (System.nanoTime() - started) / 1_000_000);
 				}
-				writeFile(json, name);
+				ProfileFiles.write(json, name);
 				if (apply)
 				{
 					clientThread.invokeLater(() ->
@@ -907,11 +666,11 @@ public class TaskMasterPlugin extends Plugin
 			panel.setStatus(client.getGameState() == GameState.LOGGED_IN ? notReadyText() : "Log in first, then copy your profile.", false);
 			return;
 		}
-		String name = nameOf(snap);
+		String name = ProfileFiles.nameOf(snap);
 		executor.execute(() ->
 		{
 			String json = gson.toJson(snap);
-			writeFile(json, name);
+			ProfileFiles.write(json, name);
 			SwingUtilities.invokeLater(() ->
 			{
 				try
@@ -933,13 +692,13 @@ public class TaskMasterPlugin extends Plugin
 		{
 			try
 			{
-				File dir = exportDir();
+				File dir = ProfileFiles.dir();
 				Files.createDirectories(dir.toPath());
 				LinkBrowser.open(dir.getAbsolutePath());
 			}
 			catch (IOException ex)
 			{
-				panel.setStatus("Couldn't open " + exportDir(), false);
+				panel.setStatus("Couldn't open " + ProfileFiles.dir(), false);
 			}
 		});
 	}
@@ -1190,29 +949,6 @@ public class TaskMasterPlugin extends Plugin
 		return key == null || key.isEmpty() ? null : key;
 	}
 
-	static String deriveId(String key)
-	{
-		return sha256B64url("tm-id:" + key).substring(0, 22);
-	}
-
-	static String deriveEditToken(String key)
-	{
-		return sha256B64url("tm-edit:" + key).substring(0, 32);
-	}
-
-	private static String sha256B64url(String text)
-	{
-		try
-		{
-			byte[] d = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
-			return Base64.getUrlEncoder().withoutPadding().encodeToString(d);
-		}
-		catch (NoSuchAlgorithmException e)
-		{
-			throw new IllegalStateException(e);
-		}
-	}
-
 	private String serverUrl()
 	{
 		// Fixed address; only developer mode (Test Auto-Upload.bat) can point it elsewhere.
@@ -1264,18 +1000,8 @@ public class TaskMasterPlugin extends Plugin
 			{
 				profileJson = p = gson.toJson(snap);
 			}
-			return uploadBody(gson, p, isPublic, account);
+			return UploadWire.body(gson, p, isPublic, account);
 		}
-	}
-
-	/**
-	 * {"profile": ..., "public": ..., "account": "..."} around profile JSON already made, so the
-	 * profile isn't turned into JSON twice. The account lets the server keep a public name with the
-	 * account that owns it; the server stores only a hash of it, never the value itself.
-	 */
-	static String uploadBody(Gson gson, String profileJson, boolean isPublic, long account)
-	{
-		return "{\"profile\":" + profileJson + ",\"public\":" + isPublic + ",\"account\":" + gson.toJson(String.valueOf(account)) + "}";
 	}
 
 	/** The upload key kept under a RuneLite profile key (readable after logging out too), or null. Any thread. */
@@ -1299,19 +1025,6 @@ public class TaskMasterPlugin extends Plugin
 	{
 		inFlight = true;
 		panel.setStatus(manual ? "Uploading..." : "Auto-uploading...", true);
-	}
-
-	/** Seconds to wait from a reply's Retry-After header: 1 to 120, 30 when it's missing or odd. */
-	static int retryAfterSeconds(String header)
-	{
-		try
-		{
-			return Math.max(1, Math.min(120, Integer.parseInt(header == null ? "" : header.trim())));
-		}
-		catch (NumberFormatException e)
-		{
-			return 30;
-		}
 	}
 
 	/**
@@ -1420,7 +1133,7 @@ public class TaskMasterPlugin extends Plugin
 					if (r.code() == 429)
 					{
 						// Too soon after the last upload: this one goes once the server says it can.
-						int wait = retryAfterSeconds(r.header("Retry-After"));
+						int wait = UploadWire.retryAfterSeconds(r.header("Retry-After"));
 						if (s == session)
 						{
 							retryLater(u, wait);
@@ -1490,7 +1203,7 @@ public class TaskMasterPlugin extends Plugin
 			return;
 		}
 		// Everything after # stays in the browser: it's never sent to the website's host.
-		String link = site + "#id=" + deriveId(key) + "&edit=" + deriveEditToken(key);
+		String link = site + "#id=" + UploadKeys.deriveId(key) + "&edit=" + UploadKeys.deriveEditToken(key);
 		if (pickId != null)
 		{
 			try
@@ -1542,7 +1255,7 @@ public class TaskMasterPlugin extends Plugin
 		Request request;
 		try
 		{
-			request = new Request.Builder().url(serverUrl() + "/v1/picks/" + deriveId(key)).get().build();
+			request = new Request.Builder().url(serverUrl() + "/v1/picks/" + UploadKeys.deriveId(key)).get().build();
 		}
 		catch (IllegalArgumentException ex)
 		{
@@ -1652,8 +1365,8 @@ public class TaskMasterPlugin extends Plugin
 		try
 		{
 			request = new Request.Builder()
-				.url(serverUrl() + "/v1/goals/" + deriveId(key))
-				.header("X-Edit-Token", deriveEditToken(key))
+				.url(serverUrl() + "/v1/goals/" + UploadKeys.deriveId(key))
+				.header("X-Edit-Token", UploadKeys.deriveEditToken(key))
 				.post(RequestBody.create(JSON, gson.toJson(body)))
 				.build();
 		}
@@ -1707,7 +1420,7 @@ public class TaskMasterPlugin extends Plugin
 			panel.setStatus("Turn on Automatic upload in the plugin settings and log in first.", false);
 			return;
 		}
-		String link = websiteUrl() + "#id=" + deriveId(key);
+		String link = websiteUrl() + "#id=" + UploadKeys.deriveId(key);
 		SwingUtilities.invokeLater(() ->
 		{
 			try
@@ -1964,136 +1677,6 @@ public class TaskMasterPlugin extends Plugin
 				clientThread.invokeLater(this::forgetUploadedState);
 			}
 		}
-	}
-
-	private Map<String, Object> collectionLog()
-	{
-		Map<String, Object> out = new LinkedHashMap<>();
-		out.put("obtained", client.getVarpValue(VarPlayerID.COLLECTION_COUNT));
-		out.put("total", client.getVarpValue(VarPlayerID.COLLECTION_COUNT_MAX));
-		Map<String, Object> cats = new LinkedHashMap<>();
-		cats.put("Bosses", pair(VarPlayerID.COLLECTION_COUNT_BOSSES, VarPlayerID.COLLECTION_COUNT_BOSSES_MAX));
-		cats.put("Raids", pair(VarPlayerID.COLLECTION_COUNT_RAIDS, VarPlayerID.COLLECTION_COUNT_RAIDS_MAX));
-		cats.put("Clues", pair(VarPlayerID.COLLECTION_COUNT_CLUES, VarPlayerID.COLLECTION_COUNT_CLUES_MAX));
-		cats.put("Minigames", pair(VarPlayerID.COLLECTION_COUNT_MINIGAMES, VarPlayerID.COLLECTION_COUNT_MINIGAMES_MAX));
-		cats.put("Other", pair(VarPlayerID.COLLECTION_COUNT_OTHER, VarPlayerID.COLLECTION_COUNT_OTHER_MAX));
-		out.put("categories", cats);
-
-		// Prefer the full layout from the cache; fall back to pages seen on screen.
-		Map<String, ProgressStore.Page> layout = new LinkedHashMap<>(clogLayout());
-		store.clogPages.forEach(layout::putIfAbsent);
-
-		// The collection log search sometimes reports an owned item under a variant id (e.g. a
-		// Dossier as 30805 while the page lists 30803). Owned ids that aren't on any page are
-		// matched to page slots by name instead.
-		java.util.Set<Integer> layoutIds = new java.util.HashSet<>();
-		layout.values().forEach(pg -> layoutIds.addAll(pg.items));
-		Map<String, Integer> unmatchedByName = new java.util.HashMap<>();
-		store.clogItems.forEach((id, qty) ->
-		{
-			if (qty > 0 && !layoutIds.contains(id))
-			{
-				ItemComposition c = itemManager.getItemComposition(id);
-				if (c != null)
-				{
-					unmatchedByName.merge(c.getName().toLowerCase(), qty, Math::max);
-				}
-			}
-		});
-
-		Map<String, Object> pages = new LinkedHashMap<>();
-		for (Map.Entry<String, ProgressStore.Page> p : layout.entrySet())
-		{
-			Map<String, Object> page = new LinkedHashMap<>();
-			page.put("tab", p.getValue().tab);
-			List<Map<String, Object>> items = new ArrayList<>();
-			for (int id : p.getValue().items)
-			{
-				Map<String, Object> it = new LinkedHashMap<>();
-				it.put("id", id);
-				ItemComposition comp = itemManager.getItemComposition(id);
-				String name = comp == null ? String.valueOf(id) : comp.getName();
-				it.put("name", name);
-				int qty = store.clogItems.getOrDefault(id, 0);
-				if (qty <= 0)
-				{
-					qty = unmatchedByName.getOrDefault(name.toLowerCase(), 0);
-				}
-				it.put("quantity", qty);
-				items.add(it);
-			}
-			page.put("items", items);
-			pages.put(p.getKey(), page);
-		}
-		out.put("pages", pages);
-		Map<String, Integer> obtained = new LinkedHashMap<>();
-		store.clogItems.forEach((k, v) -> { if (v > 0) obtained.put(String.valueOf(k), v); });
-		out.put("items", obtained);
-		return out;
-	}
-
-	private Map<String, ProgressStore.Page> clogLayoutCache;
-
-	/** Every collection log page and its items, read from the game cache once per session. */
-	private Map<String, ProgressStore.Page> clogLayout()
-	{
-		if (clogLayoutCache != null && !clogLayoutCache.isEmpty())
-		{
-			return clogLayoutCache;
-		}
-		Map<String, ProgressStore.Page> out = new LinkedHashMap<>();
-		int itemSlots = 0;
-		try
-		{
-			EnumComposition tabs = client.getEnum(CLOG_TABS_ENUM);
-			int[] tabStructs = tabs == null ? new int[0] : tabs.getIntVals();
-			for (int t = 0; t < tabStructs.length; t++)
-			{
-				StructComposition tab = client.getStructComposition(tabStructs[t]);
-				EnumComposition pageEnum = tab == null ? null : client.getEnum(tab.getIntValue(PARAM_CLOG_TAB_PAGES));
-				if (pageEnum == null)
-				{
-					continue;
-				}
-				for (int pageStructId : pageEnum.getIntVals())
-				{
-					StructComposition ps = client.getStructComposition(pageStructId);
-					if (ps == null)
-					{
-						continue;
-					}
-					String name = ps.getStringValue(PARAM_CLOG_PAGE_NAME);
-					EnumComposition itemEnum = client.getEnum(ps.getIntValue(PARAM_CLOG_PAGE_ITEMS));
-					if (name == null || name.isEmpty() || itemEnum == null)
-					{
-						continue;
-					}
-					ProgressStore.Page page = new ProgressStore.Page();
-					page.tab = t < CLOG_TABS.length ? CLOG_TABS[t] : "Other";
-					for (int itemId : itemEnum.getIntVals())
-					{
-						page.items.add(itemId);
-					}
-					itemSlots += page.items.size();
-					out.put(name, page);
-				}
-			}
-		}
-		catch (Exception ex)
-		{
-			log.warn("OSRS TaskMaster: could not read the collection log layout from cache", ex);
-		}
-		log.info("OSRS TaskMaster: read {} collection log pages ({} item slots) from cache", out.size(), itemSlots);
-		clogLayoutCache = out;
-		return out;
-	}
-
-	private Map<String, Integer> pair(int obtainedVarp, int maxVarp)
-	{
-		Map<String, Integer> m = new LinkedHashMap<>();
-		m.put("obtained", client.getVarpValue(obtainedVarp));
-		m.put("total", client.getVarpValue(maxVarp));
-		return m;
 	}
 
 	/** Sidebar icon: the task scroll, 16x16 (same design as icon.png and the website's icon.svg). */
