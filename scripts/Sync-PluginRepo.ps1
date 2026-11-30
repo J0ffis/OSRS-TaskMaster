@@ -60,7 +60,7 @@ function Git([string]$dir, [string[]]$gitArgs) {
 
 # ---- 1. Split ---------------------------------------------------------------------------------
 Step "Splitting plugin/ out of $Root ($Ref)"
-$split = (Git $Root @('subtree', 'split', '--prefix=plugin', $Ref) | Select-Object -Last 1).Trim()
+$split = (Git $Root @('subtree', 'split', '--quiet', '--prefix=plugin', $Ref) | Select-Object -Last 1).Trim()
 if ($split -notmatch '^[0-9a-f]{40}$') { Fail "git subtree split didn't give a commit ($split)." }
 Git $Root @('update-ref', 'refs/split/plugin', $split) | Out-Null
 Write-Host "   plugin/ at $Ref is commit $($split.Substring(0, 7)) in the split history"
