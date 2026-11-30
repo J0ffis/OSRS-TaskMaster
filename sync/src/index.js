@@ -4,7 +4,8 @@
 // and derives everything else from it, the same way this file does:
 //   profile id  = base64url(SHA-256("tm-id:" + key))[0..22]    -> read-only link, safe to share
 //   edit token  = base64url(SHA-256("tm-edit:" + key))[0..32]  -> lets the website save goals
-// The server stores only SHA-256 hashes of the edit token and of the RuneLite account hash.
+// The server stores only SHA-256 hashes of the edit token and of an account tag (the plugin sends a
+// one-way tag, never the RuneLite account hash itself, and only for a public profile).
 // It never stores the upload key, and it doesn't log IP addresses.
 //
 //   PUT    /v1/profile            Authorization: Bearer <key>   upload { profile, public, account }

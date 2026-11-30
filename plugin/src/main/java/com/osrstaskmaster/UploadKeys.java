@@ -29,6 +29,16 @@ final class UploadKeys
 		return sha256B64url("tm-edit:" + key).substring(0, 32);
 	}
 
+	/**
+	 * A one-way tag for an account, so the raw RuneLite account hash never leaves RuneLite. The
+	 * server uses it only to tell whether two uploads came from the same account when settling who
+	 * may show a public name (it hashes it once more before storing).
+	 */
+	static String accountTag(long account)
+	{
+		return sha256B64url("tm-acct-tag:" + account);
+	}
+
 	private static String sha256B64url(String text)
 	{
 		try

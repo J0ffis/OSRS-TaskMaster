@@ -69,6 +69,7 @@ browser, with your goals.
   *TaskMaster: Goal completed: 85 Slayer* (or *Suggestion completed*). Only things you finish
   while playing count, each once. A few goal kinds aren't checked in game (pets and items
   you named, "any missing piece", goals you tick by hand).
+- **What is sent:** the profile above (including your character name, which the website shows),  and a secret per-account upload key the plugin makes. If you switch on **Show my profile  publicly**, it also sends a one-way tag made from your RuneLite account hash, so the server can  tell whether a name is yours; the account hash itself never leaves RuneLite, and nothing like  it is sent for a private profile. Your IP address is visible to the server, which doesn't log it.
 - Your profile is **private** by default: only people with your link can see it.
   **Copy share link** (here or on the website) gives friends a view-only link: they see your
   suggestions and goals but can't change anything.
