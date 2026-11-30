@@ -9,7 +9,7 @@ import {
   candidates, lockedContent, pickThree, pickMix, pickChallenge, fastestFirst, HUNT_CATEGORIES, slayerTask,
   goalProgress, goalTitle, analyse, completions, petInfo, itemIndex, fmt, xpForLevel,
   applyManual, withinReach, compactProfile, sinceLast, accountKind, missingSections,
-  planRoute, hoursRangeText, caTierPlan, isGeneralCa, SHOWCASE_KINDS, showcaseChoices, showcasePicks, showcaseSuggestion,
+  planRoute, hoursRangeText, caTierPlan, isGeneralCa, SHOWCASE_KINDS, showcaseChoices, showcasePicks, showcaseSuggestion, showcaseToShare,
 } from "./recommender.js";
 import { SKILLS, DIARIES, CA_TIERS } from "./knowledge-base.js";
 import { loadGameIcons, spriteUrl, itemUrl, iconImg, skullHTML, helmHTML } from "./game-icons.js";
@@ -234,6 +234,15 @@ async function load(name, opts = {}) {
     state.ownView = null;
   }
   state.sharedView = source.kind === "sync" && !source.edit ? await loadSharedView(source.id) : null;
+  // The owner on a browser with no showcase saved yet (a new browser or PC): take the one visitors
+  // see, so the next save from here doesn't blank it.
+  if (source.kind === "sync" && source.edit && !Object.keys(state.showcase).length) {
+    const kept = showcaseToShare((await loadSharedView(source.id))?.showcase);
+    if (Object.keys(kept).length) {
+      state.showcase = kept;
+      localStorage.setItem(showcaseKey(storeName(name)), JSON.stringify(kept));
+    }
+  }
   // Visitors see the owner's pinned route (planned here from the owner's goals), never their own.
   if (source.kind === "sync" && !source.edit) state.route = state.sharedView?.route ?? null;
   state.name = name;
@@ -331,6 +340,10 @@ async function publishPicks() {
   // The pinned route: its next steps for the panel, and its goals for visitors (who plan it from
   // the owner's goals themselves).
   if (state.route) view.route = { goals: state.route.goals, keys: state.route.keys ?? [] };
+  // The showcase (favourite item or pet, boss, quest, skill) is names only: visitors look them up
+  // in the same profile.
+  const showcase = showcaseToShare(state.showcase);
+  if (Object.keys(showcase).length) view.showcase = showcase;
   const body = JSON.stringify({ tiers, filters, view, route: routeForPanel() });
   // Skip if nothing changed since the last save from this browser, and that save is still the
   // one the service holds. (It may hold none: Delete my uploaded data, or a fresh database, keeps
@@ -581,13 +594,13 @@ function showError(msg) {
 
 // ---- View only ------------------------------------------------------------------------------
 // Share links and public profiles show the owner's own view: their grind style, category filters,
-// opt-in content and the suggestions they hid with Not for me (saved with the panel's picks, see
+// opt-in content, the suggestions they hid with Not for me and their showcase (saved with the panel's picks, see
 // publishPicks). Visitors can't change it (tiers, Shuffle, Swap, filters, goals); they can still
 // open wiki links and the account tabs. A visitor's own settings for their own profiles are set
 // aside while it shows and come back afterwards. The owner's "See it as others do" preview is the
 // same view, locked.
 
-const DEFAULT_VIEW = { style: "balanced", off: [], content: {}, hidden: [], fastest: false };
+const DEFAULT_VIEW = { style: "balanced", off: [], content: {}, hidden: [], fastest: false, showcase: {} };
 
 function applyViewMode() {
   const ro = isReadOnly();
@@ -603,10 +616,13 @@ function applyViewMode() {
     state.hidden = Object.fromEntries((v.hidden ?? []).map((id) => [id, { until: 0 }]));
     state.seed = 0;
     state.excluded.clear();
+    // The owner's showcase, not whatever this browser saved under the same name.
+    state.showcase = showcaseToShare(v.showcase);
   } else if (!visitor && state.ownView) {
     ({ style: state.style, cats: state.cats, content: state.content, seed: state.seed, hidden: state.hidden, fastest: state.fastest } = state.ownView);
     state.ownView = null;
     state.excluded.clear();
+    state.showcase = loadShowcase(storeName(state.name));
   }
   $("#app").classList.toggle("readonly", ro);
 }
@@ -675,7 +691,8 @@ function renderSummary() {
 // ---- Showcase: favourites the player chose to show next to their name -------------------
 // An item or pet from the collection log (a framed icon after the name), and a boss, quest and
 // skill (small chips under it). All optional: nothing shows until the player picks it, and the
-// picker only suggests. Kept per profile in this browser.
+// picker only suggests. Kept per profile in this browser, and (as plain names, in the saved view)
+// on the upload service for uploaded profiles, so a share link or public profile shows it too.
 
 const SHOWCASE_LABEL = { item: "Item or pet", boss: "Boss", quest: "Quest", skill: "Skill" };
 const showcaseKey = (name) => `tm.showcase:${keyOf(name)}`;
@@ -697,6 +714,7 @@ function setShowcase(kind, key) {
   renderSummary();
   renderTabs();
   if ($("#showcasedlg").open) renderShowcasePicker();
+  schedulePicks(); // visitors of the share link see it too
 }
 const picks = () => showcasePicks(state.snap, state.showcase);
 const showcaseCount = () => Object.values(picks()).filter(Boolean).length;

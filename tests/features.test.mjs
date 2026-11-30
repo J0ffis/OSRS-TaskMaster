@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { candidates, compactProfile, sinceLast, accountKind, showcaseOptions, showcaseChoices, showcasePicks, showcaseSuggestion, SHOWCASE_KINDS } from "../web/recommender.js";
+import { candidates, compactProfile, sinceLast, accountKind, showcaseOptions, showcaseChoices, showcasePicks, showcaseSuggestion, showcaseToShare, SHOWCASE_NAME_MAX, SHOWCASE_KINDS } from "../web/recommender.js";
 import { loadDropRates, sampleAccount, SAMPLE_IDS, fullAccount } from "./test-account.mjs";
 import { WILDERNESS_PAGES } from "../web/knowledge-base.js";
 
@@ -727,4 +727,27 @@ test("showcase KC: counts reach their page whatever the game calls them", async 
   assert.ok(!bosses.some((b) => b.key === "Dagannoth Rex"), "the kings are counted on their page only");
   assert.ok(bosses.some((b) => b.key === "Not a boss at all" && b.kc === 1));
   assert.equal(showcasePicks(snap, { boss: "dagannoth kings" }).boss.kc, 60);
+});
+
+test("showcase: what is shared with visitors is plain names for the four slots only", () => {
+  assert.deepEqual(
+    showcaseToShare({ item: "Abyssal whip", boss: " Vorkath ", quest: "", skill: "slayer", extra: "no" }),
+    { item: "Abyssal whip", boss: "Vorkath", skill: "slayer" });
+  assert.deepEqual(showcaseToShare({ item: 5, boss: null, quest: {}, skill: ["x"] }), {}, "only text");
+  for (const nothing of [undefined, null, "item", 7, []]) assert.deepEqual(showcaseToShare(nothing), {});
+  assert.equal(showcaseToShare({ item: "x".repeat(300) }).item.length, SHOWCASE_NAME_MAX);
+  assert.deepEqual(Object.keys(showcaseToShare(Object.fromEntries(SHOWCASE_KINDS.map((k) => [k, "a"])))), SHOWCASE_KINDS);
+});
+
+test("showcase: a visitor sees the owner's showcase, resolved against the same profile", () => {
+  const snap = sampleAccount("main");
+  const owner = { item: "abyssal WHIP", boss: "vorkath", quest: snap.quests[0].name, skill: "slayer" };
+  // What the owner's page sends, what the service keeps, and what a visitor's page then shows.
+  const sent = JSON.parse(JSON.stringify(showcaseToShare(owner)));
+  const mine = showcasePicks(snap, owner);
+  const theirs = showcasePicks(snap, showcaseToShare(sent));
+  assert.deepEqual(theirs, mine, "the same chips and framed item on both pages");
+  assert.ok(theirs.item && theirs.boss && theirs.quest && theirs.skill);
+  // A visitor with nothing shared sees nothing: no guesses, no suggestions.
+  assert.deepEqual(showcasePicks(snap, showcaseToShare(undefined)), { item: null, boss: null, quest: null, skill: null });
 });
