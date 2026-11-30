@@ -30,22 +30,24 @@ uploads go.
 
 | | `Start TaskMaster.bat` | `Local-TaskMaster Testing.bat` |
 |---|---|---|
-| Upload service | The **real** one (`sync.taskmasterhq.app`), straight from RuneLite; the local website reaches it through a forwarder (`scripts/live-bridge.mjs`) on http://127.0.0.1:8789 | A local copy of `sync/` on http://127.0.0.1:8789 with its own database in `sync\.wrangler` |
-| Website | This download's `web/`, served on http://127.0.0.1:8790/ | The same |
+| Upload service | The **real** one (`sync.taskmasterhq.app`), straight from RuneLite | A local copy of `sync/` on http://127.0.0.1:8789 with its own database in `sync\.wrangler` |
+| Website | The published site, https://tasks.taskmasterhq.app/ | This download's `web/`, served on http://127.0.0.1:8790/ |
 | Plugin | The dev RuneLite client; Automatic upload on and pointed at the real service, for that run only | The dev RuneLite client; Automatic upload on and pointed at the local service, for that run only |
 | Leaves this PC? | Yes: uploads to the real service (**Delete my uploaded data** removes them) | No |
-| Needs | Java and Node.js (both downloaded if missing) | Java and Node.js (both downloaded if missing), plus the service's tools |
+| Needs | Java (downloaded if missing) | Java and Node.js (both downloaded if missing), plus the service's tools |
 | Scripts | `scripts/Start-LiveTaskMaster.ps1` | `scripts/Start-LocalTaskMaster.ps1` |
 
 Both run the same RuneLite (`scripts/Start-TaskMaster.ps1`) and neither changes the saved
 settings, so a tester can switch between them. Copy and paste works in both. If the real service
-doesn't answer, `Start TaskMaster.bat` offers to carry on without Automatic upload. Add
-`-NoRuneLite` to either to start only the website and service (for a client you started yourself).
+doesn't answer, `Start TaskMaster.bat` offers to carry on without Automatic upload.
+`Local-TaskMaster Testing.bat -NoRuneLite` starts only the local service and website (for a client
+you started yourself).
 
 Both launchers ship from `main`: testers download it with **Code → Download ZIP**, and every push
-to `main` that touches `web/` also republishes the live site (https://tasks.taskmasterhq.app/).
-Testers' website and plugin both come from their download, so they get a change when they
-download again. Keep both launchers working: a change to `main` must not make copy and paste
+to `main` that touches `web/` republishes the live site (https://tasks.taskmasterhq.app/), which
+`Start TaskMaster.bat` opens, so a website change reaches those testers straight away. The plugin
+(and, for `Local-TaskMaster Testing.bat`, the website) comes from the download. Keep both
+launchers working: a change to `main` must not make copy and paste
 need the upload service (`Start TaskMaster.bat` carries on without it if the real service is
 down). The upload service is deployed at `sync.taskmasterhq.app` and the switch is on, so the
 live site mentions Automatic upload (see
@@ -100,8 +102,8 @@ full list of what the plugin reads is in [docs/data-sources.md](docs/data-source
   page, item, quest and task names, no player progress).
 - `tools/game-icons/` – the Java tool behind `Update-GameIcons.ps1` (not part of the plugin).
 - `scripts/` – PowerShell scripts:
-  - `Start-LiveTaskMaster.ps1` – behind `Start TaskMaster.bat`: the website, a forwarder
-    (`live-bridge.mjs`) and RuneLite against the real upload service.
+  - `Start-LiveTaskMaster.ps1` – behind `Start TaskMaster.bat`: checks the real upload service,
+    then runs RuneLite against it and the published website.
   - `Start-LocalTaskMaster.ps1` – behind `Local-TaskMaster Testing.bat`: a local service and
     database, the website and RuneLite, all on this PC.
   - `Start-TaskMaster.ps1` – sets up Java and the Jagex login, then runs RuneLite with the plugin;
@@ -121,7 +123,7 @@ full list of what the plugin reads is in [docs/data-sources.md](docs/data-source
 - `docs/` – reference notes: [how suggestions work](docs/how-suggestions-work.md) (start here
   to tune them), [what the plugin reads](docs/data-sources.md), and
   [publishing to the Plugin Hub](docs/plugin-hub.md).
-- `Start TaskMaster.bat` – the full build against the real upload service (`scripts/Start-LiveTaskMaster.ps1`, `scripts/live-bridge.mjs`).
+- `Start TaskMaster.bat` – RuneLite with the plugin against the real upload service and the published website (`scripts/Start-LiveTaskMaster.ps1`).
 - `Local-TaskMaster Testing.bat` – the same against a local service and database on this PC (`scripts/Start-LocalTaskMaster.ps1`).
 - `Forget TaskMaster login.bat` – deletes an old plain-text login file.
 - `.editorconfig` / `.gitattributes` – formatting and line-ending rules, so every editor and

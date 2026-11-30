@@ -1,7 +1,7 @@
 # Starts RuneLite (developer mode) with the OSRS TaskMaster plugin: sets up Java, explains the Jagex
 # login, then runs the plugin. Not run by hand: "Start TaskMaster.bat" (Start-LiveTaskMaster.ps1,
 # the real upload service) and "Local-TaskMaster Testing.bat" (Start-LocalTaskMaster.ps1, a local
-# one) start the website and service, then call this with the settings for that run.
+# service and website) call this with the settings for that run.
 #
 # What it does, in order:
 #   1. Finds Java 17 (or offers to download a private copy, checked against Adoptium's published

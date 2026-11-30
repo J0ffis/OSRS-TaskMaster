@@ -15,11 +15,11 @@ your progress is uploaded:
 |---|---|---|
 | What it's for | The whole thing, the way it works for everyone | Trying things without sending anything off your PC |
 | Upload service | The real one, **https://sync.taskmasterhq.app** | A small test service on your PC, **http://127.0.0.1:8789** |
-| Website | This download's copy, on your PC: **http://127.0.0.1:8790/** | The same copy |
+| Website | The published site, **https://tasks.taskmasterhq.app/** | This download's copy, on your PC: **http://127.0.0.1:8790/** |
 | Where your profile goes | The real service, until you delete it (**Delete my uploaded data** in the panel) | Your PC only |
-| Extra setup the first time | Java, plus Node.js (about 35 MB) | Java, plus Node.js and a few tools (about 85 MB more) |
+| Extra setup the first time | Java | Java, plus Node.js and a few tools (about 85 MB more) |
 | Plugin settings | Automatic upload on for this run; your saved settings aren't changed | The same |
-| Black window | Stays open while RuneLite runs, and closes with it | The same, and it also runs the test service |
+| Black window | Stays open while RuneLite runs, and closes with it | The same, and it also runs the test service and website |
 
 You can switch between them whenever you like: close RuneLite and start the other file. Neither
 changes the other's settings, and both have the same website features. **Copy and paste** (click
@@ -42,9 +42,9 @@ changes the other's settings, and both have the same website features. **Copy an
    - **Java:** if it asks to download Java, type **Y** and press Enter. This is a private copy
      (about 190 MB) that only TaskMaster uses. It doesn't install anything system-wide or need
      admin rights, and it's checked against the checksum its publisher lists before it's used.
-   - **Node.js:** the same for Node.js (about 35 MB), which runs the website on your PC.
-     **Local-TaskMaster Testing.bat** then installs a few more tools (about 50 MB), which takes a
-     minute or two.
+   - **Node.js** (only for **Local-TaskMaster Testing.bat**): the same for Node.js (about 35 MB),
+     which runs the test service and website on your PC. It then installs a few more tools (about
+     50 MB), which takes a minute or two.
 4. A separate copy of RuneLite starts. **The first start takes a few minutes** while it
    downloads; later starts are quicker. Setup is skipped from then on.
 5. **Jagex account?** Log in inside that RuneLite window, with RuneLite's own Jagex login:
@@ -59,13 +59,13 @@ This is **Automatic upload** with TaskMaster's real upload service. **What you u
 there**; **Delete my uploaded data** in the RuneLite panel removes it again.
 
 1. Close RuneLite if it's open. Double-click **Start TaskMaster.bat** in the extracted folder.
-2. It checks the real service answers, then starts this download's website on your PC
-   (**http://127.0.0.1:8790/**) and a small forwarder (**http://127.0.0.1:8789**) that lets that
-   website talk to the real service. **Leave the black window open** while you test; closing
-   RuneLite stops everything. If it can't start, the window shows why: send a screenshot of it.
+2. It checks the real service answers, then starts RuneLite. **Leave the black window open** while
+   you test; it closes with RuneLite. If it can't start, the window shows why: send a screenshot
+   of it.
 3. Log in to the game in the RuneLite window that opened. Open the **OSRS TaskMaster** panel on the
-   right-hand sidebar (a small gold square with bars) and click **Open website**. There's nothing
-   to set up in RuneLite's settings, and the browser doesn't open until you click it.
+   right-hand sidebar (a small gold square with bars) and click **Open website**, which opens
+   **https://tasks.taskmasterhq.app/**. There's nothing to set up in RuneLite's settings, and the
+   browser doesn't open until you click it.
 4. Just play. Your progress uploads by itself, at most every 5 minutes as it changes and once more
    when you log out or hop worlds, and the website picks it up when you switch back to it.
    **Your next grinds** in the panel fills in once you've opened the website; click **Sync** there
@@ -75,9 +75,9 @@ there**; **Delete my uploaded data** in the RuneLite panel removes it again.
 link** button, plus **Your next grinds** (your suggestions, a tier at a time; **Sync** there
 uploads straight away), **Reset my links** and **Delete my uploaded data**. Once you pin a route on
 the website, **Your route** shows above the suggestions. The website opens at
-`http://127.0.0.1:8790/#id=…`, and your name shows *Uploaded … ago* and **Owner**. Links only work
-on this PC, because the website comes from your download. Your profile stays on the real service
-between runs.
+`https://tasks.taskmasterhq.app/#id=…`, and your name shows *Uploaded … ago* and **Owner**. A
+**Copy share link** link is view only and works for anyone you send it to. Your profile stays on
+the real service between runs.
 
 **Worth trying:** add and finish goals (finishing one in game, say a level, should show
 "... completed!" above your character and a line in the chat box), **Not for me**, **Make it a
@@ -130,8 +130,10 @@ again with none, delete that folder, or start with `Local-TaskMaster Testing.bat
 ## Getting a newer version
 
 When you're told there's a new version, download the ZIP again and extract it over the old
-folder (or into a new one). Java, Node.js and the login step aren't asked for again. The website
-comes from your download in both launchers, so it updates when you download again.
+folder (or into a new one). Java, Node.js and the login step aren't asked for again. With
+**Start TaskMaster.bat** the website is always the published one, so website changes reach you
+straight away; the plugin, and the website in **Local-TaskMaster Testing.bat**, come from your
+download, so they update when you download again.
 
 ## Tips
 

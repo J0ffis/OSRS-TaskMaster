@@ -1,8 +1,8 @@
 @echo off
-rem Double-click to start the full build from this folder (its website and its plugin) against the
-rem real upload service: RuneLite starts with Automatic upload on for this run only, and what you
-rem upload is saved there. Closing RuneLite stops everything. Copy and paste works too.
-rem (Local-TaskMaster Testing.bat does the same against a local copy of the service instead.)
+rem Double-click to start RuneLite with this folder's plugin against the real upload service and
+rem the published website: Automatic upload is on for this run only, and what you upload is saved
+rem there. Copy and paste works too. (Local-TaskMaster Testing.bat does the same against a local
+rem copy of the service and website instead.)
 title OSRS TaskMaster
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\Start-LiveTaskMaster.ps1" %*
 if errorlevel 1 if not errorlevel 2 (

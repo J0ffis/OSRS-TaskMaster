@@ -70,7 +70,8 @@ test sites with `--var` (`test/config.test.mjs` checks both).
 
 There are two ways to run the whole thing from the project folder, and no others:
 
-- **`Start TaskMaster.bat`**: this folder's website and plugin against the **real** service (see
+- **`Start TaskMaster.bat`**: this folder's plugin against the **real** service and the published
+  website (see
   [Against the real service](#against-the-real-service-start-taskmasterbat)).
 - **`Local-TaskMaster Testing.bat`**: the same against a service and database on your own PC
   (see [Try it on your PC](#try-it-on-your-pc-local-testing)).
@@ -97,19 +98,16 @@ run never uploads to the real one. Switching Automatic upload in the settings du
 ## Against the real service (Start TaskMaster.bat)
 
 Double-click **`Start TaskMaster.bat`**. It checks the real service (`DEFAULT_UPLOAD_SERVER` in the
-plugin) answers, serves this folder's website on http://127.0.0.1:8790/, and starts RuneLite with
-the plugin set for that run only to upload **straight to the real service** with Automatic upload
-on. What's uploaded is real; *Delete my uploaded data* removes it.
+plugin) answers, then starts RuneLite with the plugin set for that run only to upload **straight
+to the real service** with Automatic upload on. The panel's **Open website** opens the published
+website (`DEFAULT_WEBSITE`, https://tasks.taskmasterhq.app/), which the service allows in
+`ALLOWED_ORIGINS`. Nothing runs on the PC besides RuneLite (Java only; no Node.js). What's
+uploaded is real; *Delete my uploaded data* removes it. If the service doesn't answer, the launcher
+offers to carry on without Automatic upload (copy and paste).
 
-The real service only lets the published website call it from a browser (`ALLOWED_ORIGINS`), so a
-copy of the website on 127.0.0.1 can't. `scripts/live-bridge.mjs` closes that gap without touching
-the service: it listens on http://127.0.0.1:8789, where a local page already looks for its
-service, and passes the website's calls on. It binds to 127.0.0.1 only, passes only `GET` and `PUT`
-to `/v1` on the one service it was started with (the plugin doesn't use it), refuses web pages
-other than the local website, sends only the content type and edit token, and logs no ids or
-names (`tests/live-bridge.test.mjs`). If the real service doesn't answer, the launcher offers to
-carry on without Automatic upload (copy and paste). `Start TaskMaster.bat -NoRuneLite` starts only
-the website and the forwarder, e.g. for a RuneLite you started yourself.
+A website change only shows up there once it's published (a push to `main`). To try a website
+change first, use `Local-TaskMaster Testing.bat`, which serves this folder's `web/` against a
+local service.
 
 ## Run it locally (by hand)
 
