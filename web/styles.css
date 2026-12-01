@@ -129,6 +129,10 @@ main { max-width: 1160px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 40px) 8
 .star:hover, .star:focus-visible, .star.on { color: var(--gold); opacity: 1; }
 :is(.clogitems li, .pet, .sk, .list tr):not(:hover) .star:not(.on):not(:focus-visible) { opacity: 0; }
 @media (hover: none) { .star { opacity: .55 !important; } .star.on { opacity: 1 !important; } }
+.itemgoal { background: none; border: 1px solid #4a3d2d; border-radius: 4px; padding: 0 6px; margin-right: 8px; color: var(--muted); cursor: pointer; font-size: 11px; font-style: normal; line-height: 16px; }
+.itemgoal:hover, .itemgoal:focus-visible, .itemgoal.on { color: var(--gold); border-color: var(--gold); }
+.clogitems li:not(:hover) .itemgoal:not(.on):not(:focus-visible) { opacity: 0; }
+@media (hover: none) { .itemgoal { opacity: 1 !important; } }
 .pet .q, .sk .q { display: inline-flex; align-items: center; }
 /* The skill grid is tight: there the ☆ only takes room while hovered (or once it's ★). */
 .sk .q { overflow: visible; flex-shrink: 0; }

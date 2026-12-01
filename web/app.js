@@ -1612,7 +1612,7 @@ const TAB_RENDER = {
             <span class="pill ${p.got === p.total ? "ok" : ""}">${p.got}/${p.total}</span></summary>
           <ul class="clogitems">${p.items.map((i) => i.quantity > 0
             ? `<li class="have"><span>${iconImg(itemUrl(i.id), { cls: "gicon tiny item" })}${esc(i.name)}</span><span class="q">${starHTML("item", i.name, shown)}${i.quantity > 1 ? `×${i.quantity.toLocaleString()}` : "✓"}</span></li>`
-            : `<li class="need"><span>${iconImg(itemUrl(i.id), { cls: "gicon tiny item" })}${esc(i.name)}</span><span class="q">not obtained</span></li>`).join("")}</ul>
+            : `<li class="need"><span>${iconImg(itemUrl(i.id), { cls: "gicon tiny item" })}${esc(i.name)}</span><span class="q">${itemGoalHTML(i.name)}not obtained</span></li>`).join("")}</ul>
         </details>`).join("")}</div>`
       : `<p class="note">No pages recorded yet. Open the collection log in-game and click Search, then sync.</p>`}`;
   },
@@ -1626,6 +1626,25 @@ const TAB_RENDER = {
         `<div class="pet ${p.owned ? "owned" : ""}" title="${esc(p.source ? `From ${p.source}` : "")}"><span>${iconImg(itemUrl(p.id), { cls: "gicon tiny item" })}${esc(p.name)}</span><span class="q">${p.owned ? starHTML("item", p.name, shown) : ""}<i aria-label="${p.owned ? "Obtained" : "Missing"}">${p.owned ? "✓" : ""}</i></span></div>`).join("")}</div>`;
   },
 };
+
+/** The "Goal" button on a missing collection log item: adds "Obtain X" to the goals; pressed again, removes it. */
+function itemGoalHTML(name) {
+  if (isReadOnly()) return "";
+  const on = hasGoal({ type: "item", item: name });
+  return `<button type="button" class="itemgoal${on ? " on" : ""}" data-itemgoal="${esc(name)}" aria-pressed="${on}" title="${on ? "In your goals. Click to remove" : "Add to your goals"}" aria-label="${esc(`${on ? "Remove" : "Add"} ${name} ${on ? "from" : "to"} your goals`)}">${on ? "✓ Goal" : "+ Goal"}</button>`;
+}
+
+/** Add or remove the goal "Obtain <item>" from the collection log window. */
+function toggleItemGoal(name) {
+  const goal = { id: newGoalId(), type: "item", item: name };
+  if (hasGoal(goal)) state.goals = state.goals.filter((x) => goalTitle(x) !== goalTitle(goal));
+  else state.goals.push(goal);
+  saveGoals();
+  renderGoals();
+  renderReach();
+  renderCards(true);
+  renderTabs();
+}
 
 /** The ☆ in the tabs: shows that item, quest or skill in the showcase; ★ when it is (click again to remove). */
 function starHTML(kind, key, shown, label = key) {
@@ -2270,6 +2289,8 @@ $("#tabbody").addEventListener("toggle", (e) => {
 $("#tabbody").addEventListener("click", (e) => {
   if (isReadOnly()) return;
   if (e.target.closest("[data-ca-plan]")) return openCaPlanner();
+  const ig = e.target.closest("[data-itemgoal]");
+  if (ig) return toggleItemGoal(ig.dataset.itemgoal);
   const b = e.target.closest("[data-star]");
   if (b) setShowcase(b.dataset.star, b.dataset.key);
 });

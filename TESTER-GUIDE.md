@@ -145,6 +145,9 @@ download, so they update when you download again.
   open that tier on the wiki.
 - In the **Combat** tab, **Plan a tier** picks the bosses whose tasks get you to the next combat
   achievement reward tier, and adds them as goals with a route.
+- In the **Collection log** tab, open a page and press **+ Goal** next to an item you're missing
+  to add "Obtain <item>" to your goals (it ticks itself off once the log shows it). The button
+  turns to **✓ Goal**; press it again to remove the goal. Your collection log rank shows at the top.
 - **★ Showcase** under your name lets you show off a favourite item or pet, boss, quest and
   skill. Each is optional: only the ones you pick appear. You can also click **☆** next to
   anything in the **Skills**, **Quests**, **Collection log** and **Pets** tabs (click **★** again
