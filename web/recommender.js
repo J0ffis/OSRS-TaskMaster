@@ -2171,6 +2171,25 @@ export function pickThree(list, { seed = 0, exclude = new Set(), keep = [], n = 
   return fastest ? fastestFirst(picked) : picked;
 }
 
+/**
+ * A replacement for the card in slot `i` (Swap). Never returns a card already on screen, so a
+ * swap always changes the card when anything else exists in `list`. `excluded` holds cards swapped
+ * away earlier; once nothing fresh is left it starts over, keeping only what's on screen excluded.
+ * Returns { next, excluded }; `next` is null when `list` has nothing else to offer.
+ */
+export function swapCandidate(list, picks, i, { seed = 0, excluded = new Set(), fastest = false } = {}) {
+  const old = picks[i];
+  const others = picks.filter((_, j) => j !== i);
+  const shown = new Set(picks.map((c) => c.id));
+  const pool = list.filter((c) => !shown.has(c.id));
+  let ex = new Set([...excluded, old.id]);
+  if (!pool.length) return { next: null, excluded: ex };
+  if (!pool.some((c) => !ex.has(c.id))) ex = shown;
+  const next = pickThree(pool, { seed, exclude: ex, keep: others, n: others.length + 1, fastest })
+    .find((c) => !shown.has(c.id)) ?? null;
+  return { next, excluded: ex };
+}
+
 /** How the 7-card Mixed carousel is split across the three tiers. */
 const MIX_QUOTA = { Quick: 2, Medium: 3, Long: 2 };
 

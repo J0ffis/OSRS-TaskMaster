@@ -6,7 +6,7 @@
 
 import {
   CATEGORIES, CONTENT_TOGGLES, STYLE_EFFORT, setDropRates, setQuestReqs,
-  candidates, lockedContent, pickThree, pickMix, pickChallenge, fastestFirst, HUNT_CATEGORIES, slayerTask,
+  candidates, lockedContent, pickThree, swapCandidate, pickMix, pickChallenge, fastestFirst, HUNT_CATEGORIES, slayerTask,
   goalProgress, goalTitle, analyse, completions, clogRank, petInfo, itemIndex, fmt, xpForLevel,
   applyManual, withinReach, compactProfile, sinceLast, accountKind, missingSections,
   planRoute, hoursRangeText, caTierPlan, isGeneralCa, SHOWCASE_KINDS, showcaseChoices, showcasePicks, showcaseSuggestion, showcaseToShare,
@@ -1710,29 +1710,31 @@ $("#chips").addEventListener("click", (e) => {
 
 /** Replace the card in slot `i` with another suggestion (Swap, and after "Not for me"). */
 function swapAt(i) {
-  state.excluded.add(state.picks[i].id);
-  if (isMix()) {
-    // Replace with another pick from the same tier, so the carousel keeps its spread.
-    const old = state.picks[i];
-    const shown = new Set(state.picks.map((c) => c.id));
-    const tierList = currentList().filter((c) => c.effort === old.effort && !shown.has(c.id));
-    const [next] = pickThree(tierList, { seed: state.seed, exclude: state.excluded, keep: state.picks.filter((_, j) => j !== i), n: 7, fastest: state.fastest })
-      .filter((c) => !shown.has(c.id));
-    // A hidden card must go even when nothing can replace it.
-    if (next) state.picks = state.picks.map((c, j) => (j === i ? next : c));
-    else if (isHidden(old)) state.picks = state.picks.filter((_, j) => j !== i);
-    spin = i;
-    if (next) keepFastestOrder(next);
-    renderCards();
+  const old = state.picks[i];
+  // Mixed keeps the carousel's spread by replacing with another pick from the same tier.
+  const list = isMix() ? currentList().filter((c) => c.effort === old.effort) : currentList();
+  const { next, excluded } = swapCandidate(list, state.picks, i, { seed: state.seed, excluded: state.excluded, fastest: state.fastest });
+  state.excluded = excluded;
+  if (!next) {
+    // Nothing else to show: a hidden card must still go; otherwise say so rather than do nothing.
+    if (isHidden(old)) {
+      state.picks = state.picks.filter((_, j) => j !== i);
+      spin = null;
+      renderCards();
+    } else {
+      const btn = $("#cards").querySelector(`[data-swap="${i}"]`);
+      if (btn) {
+        const was = btn.textContent;
+        btn.textContent = "No others";
+        setTimeout(() => { if (btn.isConnected) btn.textContent = was; }, 1500);
+      }
+    }
     return;
   }
-  const keep = state.picks.filter((_, j) => j !== i);
   // Put the replacement back in the same slot.
-  const next = pickThree(currentList(), { seed: state.seed, exclude: state.excluded, keep, fastest: state.fastest });
-  const added = next.find((c) => !keep.includes(c));
-  state.picks = added ? [...keep.slice(0, i), added, ...keep.slice(i)] : keep;
+  state.picks = state.picks.map((c, j) => (j === i ? next : c));
   spin = i;
-  if (added) keepFastestOrder(added);
+  keepFastestOrder(next);
   renderCards();
 }
 
