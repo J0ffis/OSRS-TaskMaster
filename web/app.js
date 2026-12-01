@@ -891,7 +891,7 @@ function reachHTML(e, i) {
   const status = e.ready ? `<span class="reachstate ready">Ready now</span>`
     : `<span class="reachstate close">${e.missing.length} to go</span>`;
   const need = (r) => {
-    const have = r.kind === "skill" || r.kind === "combat" || r.kind === "questPoints" ? ` <span class="have">you: ${esc(r.have ?? "?")}</span>`
+    const have = r.kind === "skill" || r.kind === "combat" || r.kind === "questPoints" ? ` <span class="have">${isReadOnly() ? "they" : "you"}: ${esc(r.have ?? "?")}</span>`
       : r.kind === "quest" ? ` <span class="have">${esc(String(r.have ?? "").replace("_", " ").toLowerCase())}</span>` : "";
     return `<li class="no"><span aria-hidden="true">✗</span> ${esc(r.label)}${have}</li>`;
   };
@@ -933,7 +933,9 @@ function renderControls() {
   $("#tierhint").textContent = isReadOnly()
     ? `View only: ${state.name ?? "this player"}'s ${{ quick: "Quick wins", balanced: "Balanced", long: "Long haul", mix: "Mixed" }[state.style] ?? "Balanced"} suggestions, as they've set them up. Only they can change goals or what's shown.`
     : TIER_HINT[state.style] ?? "";
-  $("#gridtitle").textContent = isMix() ? "Your next seven grinds" : "Your next three grinds";
+  // On someone else's view-only page the heading talks about them, like the route panel ("Their route").
+  const who = isReadOnly() ? "Their" : "Your";
+  $("#gridtitle").textContent = `${who} next ${isMix() ? "seven" : "three"} grinds`;
   const { done } = completions(state.snap);
   $("#chips").innerHTML = Object.entries(CATEGORIES).map(([k, label]) => done[k]
     ? `<span class="chip complete" style="--c:var(--c-${k})" title="Complete: nothing left to grind here">✓ ${esc(label)}</span>`
@@ -1174,8 +1176,8 @@ function renderSlayer() {
   el.hidden = !c;
   if (!c) { el.innerHTML = ""; return; }
   const storedLine = !c.stored ? "" : c.stored.name
-    ? `<p class="muted small">In storage: <b>${esc(c.stored.amount)} ${esc(c.stored.name)}</b>. Swap it in at any Slayer master when you want it.</p>`
-    : `<p class="muted small">You also have a task in storage. Open the Slayer rewards shop once so TaskMaster can see which one.</p>`;
+    ? `<p class="muted small">In storage: <b>${esc(c.stored.amount)} ${esc(c.stored.name)}</b>.${isReadOnly() ? "" : " Swap it in at any Slayer master when you want it."}</p>`
+    : `<p class="muted small">${isReadOnly() ? "They also have a task in storage." : "You also have a task in storage. Open the Slayer rewards shop once so TaskMaster can see which one."}</p>`;
   if (!c.task) {
     el.innerHTML = `<article class="card slayer" style="--c:var(--c-slayer)"><div class="slayerhead"><span class="tierbadge t-Slayer">Slayer</span></div>
       <h3>No active Slayer task</h3>${storedLine}</article>`;
@@ -2499,7 +2501,8 @@ $("#summary").addEventListener("click", async (e) => {
   // Owners share a view-only link (the id only), never their own link with the edit token.
   const share = e.target.closest("#sharebtn");
   if (share && state.source?.kind === "sync") {
-    const link = `${location.origin}${location.pathname}#id=${state.source.id}`;
+    // A public profile is shared by player name; only a private one needs its id (it can't be found by name).
+    const link = `${location.origin}${location.pathname}${addressFor({ source: state.source, name: state.name, byName: true })}`;
     try {
       await navigator.clipboard.writeText(link);
       share.textContent = "Copied: view-only link";
