@@ -114,3 +114,12 @@ test("site: the Content-Security-Policy allows the page's own files and the uplo
   // Cards set style attributes, which 'unsafe-inline' allows; inline event handlers it doesn't.
   assert.doesNotMatch(html + app, /\son[a-z]+="/, "an inline event handler (onclick=...) would be blocked");
 });
+
+test("site: the owner's usage page has the same Content-Security-Policy as the main page and no inline script", () => {
+  const admin = read("admin.html");
+  const policy = (h) => h.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)?.[1].replace(/form-action [^;]+/, "");
+  assert.equal(policy(admin), policy(html));
+  assert.doesNotMatch(admin, /<script(?![^>]*\bsrc=)[^>]*>/i, "admin.html has an inline script");
+  assert.match(admin, /noindex/);
+  assert.doesNotMatch(read("admin.js"), /innerHTML|localStorage/, "the token stays in this tab, and nothing from the service is markup");
+});

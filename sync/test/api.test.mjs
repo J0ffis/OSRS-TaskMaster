@@ -402,6 +402,28 @@ test("removing a public profile by hand refuses anything that isn't a player nam
   assert.equal(r.status, 2, "usage error, nothing run");
 });
 
+test("admin stats: needs the admin token, and returns counts only", async () => {
+  const admin = process.env.ADMIN_TOKEN ?? "local-admin-token-1234"; // the dev script's and with-service.mjs's value
+  const stats = (token) => api("GET", "/v1/admin/stats", token ? { headers: { Authorization: `Bearer ${token}` } } : {});
+  assert.equal((await stats()).status, 401, "no token");
+  assert.equal((await stats("not-the-admin-token-at-all")).status, 401, "wrong token");
+  assert.equal((await api("GET", "/v1/admin/stats", { key: newKey() })).status, 401, "a player's upload key isn't an admin token");
+  const before = (await stats(admin)).data;
+  const key = newKey(), name = uniq();
+  await api("PUT", "/v1/profile", { key, body: { profile: profile(name), public: true, account: "acct-" + name } });
+  const r = await stats(admin);
+  assert.equal(r.status, 200);
+  assert.equal(r.data.total, before.total + 1);
+  assert.equal(r.data.publicProfiles, before.publicProfiles + 1);
+  assert.equal(r.data.newProfiles.d1, before.newProfiles.d1 + 1);
+  assert.equal(r.data.active.d30, before.active.d30 + 1);
+  assert.equal(r.data.perDay.length, 30);
+  assert.equal(r.data.perDay.at(-1).newProfiles, before.perDay.at(-1).newProfiles + 1, "today's bucket");
+  const text = JSON.stringify(r.data);
+  assert.ok(!text.includes(name) && !text.includes((await ids(key)).id), "no player name or profile id in the numbers");
+  assert.deepEqual(Object.keys(r.data).sort(), ["active", "generatedAt", "newProfiles", "perDay", "publicProfiles", "returning", "total", "withGoals", "withPicks"]);
+});
+
 // Last on purpose: it uses up this PC's name lookups for a minute. (Running `npm test` again
 // against the same `npm run dev` within that minute fails the lookup tests; `npm run test:local`
 // starts a new service each time.)
