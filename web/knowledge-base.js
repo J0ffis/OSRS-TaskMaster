@@ -591,7 +591,7 @@ export const DIARY_REQS = {
   "Morytania": {
     easy: { skills: { crafting: 15, cooking: 12, combat: 20, slayer: 15, farming: 23 }, quests: ["Nature Spirit"] },
     medium: { skills: { hunter: 29, agility: 40, woodcutting: 45, slayer: 42, cooking: 40, smithing: 35, herblore: 22 }, quests: ["Cabin Fever", "Dwarf Cannon", "Ghosts Ahoy", "Lair of Tarn Razorlor"] },
-    hard: { skills: { magic: 66, construction: 50, agility: 71, farming: 53, woodcutting: 50, firemaking: 50, slayer: 58, prayer: 70, defence: 70, mining: 55 }, quests: ["Cabin Fever", "Desert Treasure I", "Dwarf Cannon", "Ghosts Ahoy", "Haunted Mine", "In Aid of the Myreque", "Lair of Tarn Razorlor"] },
+    hard: { skills: { magic: 66, construction: 50, agility: 71, farming: 53, woodcutting: 50, firemaking: 50, slayer: 58, prayer: 70, defence: 70, mining: 55 }, quests: ["Cabin Fever", "Desert Treasure I", "Dwarf Cannon", "Ghosts Ahoy", "Haunted Mine", "In Aid of the Myreque", "Lair of Tarn Razorlor", "Nature Spirit"] },
     elite: { skills: { fishing: 96, strength: 76, firemaking: 80, magic: 83, crafting: 84, slayer: 85, defence: 70 }, quests: ["Desert Treasure I", "Dwarf Cannon", "Ghosts Ahoy", "In Aid of the Myreque", "Lair of Tarn Razorlor", "Lunar Diplomacy", "Shades of Mort'ton"] },
   },
   "Varrock": {

@@ -2377,8 +2377,6 @@
   },
   "While Guthix Sleeps": {
    "skills": {
-    "attack": 99,
-    "strength": 99,
     "thieving": 72,
     "magic": 67,
     "agility": 66,
@@ -2399,6 +2397,10 @@
     "Tears of Guthix",
     "Nature Spirit",
     "A Tail of Two Cats"
+   ],
+   "warriorsGuild": true,
+   "other": [
+    "Ability to enter the Warriors' Guild (the sum of your Attack and Strength must be at or above 130; OR 99 Attack, OR 99 Strength)"
    ],
    "length": "Very Long",
    "points": 5

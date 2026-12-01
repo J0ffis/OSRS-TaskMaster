@@ -57,7 +57,7 @@ export function plainText(s) {
  *  - fights: what you must be able to fight ("The ability to defeat a level 83 dragon").
  */
 export function parseRequirements(text, isQuest) {
-  const out = { skills: {}, questPoints: 0, combat: 0, quests: [], other: [], fights: [] };
+  const out = { skills: {}, questPoints: 0, combat: 0, quests: [], other: [], fights: [], warriorsGuild: false };
   if (!text || /^\s*none\.?\s*$/i.test(plainText(text))) return out;
   const stack = []; // [{ depth, quest }] for the lines above this one
   for (const raw of text.split("\n")) {
@@ -76,6 +76,15 @@ export function parseRequirements(text, isQuest) {
     if (underQuest) continue;
     if (questLine) {
       for (const q of quests) if (!out.quests.includes(q)) out.quests.push(q);
+      continue;
+    }
+    // Warriors' Guild entry (99 Attack, OR 99 Strength, OR Attack + Strength 130): the planner works it out.
+    if (/Warriors'? Guild/i.test(plainText(body))) out.warriorsGuild = true;
+    // A line with alternatives ("Attack + Strength at least 130; OR 99 Attack, OR 99 Strength")
+    // isn't a set of levels you all need: keep it as text instead of reading each tag as required.
+    if (/\bOR\b/.test(plainText(body)) && (body.match(/data-level=/g) ?? []).length > 1) {
+      const alt = plainText(body);
+      if (!out.other.includes(alt)) out.other.push(alt);
       continue;
     }
     let tagged = false;
@@ -145,6 +154,7 @@ export function buildQuests(rows, points = {}) {
     if (p.questPoints) e.questPoints = p.questPoints;
     if (p.combat) e.combat = p.combat;
     if (p.quests.length) e.quests = p.quests.filter((q) => q !== name);
+    if (p.warriorsGuild) e.warriorsGuild = true;
     if (p.other.length) e.other = p.other;
     if (p.fights.length) e.fights = p.fights;
     if (r.official_length) e.length = plainText(r.official_length);

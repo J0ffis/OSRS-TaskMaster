@@ -306,6 +306,38 @@ test("planner: follows the whole quest chain from the wiki snapshot, with no gap
   if (bone) assert.match(bone.note, /100 Kudos/);
 });
 
+test("planner: Warriors' Guild entry takes the cheapest of 99 Attack, 99 Strength or 130 combined", async () => {
+  const { planRoute, xpForLevel, warriorsGuildEntry } = await import("../web/recommender.js");
+  const wgs = [{ id: "g", type: "quest", quest: "While Guthix Sleeps" }];
+  const withLevels = (attack, strength) => {
+    const s = clone(fullAccount());
+    s.skills.attack = { level: attack, xp: xpForLevel(attack) };
+    s.skills.strength = { level: strength, xp: xpForLevel(strength) };
+    return s;
+  };
+  // Highest level each skill is trained to ({} when no step trains it).
+  const trained = (plan) => {
+    const out = {};
+    for (const s of plan.steps.filter((s) => /^skill:(attack|strength):/.test(s.key))) { const k = s.key.split(":")[1]; out[k] = Math.max(out[k] ?? 0, s.targetLevel ?? Number(s.title.split(" ").pop())); }
+    return out;
+  };
+  // Nothing trained: 65 + 65 is far less than either 99.
+  const fresh = trained(planRoute(withLevels(1, 1), wgs));
+  assert.ok(fresh.attack + fresh.strength >= 130 && fresh.attack < 99 && fresh.strength < 99, JSON.stringify(fresh));
+  // 98 Attack, 1 Strength: 99 Attack is one level, but 32 Strength levels is far less XP, so that's the way in.
+  const lop = warriorsGuildEntry({ lvl: (s) => (s === "attack" ? 98 : 1) }, (s) => xpForLevel(s === "attack" ? 98 : 1));
+  assert.deepEqual(lop.targets, [["strength", 32]]);
+  // 99 Attack, 99 Strength or 130 combined already gets in: nothing is added for the Guild.
+  for (const [at, st] of [[99, 1], [1, 99], [65, 65], [60, 70]]) {
+    assert.ok(warriorsGuildEntry({ lvl: (s) => (s === "attack" ? at : st) }, () => 0).met, `${at}/${st}`);
+  }
+  // The requirement list ("Within reach") counts it too.
+  const reqs = (await import("../web/recommender.js")).questRequirements("While Guthix Sleeps");
+  assert.equal(reqs.warriorsGuild, true);
+  assert.equal(reqs.skills.attack, undefined);
+  assert.equal(reqs.skills.strength, undefined);
+});
+
 test("planner: finished goals and met requirements are left out", async () => {
   const { planRoute, xpForLevel } = await import("../web/recommender.js");
   const snap = clone(sampleAccount());

@@ -49,6 +49,14 @@ test("quest requirements: 'Completion of' lines, notes and 'None'", () => {
   assert.deepEqual(parseRequirements("None", () => false).quests, []);
 });
 
+test("quest requirements: a line of OR alternatives is kept as text, not as hard levels", () => {
+  const line = `* Ability to enter the [[Warriors' Guild]] (Attack and Strength at least 130; OR ${scp("Attack", 99)}, OR ${scp("Strength", 99)})\n* ${scp("Thieving", 72)}`;
+  const r = parseRequirements(line, () => false);
+  assert.deepEqual(r.skills, { thieving: 72 }, "99 Attack / 99 Strength are alternatives, not requirements");
+  assert.equal(r.other.length, 1);
+  assert.match(r.other[0], /Warriors' Guild/);
+});
+
 test("quest requirements: wiki page names become the game's names", () => {
   assert.equal(gameName("Recipe for Disaster/Freeing King Awowogei"), "Recipe for Disaster - King Awowogei");
   assert.equal(gameName("Recipe for Disaster/Defeating the Culinaromancer"), "Recipe for Disaster - Culinaromancer");
