@@ -25,16 +25,16 @@ li i{position:absolute;left:0;top:2px;width:30px;height:30px;border-radius:50%;b
 kbd{background:#2c2316;border:1px solid #5a4829;border-bottom-width:3px;border-radius:6px;padding:2px 10px;font-family:Consolas,monospace;font-size:.9em;color:#f0c866}
 `;
 // crop: source image, source crop (x,y,w,h), display width; marks are in source coordinates
-const crop = (img, x, y, w, h, dw, marks = []) => {
+const crop = (img, x, y, w, h, dw, marks = [], sw = 1400) => {
   const s = dw / w, dh = Math.round(h * s);
-  return `<div class="frame" style="width:${dw}px;height:${dh}px"><img src="${img}" style="left:${-x * s}px;top:${-y * s}px;width:${1400 * s}px">${
+  return `<div class="frame" style="width:${dw}px;height:${dh}px"><img src="${img}" style="left:${-x * s}px;top:${-y * s}px;width:${sw * s}px">${
     marks.map(([n, mx, my]) => `<div class="m" style="left:${(mx - x) * s - 19}px;top:${(my - y) * s - 19}px">${n}</div>`).join("")}</div>`;
 };
 const N = 12;
 const slides = [];
 const side = (n, step, title, body, shot, note) => ({ n, html: `<div class="bg"></div><div class="wrap"><div class="txt"><span class="step">${step}</span><h1>${title}</h1>${body}${note ? `<div class="note">${note}</div>` : ""}</div><div class="shot">${shot}</div></div>` });
 
-slides.push({ n: 1, html: `<div class="bg"></div><div class="wrap title"><div><span class="step">TESTER QUICK START</span><h1>OSRS TaskMaster</h1><p>Tells you what to grind next in Old School RuneScape, using your own levels, quests, diaries, combat achievements, collection log and pets.</p><p style="color:#a99d84;font-size:26px">A short visual guide in ${N} steps &middot; about 10&ndash;15 minutes the first time</p></div></div>` });
+slides.push({ n: 1, html: `<div class="bg"></div><div class="wrap title"><div><span class="step">TESTER QUICK START</span><h1>OSRS TaskMaster</h1><p>Tells you what to grind next in Old School RuneScape, using your own levels, quests, diaries, combat achievements, collection log and pets.</p><p style="color:#a99d84;font-size:26px">A short visual guide in __N__ slides &middot; about 10&ndash;15 minutes the first time</p></div></div>` });
 
 slides.push(side(2, "WHAT IT IS", "A RuneLite plugin plus a website", `<p>The <b>plugin</b> reads your progress from your own game client.</p><p>The <b>website</b> turns it into suggestions: <b>levels, quests, diaries, combat achievements, collection log, pets</b>.</p>`,
   crop("full.png", 160, 98, 1080, 600, 900), "It never reads your bank, inventory, gear or wealth. Fan-made tool, not made by Jagex."));
@@ -74,7 +74,65 @@ slides.push(side(11, "EXPLORE", "The Account tabs", `<p><b>Skills, Quests, Diari
 slides.push(side(12, "HELP US TEST", "What to try, and what to tell us", `<ul><li><i>1</i>Add and finish a goal</li><li><i>2</i>Try <b>Not for me</b> and <b>Shuffle</b></li><li><i>3</i><b>Copy share link</b>, open it in a private window (view only)</li><li><i>4</i>Finish a Slayer task: <b>&ldquo;&hellip; task completed!&rdquo;</b> should rise above you in red</li></ul><p style="font-size:23px">Note anything wrong, slow or confusing and roughly <b>when</b>. A screenshot of the black window or website helps a lot.</p>`,
   `<div style="width:700px"><div class="card"><div style="font-size:26px;color:#f0c866;margin-bottom:12px">Your data, your call</div><div style="font-size:24px;line-height:1.55;color:#d9cfb9">&bull; <b style="color:#f0c866">Reset my links</b>: old share links stop working<br>&bull; <b style="color:#f0c866">Delete my uploaded data</b>: removes your profile from the service<br>&bull; Close RuneLite to stop everything</div></div></div>`));
 
-for (const s of slides) {
+// ---- Extra slides: category chips, route planner, combat achievement planner -----------------
+const X = (img, ...a) => crop(img, ...a);
+const wide = (step, title, cards, note) => ({ html: `<div class="bg"></div><div style="position:absolute;inset:0;padding:60px 70px"><span class="step">${step}</span><h1 style="font-size:46px;margin-bottom:26px">${title}</h1><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:18px">${cards.map(([c, h, t]) => `<div class="card" style="margin:0;border-top:5px solid ${c};padding:20px 22px"><div style="font-family:Georgia,serif;font-size:25px;color:#f6ecd4;margin-bottom:8px">${h}</div><div style="font-size:20px;line-height:1.38;color:#d9cfb9">${t}</div></div>`).join("")}</div>${note ? `<div class="note" style="max-width:1300px;font-size:22px">${note}</div>` : ""}</div>` });
+const cap = (t) => `<div style="font-size:19px;color:#a99d84;margin:14px 0 6px">${t}</div>`;
+
+const chips = [
+  side(0, "FILTER CHIPS 1/4", "The category chips", `<p>Each coloured chip is a <b>kind of suggestion</b>. Click a chip to switch it <b>off</b> (it greys out); click again to bring it back.</p><p>Use them to focus: only <b>Collection log</b> and <b>Pets</b> if you&rsquo;re hunting slots, or switch those off to hear about quests and diaries instead.</p>`,
+    `<div style="width:900px">${cap("All categories on")}${X("chips-default.png", 0, 70, 760, 40, 900, [], 1080)}${cap("Only Collection log and Pets on")}${X("fastest.png", 0, 70, 760, 40, 900, [], 1080)}</div>`),
+  wide("FILTER CHIPS 2/4", "What each chip can suggest", [
+    ["#6aa3e8", "Levels", "The next milestone for a skill (70, 80, 99&hellip;), and XP past 99."],
+    ["#e0b050", "Quests", "Notable quests, ones you&rsquo;ve started, and the last few for the cape. Checked against <b>every</b> requirement the wiki lists."],
+    ["#8bc34a", "Achievement diaries", "The <b>next tier</b> of each region."],
+    ["#f08060", "Combat achievements", "Single tasks, or &ldquo;every Easy task at a boss&rdquo;."],
+    ["#b08ae8", "Collection log", "Finish a page, get a missing item, or a group of similar items."],
+    ["#f060c0", "Pets", "Pets you&rsquo;re missing."],
+    ["#40c0a0", "Goals", "A card for each unfinished goal you set yourself."],
+    ["#a99d84", "Quests you can&rsquo;t start", "A quest you haven&rsquo;t started with anything missing isn&rsquo;t suggested: it waits under &ldquo;hidden until unlocked&rdquo;."],
+  ], "Requirements come from the OSRS Wiki. Everything runs in your browser; nothing is fetched while it works out your picks."),
+  side(0, "FILTER CHIPS 3/4", "Also include, and hidden until unlocked", `<ul><li><i>1</i><b>Minigames, Wilderness, Clues</b> are off until you switch them on under <b>Also include</b></li><li><i>2</i>Wilderness tasks are marked <b>&#9760; PvP risk</b>: you can lose what you carry. Hardcore accounts get a stronger warning</li><li><i>3</i><b>&ldquo;N hidden until unlocked&rdquo;</b> lists content you can&rsquo;t reach yet, and what unlocks it</li></ul>`,
+    `<div style="width:740px">${X("fastest.png", 0, 142, 400, 32, 740, [], 1080)}${cap("Click &ldquo;hidden until unlocked&rdquo; to see why")}${X("locked.png", 0, 0, 660, 403, 740, [], 660)}</div>`,
+    "<b>Make it a goal</b> adds what unlocks the row (the quest, or the missing levels). Close the list afterwards and it offers to plan a route."),
+  side(0, "FILTER CHIPS 4/4", "Fastest logs first", `<p>For <b>collection log hunters</b>. Switch it on and log and pet cards come <b>quickest first</b>, each with a rough time.</p><ul><li><i>1</i><b>Shuffle</b> and <b>Swap</b> move on to the next quickest</li><li><i>2</i>Switch off the other chips to see <b>only log cards</b></li><li><i>3</i>&ldquo;<b>~12 h</b>&rdquo; comes from the wiki drop rate and kill rate. &ldquo;<b>(guess)</b>&rdquo; means TaskMaster had no figure and says so</li></ul>`,
+    X("fastest.png", 0, 0, 1080, 840, 900, [], 1080),
+    "Numbers on cards always say where they come from: your own measured pace, the OSRS Wiki, or a labelled rough guess."),
+];
+
+const rules = side(0, "HOW CARDS ARE PICKED", "Effort tiers and the picking rules", `<ul><li><i>1</i>Every possible suggestion gets a <b>score</b> and an <b>effort tier</b></li><li><i>2</i>Chips and locked content are filtered out</li><li><i>3</i>Anything that moves one of <b>your goals</b> forward gets a boost, and the card names the goal</li><li><i>4</i>The top three are taken, preferring <b>different categories</b> and different bosses, so you don&rsquo;t get three Zulrah cards</li></ul>`,
+  `<div style="width:760px">${[["Quick win", "A session or two (3 hours or less)", "#e0b050"], ["Balanced", "A few sessions (up to 20 hours)", "#6aa3e8"], ["Long haul", "Weeks of grinding or rare drops", "#f08060"], ["Challenge", "A huge log page: weeks to months. Shown on its own, never among the regular picks", "#b08ae8"]].map(([h, t, c]) => `<div class="card" style="border-left:8px solid ${c};margin-bottom:16px;padding:20px 26px"><div style="font-family:Georgia,serif;font-size:30px;color:#f6ecd4">${h}</div><div style="font-size:23px;color:#d9cfb9;margin-top:4px">${t}</div></div>`).join("")}</div>`,
+  "<b>Shuffle</b> adds a little repeatable randomness. <b>Not for me</b> hides a card for a week or for good.");
+
+const routeSteps = side(0, "ROUTE PLANNER 1/3", "Plan a route: one ordered list", `<p>In the <b>Goals</b> panel, click <b>Plan a route</b>. Tick the goals you want and TaskMaster turns them into <b>one list of steps</b>.</p><ul><li><i>1</i>Each goal is expanded into what it needs, <b>all the way down the quest chain</b></li><li><i>2</i>Anything you already meet is dropped</li><li><i>3</i>Shared requirements appear <b>once</b></li><li><i>4</i>Every step comes after what it depends on</li></ul>`,
+  X("iron-route.png", 0, 0, 680, 525, 760, [], 680),
+  "Sample Ironman shown: 6 goals became 16 steps.");
+
+const routeRead = side(0, "ROUTE PLANNER 2/3", "Reading the steps", `<ul><li><i>1</i><b>Green &ldquo;&check; goal&rdquo;</b> steps finish one of your goals. The goal closest to done comes first</li><li><i>2</i>Other steps say <b>what they&rsquo;re for</b></li><li><i>3</i>Training steps show a <b>time</b> from the wiki&rsquo;s XP rates</li><li><i>4</i><b>Ironman</b> tag: items you can&rsquo;t buy become their own step</li></ul>`,
+  X("iron-route.png", 0, 170, 680, 700, 760, [[1, 660, 232], [2, 660, 262], [3, 660, 412], [4, 660, 453]].map(([n, x, y]) => [n, x, y]), 680),
+  "Quests and some skills have no time estimate, and the total says how many. Boosts and items you already own aren&rsquo;t counted.");
+
+const routePin = side(0, "ROUTE PLANNER 3/3", "Pin it to the page", `<p>Click <b>Pin this route to the page</b> and it stays above your Goals as <b>Your route</b>.</p><ul><li><i>1</i>Shows the <b>next few steps</b>, how many are done and the time left</li><li><i>2</i><b>See all steps</b>, <b>Change goals</b>, <b>Unpin</b></li><li><i>3</i>A step only counts as done when your <b>profile shows it</b> (a level reached, a quest finished)</li></ul>`,
+  X("iron-pinned.png", 0, 0, 443, 436, 640, [], 443),
+  "The route is planned again each time you sync, so finished steps drop off by themselves. With Automatic upload it shows in the RuneLite panel too.");
+
+const ca1 = side(0, "COMBAT PLANNER 1/3", "Plan a combat achievement tier", `<p>Open the <b>Combat</b> tab and click <b>Plan a tier</b>.</p><ul><li><i>1</i><b>Reward tier</b>: the one you&rsquo;re aiming for</li><li><i>2</i><b>Count tasks up to</b>: the hardest task tier to include. Aiming for Elite counts Easy to Elite only, so you stay below Master content</li><li><i>3</i>Points you have, the points needed, and what&rsquo;s left</li><li><i>4</i><b>Pick for me</b> ticks the fewest bosses that cover the gap</li></ul>`,
+  X("ca1.png", 0, 0, 680, 400, 800, [[1, 150, 128], [2, 397, 128], [3, 330, 209], [4, 210, 255]], 680),
+  "Combat achievement points come from the game itself, read by the plugin.");
+
+const ca2 = side(0, "COMBAT PLANNER 2/3", "Pick bosses, or single tasks", `<ul><li><i>1</i>Tick the <b>bosses</b> you&rsquo;re willing to fight, best points-for-the-work first</li><li><i>2</i>Each row shows points, tasks by tier and an effort label. Locked bosses say what they need and come last</li><li><i>3</i><b>Tasks</b> opens a boss&rsquo;s individual tasks</li><li><i>4</i>Tick just the tasks you want. The boss box shows a dash and counts only those points</li></ul>`,
+  X("ca3.png", 0, 170, 680, 560, 790, [[1, 12, 312], [2, 524, 324], [3, 608, 448], [4, 28, 497]], 680),
+  "The bar and the line above it say &ldquo;N more points needed&rdquo; until you&rsquo;ve ticked enough, then &ldquo;Enough to reach Elite&rdquo;.");
+
+const ca3 = side(0, "COMBAT PLANNER 3/3", "Add as goals and plan a route", `<p>Click <b>Add as goals and plan a route</b>. TaskMaster adds:</p><ul><li><i>1</i>The <b>tier</b> as a goal</li><li><i>2</i>&ldquo;Every task up to Elite at <b>Tombs of Amascut</b>&rdquo; for each fully ticked boss</li><li><i>3</i>One goal per task for bosses you only part-ticked</li></ul><p>Then the route planner opens with them ticked. Each boss&rsquo;s <b>quest and Slayer unlocks</b> are put before it, and the tier goal last.</p>`,
+  X("route1.png", 0, 100, 680, 600, 760, [], 680),
+  "Goals you already have are reused. Click <b>Pick bosses</b> on a tier goal later to change the plan.");
+
+const order = [...slides.slice(0, 9), ...chips.slice(0, 2), rules, ...chips.slice(2), slides[9], routeSteps, routeRead, routePin, ca1, ca2, ca3, slides[10], slides[11]];
+const N2 = order.length;
+order.forEach((s, i) => { s.n = i + 1; });
+for (const s of order) {
   const f = String(s.n).padStart(2, "0");
-  fs.writeFileSync(`slide${f}.html`, `<!doctype html><meta charset=utf-8><style>${css}</style>${s.html}<div class="foot"><span>OSRS TaskMaster &middot; tester quick start</span><span>${s.n} / ${N}</span></div>`);
+  fs.writeFileSync(`slide${f}.html`, `<!doctype html><meta charset=utf-8><style>${css}</style>${s.html.replace("__N__", N2)}<div class="foot"><span>OSRS TaskMaster &middot; tester quick start</span><span>${s.n} / ${N2}</span></div>`);
 }
+console.log("slides", N2);
