@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Same policy as index.html: this site's own files plus the upload service. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' http://127.0.0.1:8789 https://sync.taskmasterhq.app; img-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>TaskMaster usage (owner)</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .admin { max-width: 860px; margin: 28px auto; padding: 0 16px; }
+    .admin form { display: flex; gap: 8px; margin: 14px 0; }
+    .admin input { flex: 1; }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 16px 0; }
+    .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+    .tile b { display: block; font-size: 26px; }
+    .bars { display: flex; align-items: flex-end; gap: 3px; height: 120px; margin: 8px 0 2px; }
+    .bars i { flex: 1; background: var(--gold); min-height: 2px; border-radius: 3px 3px 0 0; }
+    .bars i.zero { background: var(--line); }
+  </style>
+</head>
+<body>
+  <main class="admin">
+    <h1>TaskMaster usage</h1>
+    <p class="muted">Counts only. No names, links or profile contents, and nothing from people who copy and paste instead of uploading.</p>
+    <form id="login" autocomplete="off">
+      <label class="sr" for="token">Admin token</label>
+      <input id="token" type="password" placeholder="Admin token" required>
+      <button class="btn primary" type="submit">Show</button>
+    </form>
+    <p id="status" class="muted" role="status"></p>
+    <div id="out" hidden>
+      <div class="tiles" id="tiles"></div>
+      <h2>New profiles per day (last 30 days, UTC)</h2>
+      <div class="bars" id="bars-new"></div>
+      <h2>Profiles by day of their last upload</h2>
+      <div class="bars" id="bars-last"></div>
+      <p class="muted" id="note"></p>
+    </div>
+  </main>
+  <script type="module" src="admin.js"></script>
+</body>
+</html>

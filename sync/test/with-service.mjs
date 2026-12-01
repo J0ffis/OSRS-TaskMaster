@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 const sync = join(dirname(fileURLToPath(import.meta.url)), "..");
 const wrangler = join(sync, "node_modules", "wrangler", "bin", "wrangler.js");
 const env = { ...process.env, WRANGLER_SEND_METRICS: "false" };
+const ADMIN_TOKEN = "test-admin-token-0123456789";
 const state = mkdtempSync(join(tmpdir(), "taskmaster-sync-test-"));
 let service = null;
 let log = "";
@@ -55,7 +56,7 @@ if (schema.status !== 0) { log = `${schema.stdout}\n${schema.stderr}`; fail("Cou
 const port = await freePort();
 const url = `http://127.0.0.1:${port}`;
 service = spawn(process.execPath, [wrangler, "dev", "--ip", "127.0.0.1", "--port", String(port), "--local", "--persist-to", state,
-  "--show-interactive-dev-session=false"], { cwd: sync, env, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
+  "--var", `ADMIN_TOKEN:${ADMIN_TOKEN}`, "--show-interactive-dev-session=false"], { cwd: sync, env, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
 // Keep only the end of its output, for when something fails.
 const keep = (d) => { log = (log + d).slice(-8000); };
 service.stdout.on("data", keep);
@@ -71,7 +72,7 @@ console.log(`Scratch service on ${url} (database in ${state})\n`);
 
 // Not spawnSync: the service's output has to keep being read while the tests run, or its pipe
 // fills up and it stops answering.
-const tests = spawn(process.execPath, ["--test", "test/*.test.mjs"], { cwd: sync, env: { ...env, SYNC_URL: url, SYNC_STATE: state }, stdio: "inherit" });
+const tests = spawn(process.execPath, ["--test", "test/*.test.mjs"], { cwd: sync, env: { ...env, SYNC_URL: url, SYNC_STATE: state, ADMIN_TOKEN }, stdio: "inherit" });
 const code = await new Promise((resolve) => tests.on("exit", (c) => resolve(c ?? 1)));
 if (code !== 0) fail("Some service tests failed (details above).");
 stop();

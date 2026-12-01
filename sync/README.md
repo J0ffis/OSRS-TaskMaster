@@ -138,6 +138,25 @@ Pages opened from this PC (`127.0.0.1`/`localhost`) use the local service automa
 address is fixed, and only RuneLite's developer mode (which that launcher uses) can point it at
 `http://127.0.0.1:8789`.
 
+## Usage numbers (owner only)
+
+`GET /v1/admin/stats` returns counts only: profiles uploaded, new and active in the last 1/7/30
+days, how many came back after a day, how many have saved goals, have used the website, or are
+public, and a 30-day (UTC) series. No names, ids or profile contents, and no new data is kept: it
+is computed from the profiles table. It needs the `ADMIN_TOKEN` secret as a bearer token and
+doesn't exist (404) until that secret is set (16 characters or more). Rate limited like the other
+unauthenticated calls.
+
+```powershell
+cd sync
+npx wrangler secret put ADMIN_TOKEN     # paste a long random value; keep it in your password manager
+```
+
+Then open `https://tasks.taskmasterhq.app/admin.html` and enter the token (kept for that tab only).
+It isn't linked from anywhere and is marked noindex. Locally (`npm run dev`) the token is
+`local-admin-token-1234`, set by the dev script. Players who copy and paste never reach the
+service, so they aren't counted.
+
 ## Removing a public profile
 
 The service can't check that a profile belongs to the name on it (anyone can upload under any
