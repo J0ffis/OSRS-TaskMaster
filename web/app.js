@@ -7,7 +7,7 @@
 import {
   CATEGORIES, CONTENT_TOGGLES, STYLE_EFFORT, setDropRates, setQuestReqs,
   candidates, lockedContent, pickThree, pickMix, pickChallenge, fastestFirst, HUNT_CATEGORIES, slayerTask,
-  goalProgress, goalTitle, analyse, completions, petInfo, itemIndex, fmt, xpForLevel,
+  goalProgress, goalTitle, analyse, completions, clogRank, petInfo, itemIndex, fmt, xpForLevel,
   applyManual, withinReach, compactProfile, sinceLast, accountKind, missingSections,
   planRoute, hoursRangeText, caTierPlan, isGeneralCa, SHOWCASE_KINDS, showcaseChoices, showcasePicks, showcaseSuggestion, showcaseToShare,
 } from "./recommender.js";
@@ -659,6 +659,7 @@ function renderSummary() {
   const ago = `${durationText(age)} ago`;
   const log = s.collectionLog ?? {};
   const pets = petInfo(s);
+  const rank = clogRank(s);
   const qDone = (s.quests ?? []).filter((q) => q.state === "FINISHED").length;
   const diaryDone = Object.values(s.diaries ?? {}).reduce((n, d) => n + Object.values(d).filter(Boolean).length, 0);
   const diaryTotal = Object.keys(s.diaries ?? {}).length * 4;
@@ -684,7 +685,7 @@ function renderSummary() {
       ${stat(`${s.questPoints ?? 0}`, `Quest pts · ${qDone}/${(s.quests ?? []).length}`)}
       ${stat(`${diaryDone}/${diaryTotal}`, "Diary tiers")}
       ${stat(s.combatAchievements?.points ?? 0, `CA pts · ${a.caRank}`)}
-      ${stat(log.total ? `${log.obtained}/${log.total}` : "—", "Collection log")}
+      ${stat(log.total ? `${log.obtained}/${log.total}` : "—", `Collection log${rank.current ? ` · ${rank.current.name}` : ""}`)}
       ${stat(pets.pets.length ? `${pets.owned}/${pets.pets.length}` : "—", "Pets")}
     </div>
     ${badges.length ? `<div class="badges" aria-label="Milestones reached">${badges.map((b) =>
@@ -1613,14 +1614,17 @@ const TAB_RENDER = {
       return { n, got, total: p.items.length, tab: p.tab, items: p.items };
     }).sort((a, b) => byPageName(a.n, b.n));
     const shown = picks().item;
-    return `<table class="list"><thead><tr><th>Tab</th><th class="num">Slots</th></tr></thead><tbody>${cats}</tbody></table>
+    const rk = clogRank(s);
+    const rankLine = log.total ? `<p class="note">${rk.current ? `Rank: <b>${esc(rk.current.name)}</b>. ` : "No rank yet. "}${rk.next
+      ? `${rk.next.items - log.obtained} more logged items for ${esc(rk.next.name)} (${rk.next.items}).` : "Top rank reached."}</p>` : "";
+    return `${rankLine}<table class="list"><thead><tr><th>Tab</th><th class="num">Slots</th></tr></thead><tbody>${cats}</tbody></table>
       ${pages.length ? `<div class="clogpages">${pages.map((p) => `
         <details class="clogpage" name="clogpage" data-page="${esc(p.n)}" ${state.clogOpen === p.n ? "open" : ""}>
           <summary><span>${esc(pageLabel(p.n))} <span class="muted small">${esc(p.tab)}</span></span>
             <span class="pill ${p.got === p.total ? "ok" : ""}">${p.got}/${p.total}</span></summary>
           <ul class="clogitems">${p.items.map((i) => i.quantity > 0
             ? `<li class="have"><span>${iconImg(itemUrl(i.id), { cls: "gicon tiny item" })}${esc(i.name)}</span><span class="q">${starHTML("item", i.name, shown)}${i.quantity > 1 ? `×${i.quantity.toLocaleString()}` : "✓"}</span></li>`
-            : `<li class="need"><span>${iconImg(itemUrl(i.id), { cls: "gicon tiny item" })}${esc(i.name)}</span><span class="q">not obtained</span></li>`).join("")}</ul>
+            : `<li class="need"><span>${iconImg(itemUrl(i.id), { cls: "gicon tiny item" })}${esc(i.name)}</span><span class="q">${itemGoalHTML(i.name)}not obtained</span></li>`).join("")}</ul>
         </details>`).join("")}</div>`
       : `<p class="note">No pages recorded yet. Open the collection log in-game and click Search, then sync.</p>`}`;
   },
@@ -1634,6 +1638,25 @@ const TAB_RENDER = {
         `<div class="pet ${p.owned ? "owned" : ""}" title="${esc(p.source ? `From ${p.source}` : "")}"><span>${iconImg(itemUrl(p.id), { cls: "gicon tiny item" })}${esc(p.name)}</span><span class="q">${p.owned ? starHTML("item", p.name, shown) : ""}<i aria-label="${p.owned ? "Obtained" : "Missing"}">${p.owned ? "✓" : ""}</i></span></div>`).join("")}</div>`;
   },
 };
+
+/** The "Goal" button on a missing collection log item: adds "Obtain X" to the goals; pressed again, removes it. */
+function itemGoalHTML(name) {
+  if (isReadOnly()) return "";
+  const on = hasGoal({ type: "item", item: name });
+  return `<button type="button" class="itemgoal${on ? " on" : ""}" data-itemgoal="${esc(name)}" aria-pressed="${on}" title="${on ? "In your goals. Click to remove" : "Add to your goals"}" aria-label="${esc(`${on ? "Remove" : "Add"} ${name} ${on ? "from" : "to"} your goals`)}">${on ? "✓ Goal" : "+ Goal"}</button>`;
+}
+
+/** Add or remove the goal "Obtain <item>" from the collection log window. */
+function toggleItemGoal(name) {
+  const goal = { id: newGoalId(), type: "item", item: name };
+  if (hasGoal(goal)) state.goals = state.goals.filter((x) => goalTitle(x) !== goalTitle(goal));
+  else state.goals.push(goal);
+  saveGoals();
+  renderGoals();
+  renderReach();
+  renderCards(true);
+  renderTabs();
+}
 
 /** The ☆ in the tabs: shows that item, quest or skill in the showcase; ★ when it is (click again to remove). */
 function starHTML(kind, key, shown, label = key) {
@@ -2408,6 +2431,8 @@ $("#tabbody").addEventListener("click", (e) => {
     }
     return;
   }
+  const ig = e.target.closest("[data-itemgoal]");
+  if (ig) return toggleItemGoal(ig.dataset.itemgoal);
   const b = e.target.closest("[data-star]");
   if (b) setShowcase(b.dataset.star, b.dataset.key);
 });

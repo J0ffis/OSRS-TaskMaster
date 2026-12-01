@@ -768,3 +768,15 @@ test("showcase: a visitor sees the owner's showcase, resolved against the same p
   // A visitor with nothing shared sees nothing: no guesses, no suggestions.
   assert.deepEqual(showcasePicks(snap, showcaseToShare(undefined)), { item: null, boss: null, quest: null, skill: null });
 });
+
+test("collection log rank: current and next rank come from the logged-items count", async () => {
+  const { clogRank } = await import("../web/recommender.js");
+  const at = (obtained) => clogRank({ collectionLog: { obtained, total: 1900 } });
+  assert.equal(at(99).current, null);
+  assert.equal(at(99).next.name, "Bronze");
+  assert.equal(at(100).current.name, "Bronze");
+  assert.equal(at(879).current.name, "Black");
+  assert.equal(at(879).next.name, "Mithril");
+  assert.equal(at(1550).current.name, "Gilded");
+  assert.equal(at(1550).next, null);
+});
