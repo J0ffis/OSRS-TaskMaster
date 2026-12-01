@@ -55,7 +55,7 @@ export function questRequirements(name) {
   if (w) {
     const skills = { ...(w.skills ?? {}) };
     if (w.combat) skills.combat = w.combat;
-    return { skills, quests: w.quests ?? [], questPoints: w.questPoints ?? 0, other: w.other ?? [], known: true };
+    return { skills, quests: w.quests ?? [], questPoints: w.questPoints ?? 0, other: w.other ?? [], warriorsGuild: !!w.warriorsGuild, known: true };
   }
   const known = !!(QUESTS[name] || QUEST_PREREQS[name]);
   return { skills: { ...(QUESTS[name]?.reqs ?? {}) }, quests: QUEST_PREREQS[name]?.quests ?? [], questPoints: QUEST_PREREQS[name]?.questPoints ?? 0, other: [], known };
@@ -1659,6 +1659,25 @@ const REACH_RECENT_MS = 14 * 864e5; // marks made by hand count as recent for tw
  * [{ kind, key, label, need, have, met, gap, unknown }]. Quests missing from the profile are
  * shown as unknown and don't block.
  */
+/**
+ * Warriors' Guild entry: 99 Attack, OR 99 Strength, OR Attack + Strength of 130 or more. Returns
+ * { met, have (Attack + Strength), gap (levels short on the nearest way in), targets } where
+ * `targets` is the cheapest way in by XP, as [[skill, level]] ([] when met). `xpOf(skill)` is the
+ * player's XP.
+ */
+export function warriorsGuildEntry(a, xpOf) {
+  const at = a.lvl("attack"), st = a.lvl("strength");
+  const have = at + st;
+  if (at >= 99 || st >= 99 || have >= 130) return { met: true, have, gap: 0, targets: [] };
+  const cost = (t) => t.reduce((s, [k, l]) => s + Math.max(0, xpForLevel(l) - xpOf(k)), 0);
+  // 130 combined: raise whichever is lower, one level at a time (XP per level only grows).
+  let x = at, y = st;
+  while (x + y < 130) { if (x <= y) x++; else y++; }
+  const options = [[["attack", x], ["strength", y]].filter(([k, l]) => l > (k === "attack" ? at : st)), [["attack", 99]], [["strength", 99]]];
+  const targets = options.reduce((best, t) => (cost(t) < cost(best) ? t : best));
+  return { met: false, have, gap: Math.min(130 - have, 99 - Math.max(at, st)), targets };
+}
+
 function requirementList(snap, a, req) {
   const out = [];
   const skills = { ...(req.skills ?? {}) };
@@ -1672,6 +1691,10 @@ function requirementList(snap, a, req) {
     }
     const have = a.lvl(k);
     out.push({ kind: "skill", key: k, label: `${need} ${cap(k)}`, need, have, met: have >= need, gap: Math.max(0, need - have) });
+  }
+  if (req.warriorsGuild) {
+    const w = warriorsGuildEntry(a, (s) => snap.skills?.[s]?.xp ?? xpForLevel(a.lvl(s)));
+    out.push({ kind: "skill", key: "warriors-guild", label: "Warriors' Guild entry (Attack + Strength 130, or 99 in either)", need: 130, have: w.have, met: w.met, gap: w.gap });
   }
   if (qpNeed) {
     const have = snap.questPoints ?? 0;
@@ -2313,6 +2336,12 @@ export function planRoute(snap, goals = []) {
       if (k === "questPoints") { addQp(n, lvl); continue; }
       const s = levelNode(k, lvl);
       if (s) need(n, s);
+    }
+    if (req?.warriorsGuild) {
+      for (const [k, lvl] of warriorsGuildEntry(a, xpOf).targets) {
+        const s = levelNode(k, lvl);
+        if (s) need(n, s);
+      }
     }
     if (req?.questPoints) addQp(n, req.questPoints);
     for (const q of req?.quests ?? []) {
