@@ -69,6 +69,15 @@ class CompletionOverlay extends Overlay
 		queue.add(new Toast(text(label), color));
 	}
 
+	/** Queue a pop-up for a completion the game itself announced (see {@link GameCompletions}). */
+	void show(GameCompletions.Popup popup)
+	{
+		if (queue.size() < MAX_QUEUED)
+		{
+			queue.add(new Toast(popup.text, popup.color));
+		}
+	}
+
 	void clear()
 	{
 		queue.clear();
@@ -77,8 +86,12 @@ class CompletionOverlay extends Overlay
 
 	static String text(String label)
 	{
-		String l = label.length() > MAX_CHARS ? label.substring(0, MAX_CHARS - 3).trim() + "..." : label;
-		return l + " completed!";
+		return clipped(label) + " completed!";
+	}
+
+	static String clipped(String label)
+	{
+		return label.length() > MAX_CHARS ? label.substring(0, MAX_CHARS - 3).trim() + "..." : label;
 	}
 
 	@Override
