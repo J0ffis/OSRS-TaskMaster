@@ -216,3 +216,18 @@ test("Swap always changes the card while anything else exists, however many time
   // Nothing else to offer: no replacement, rather than the same card again.
   assert.equal(swapCandidate(list.slice(0, 3), list.slice(0, 3), 0).next, null);
 });
+
+test("Another challenge keeps cycling through every challenge, never the same one twice running", async () => {
+  const { swapCandidate, CHALLENGE } = await import("../web/recommender.js");
+  const list = candidates(fullAccount(), FULL_GOALS, ALL).filter((c) => c.effort === CHALLENGE);
+  if (list.length < 2) return;
+  let cur = pickChallenge(list);
+  let seen = new Set();
+  const shownIds = new Set();
+  for (let n = 0; n < list.length * 3; n++) {
+    const r = swapCandidate(list, [cur], 0, { seed: n + 1, excluded: seen });
+    assert.ok(r.next && r.next.id !== cur.id, `swap ${n} did not change the challenge`);
+    cur = r.next; seen = r.excluded; shownIds.add(cur.id);
+  }
+  assert.ok(shownIds.size > 1);
+});

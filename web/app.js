@@ -6,7 +6,7 @@
 
 import {
   CATEGORIES, CONTENT_TOGGLES, STYLE_EFFORT, setDropRates, setQuestReqs,
-  candidates, lockedContent, pickThree, swapCandidate, pickMix, pickChallenge, fastestFirst, HUNT_CATEGORIES, slayerTask,
+  CHALLENGE, candidates, lockedContent, pickThree, swapCandidate, pickMix, pickChallenge, fastestFirst, HUNT_CATEGORIES, slayerTask,
   goalProgress, goalTitle, analyse, completions, clogRank, petInfo, itemIndex, fmt, xpForLevel,
   applyManual, withinReach, compactProfile, sinceLast, accountKind, missingSections,
   planRoute, hoursRangeText, caTierPlan, isGeneralCa, SHOWCASE_KINDS, showcaseChoices, showcasePicks, showcaseSuggestion, showcaseToShare,
@@ -1784,10 +1784,19 @@ $("#challenge").addEventListener("click", (e) => {
   if (!state.challenge || isReadOnly()) return;
   if (e.target.closest("[data-challenge-swap]")) {
     // Cycle through the challenges; when they've all been seen, start over.
-    const old = state.challenge.id;
-    (state.challengeSeen ??= new Set()).add(old);
-    state.challenge = pickChallenge(visibleAll(), { seed: ++state.seed, exclude: state.challengeSeen, fastest: state.fastest });
-    if (!state.challenge) { state.challengeSeen = new Set([old]); state.challenge = pickChallenge(visibleAll(), { seed: state.seed, exclude: state.challengeSeen, fastest: state.fastest }); }
+    const { next, excluded } = swapCandidate(visibleAll().filter((c) => c.effort === CHALLENGE), [state.challenge], 0,
+      { seed: ++state.seed, excluded: state.challengeSeen ?? new Set(), fastest: state.fastest });
+    state.challengeSeen = excluded;
+    if (!next) {
+      const btn = $("#challenge [data-challenge-swap]");
+      if (btn) {
+        const was = btn.textContent;
+        btn.textContent = "No others";
+        setTimeout(() => { if (btn.isConnected) btn.textContent = was; }, 1500);
+      }
+      return;
+    }
+    state.challenge = next;
     renderChallenge();
     $("#challenge .card")?.classList.add("spin");
     return;
