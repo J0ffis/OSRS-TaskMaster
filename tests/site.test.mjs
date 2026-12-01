@@ -101,7 +101,7 @@ test("site: the Content-Security-Policy allows the page's own files and the uplo
   assert.ok(html.indexOf(meta[0]) < html.indexOf("<link"), "it comes before anything the page loads");
   const csp = Object.fromEntries(meta[1].split(";").map((d) => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v]));
   assert.deepEqual(csp["default-src"], ["'self'"]);
-  assert.deepEqual(csp["script-src"], ["'self'"], "no inline scripts or eval");
+  assert.deepEqual(csp["script-src"], ["'self'", "https://static.cloudflareinsights.com"], "no inline scripts or eval; the one outside script is the visit counter");
   assert.deepEqual(csp["img-src"], ["'self'"], "icons are this site's own files");
   assert.deepEqual(csp["style-src"], ["'self'", "'unsafe-inline'"]);
   assert.deepEqual(csp["base-uri"], ["'none'"]);
@@ -110,16 +110,27 @@ test("site: the Content-Security-Policy allows the page's own files and the uplo
   const syncLine = scripts["config.js"].split(/\r?\n/).filter((l) => l.includes("SYNC_API =")).join("\n");
   const service = [...syncLine.matchAll(/"(https?:\/\/[^"]+)"/g)].map((m) => m[1]);
   assert.equal(service.length, 2, "config.js has the local and the live service address");
-  assert.deepEqual(csp["connect-src"], ["'self'", ...service]);
+  assert.deepEqual(csp["connect-src"], ["'self'", ...service, "https://cloudflareinsights.com"]);
   // Cards set style attributes, which 'unsafe-inline' allows; inline event handlers it doesn't.
   assert.doesNotMatch(html + app, /\son[a-z]+="/, "an inline event handler (onclick=...) would be blocked");
 });
 
-test("site: the owner's usage page has the same Content-Security-Policy as the main page and no inline script", () => {
+test("site: the owner's usage page has the same Content-Security-Policy as the main page (minus the visit counter, which it never loads) and no inline script", () => {
   const admin = read("admin.html");
-  const policy = (h) => h.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)?.[1].replace(/form-action [^;]+/, "");
+  const policy = (h) => h.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)?.[1].replace(/form-action [^;]+/, "").replace(/ https:\/\/(static\.)?cloudflareinsights\.com/g, "");
   assert.equal(policy(admin), policy(html));
   assert.doesNotMatch(admin, /<script(?![^>]*\bsrc=)[^>]*>/i, "admin.html has an inline script");
   assert.match(admin, /noindex/);
   assert.doesNotMatch(read("admin.js"), /innerHTML|localStorage/, "the token stays in this tab, and nothing from the service is markup");
+});
+
+test("analytics: the visit counter loads only with a token, on the live bare start page, with no Do Not Track", async () => {
+  const { beaconFor, BEACON_SRC } = await import("../web/analytics.js");
+  const ok = { token: "abc123", local: false, hash: "", dnt: false, gpc: false };
+  assert.deepEqual(beaconFor(ok), { src: BEACON_SRC, data: '{"token":"abc123"}' });
+  for (const off of [{ token: "" }, { local: true }, { hash: "#id=AAAAAAAAAAAAAAAAAAAAAA" }, { hash: "#Joffis" }, { dnt: true }, { gpc: true }]) {
+    assert.equal(beaconFor({ ...ok, ...off }), null, JSON.stringify(off));
+  }
+  assert.match(read("config.js").match(/ANALYTICS_TOKEN = "([^"]*)"/)?.[1] ?? "?", /^([0-9a-f]{32})?$/, "ANALYTICS_TOKEN is empty (off) or Cloudflare's 32-character site token");
+  assert.doesNotMatch(read("admin.html") + read("admin.js"), /analytics|cloudflareinsights/i, "the owner's page is never counted");
 });

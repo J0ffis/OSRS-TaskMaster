@@ -2,7 +2,7 @@
 // Pages opened from this PC (scripts\Start-LocalServer.ps1 or a local test) use the local dev service
 // started with `npm run dev` in sync/; everywhere else uses the live one.
 // (globalThis: the site tests load this module in Node, where there is no `location`.)
-const LOCAL = ["127.0.0.1", "localhost"].includes(globalThis.location?.hostname);
+export const LOCAL = ["127.0.0.1", "localhost"].includes(globalThis.location?.hostname);
 
 export const SYNC_API = LOCAL ? "http://127.0.0.1:8789" : "https://sync.taskmasterhq.app";
 
@@ -17,3 +17,9 @@ export const REPORT_URL = "https://github.com/J0ffis/OSRS-TaskMaster/issues/new"
 // test site (Local-TaskMaster Testing.bat) always does, since it has its own service.
 export const LIVE = true;
 export const UPLOAD_LIVE = LIVE || LOCAL;
+
+// Visit counting on the published site (Cloudflare Web Analytics, see analytics.js and
+// docs/data-sources.md). Paste the site token from Cloudflare (Analytics & Logs, Web Analytics,
+// Add a site, tasks.taskmasterhq.app) between the quotes to turn it on; empty means nothing is
+// loaded. It is a public identifier, not a secret.
+export const ANALYTICS_TOKEN = "e471cea8408248b990a2b17c9bb4e6a4";

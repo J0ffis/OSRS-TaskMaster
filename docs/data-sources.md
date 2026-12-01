@@ -21,6 +21,16 @@ plugin remembers them per account in RuneLite's own config (`ProgressStore.java`
 Item goals on the website are tracked through the collection log. Items that aren't in it can be
 ticked off by hand.
 
+## Visit counting on the website
+
+The published website (not the plugin, and not the upload service) counts visits with Cloudflare
+Web Analytics. It sets no cookies and builds no profile of a person; it reports page loads,
+countries, referrers and browser types. It is switched off when your browser sends Do Not Track or
+Global Privacy Control, on local testing, and on any address that carries a profile or player name
+(`#id=...`, `#Name`), so a profile link is never sent to it. The code is `web/analytics.js`; it
+loads nothing while `ANALYTICS_TOKEN` in `web/config.js` is empty. Copy and paste, the
+plugin and Automatic upload are unchanged.
+
 ## Known gaps
 
 - Combat achievement and collection log layouts come from cache enums and structs
