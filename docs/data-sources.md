@@ -28,7 +28,7 @@ Web Analytics. It sets no cookies and builds no profile of a person; it reports 
 countries, referrers and browser types. It is switched off when your browser sends Do Not Track or
 Global Privacy Control, on local testing, and on any address that carries a profile or player name
 (`#id=...`, `#Name`), so a profile link is never sent to it. The code is `web/analytics.js`; it
-loads nothing until `ANALYTICS_TOKEN` in `web/config.js` is filled in. Copy and paste, the
+loads nothing while `ANALYTICS_TOKEN` in `web/config.js` is empty. Copy and paste, the
 plugin and Automatic upload are unchanged.
 
 ## Known gaps

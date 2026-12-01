@@ -131,6 +131,6 @@ test("analytics: the visit counter loads only with a token, on the live bare sta
   for (const off of [{ token: "" }, { local: true }, { hash: "#id=AAAAAAAAAAAAAAAAAAAAAA" }, { hash: "#Joffis" }, { dnt: true }, { gpc: true }]) {
     assert.equal(beaconFor({ ...ok, ...off }), null, JSON.stringify(off));
   }
-  assert.equal(read("config.js").match(/ANALYTICS_TOKEN = "([^"]*)"/)?.[1], "", "no token is committed until the owner pastes one");
+  assert.match(read("config.js").match(/ANALYTICS_TOKEN = "([^"]*)"/)?.[1] ?? "?", /^([0-9a-f]{32})?$/, "ANALYTICS_TOKEN is empty (off) or Cloudflare's 32-character site token");
   assert.doesNotMatch(read("admin.html") + read("admin.js"), /analytics|cloudflareinsights/i, "the owner's page is never counted");
 });

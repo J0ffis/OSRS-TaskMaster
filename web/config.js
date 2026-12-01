@@ -22,4 +22,4 @@ export const UPLOAD_LIVE = LIVE || LOCAL;
 // docs/data-sources.md). Paste the site token from Cloudflare (Analytics & Logs, Web Analytics,
 // Add a site, tasks.taskmasterhq.app) between the quotes to turn it on; empty means nothing is
 // loaded. It is a public identifier, not a secret.
-export const ANALYTICS_TOKEN = "";
+export const ANALYTICS_TOKEN = "e471cea8408248b990a2b17c9bb4e6a4";
