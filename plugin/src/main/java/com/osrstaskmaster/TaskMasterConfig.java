@@ -69,8 +69,9 @@ public interface TaskMasterConfig extends Config
 	@ConfigItem(
 		keyName = "completionPopup",
 		name = "Pop-up when done",
-		description = "Show \"... completed!\" above your character when you finish a Slayer task, one of your"
-			+ " goals or a suggestion from the panel (goals and suggestions need Automatic upload).",
+		description = "Show \"... completed!\" above your character when you finish a Slayer task, combat task,"
+			+ " quest, diary, clue or level, get a collection log slot, or finish a goal or suggestion from the panel"
+			+ " (goals and suggestions need Automatic upload).",
 		position = 5
 	)
 	default boolean completionPopup()

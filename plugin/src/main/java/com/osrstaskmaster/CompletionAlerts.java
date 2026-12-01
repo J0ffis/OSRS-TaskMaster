@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
@@ -13,6 +14,7 @@ import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import javax.inject.Inject;
 import javax.inject.Singleton;
+import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Skill;
 import net.runelite.api.events.StatChanged;
@@ -29,12 +31,15 @@ import net.runelite.client.chat.QueuedMessage;
  * profile a couple of ticks after a level or XP target is reached, or after a game message that
  * may mean something was finished. Client thread, except where noted.
  */
+@Slf4j
 @Singleton
 class CompletionAlerts
 {
 	/** Game messages after which something may be finished: quests, diaries, CAs, log slots. */
 	private static final Pattern MAYBE_DONE = Pattern.compile("(?i)congratulations|well done|collection log");
 	private static final String CHAT_PREFIX = "TaskMaster: ";
+	/** A list item finishing this soon after the game's own message of the same kind is the same event. */
+	private static final long GAME_POPUP_WINDOW_MS = 15_000;
 
 	@Inject private TaskMasterConfig config;
 	@Inject private Gson gson;
@@ -43,6 +48,8 @@ class CompletionAlerts
 	@Inject private ChatMessageManager chatMessageManager;
 	@Inject private CompletionOverlay overlay;
 
+	/** When the game's own message last raised a pop-up, per kind. */
+	private final Map<String, Long> gamePopupAt = new HashMap<>();
 	private final CompletionTracker completions = new CompletionTracker();
 	private final Map<Skill, Integer> lastLevels = new EnumMap<>(Skill.class);
 	private int ticksUntilCheck = -1;
@@ -77,6 +84,13 @@ class CompletionAlerts
 	/** A game message that isn't one of ours: it may mean something was finished. */
 	void onGameMessage(String message)
 	{
+		GameCompletions.Popup popup = GameCompletions.parse(message);
+		if (popup != null && config.completionPopup())
+		{
+			log.debug("OSRS TaskMaster: game completion pop-up ({}): {}", popup.kind, popup.text);
+			gamePopupAt.put(popup.kind, System.currentTimeMillis());
+			overlay.show(popup);
+		}
 		if (MAYBE_DONE.matcher(message).find())
 		{
 			scheduleCheck();
@@ -165,6 +179,7 @@ class CompletionAlerts
 	void reset()
 	{
 		completions.reset();
+		gamePopupAt.clear();
 		overlay.clear();
 		live = LiveProgress.NONE;
 		progressSink.accept(live);
@@ -180,11 +195,24 @@ class CompletionAlerts
 			{
 				chatLine((i.goal ? "Goal completed: " : "Suggestion completed: ") + i.label);
 			}
-			if (config.completionPopup())
+			if (config.completionPopup() && !alreadyPopped(i.key))
 			{
 				overlay.show(i.label, i.goal ? CompletionOverlay.GOAL_COLOR : CompletionOverlay.PICK_COLOR);
 			}
+			else
+			{
+				log.debug("OSRS TaskMaster: no list pop-up for {} (popup setting {}, game pop-up just shown)",
+					i.key, config.completionPopup());
+			}
 		}
+	}
+
+	/** The game's own message just raised a pop-up of this kind: a second one for the same thing would double up. */
+	private boolean alreadyPopped(String key)
+	{
+		String kind = GameCompletions.kindOfKey(key);
+		Long at = kind == null ? null : gamePopupAt.get(kind);
+		return at != null && System.currentTimeMillis() - at < GAME_POPUP_WINDOW_MS;
 	}
 
 	/** "Abyssal demons task completed!" above the player, and a chat line. Needs no upload. */
