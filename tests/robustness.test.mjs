@@ -196,3 +196,38 @@ test("quest requirements: the wiki snapshot first, the hand tables when it isn't
     setQuestReqs(JSON.parse(readFileSync(new URL("../web/data/quest-reqs.json", import.meta.url), "utf8")));
   }
 });
+
+test("Swap always changes the card while anything else exists, however many times it is used", async () => {
+  const { swapCandidate } = await import("../web/recommender.js");
+  const list = candidates(sampleAccount(), sampleGoals(), ALL).filter((c) => c.effort === "Medium");
+  assert.ok(list.length > 4);
+  let picks = pickThree(list, { seed: 3 });
+  let excluded = new Set();
+  for (let n = 0; n < list.length * 4; n++) {
+    const i = n % picks.length;
+    const old = picks[i];
+    const r = swapCandidate(list, picks, i, { seed: 3, excluded });
+    assert.ok(r.next, `swap ${n} found nothing`);
+    assert.notEqual(r.next.id, old.id, `swap ${n} returned the same card`);
+    assert.ok(!picks.some((c) => c.id === r.next.id), `swap ${n} returned a card already shown`);
+    picks = picks.map((c, j) => (j === i ? r.next : c));
+    excluded = r.excluded;
+  }
+  // Nothing else to offer: no replacement, rather than the same card again.
+  assert.equal(swapCandidate(list.slice(0, 3), list.slice(0, 3), 0).next, null);
+});
+
+test("Another challenge keeps cycling through every challenge, never the same one twice running", async () => {
+  const { swapCandidate, CHALLENGE } = await import("../web/recommender.js");
+  const list = candidates(fullAccount(), FULL_GOALS, ALL).filter((c) => c.effort === CHALLENGE);
+  if (list.length < 2) return;
+  let cur = pickChallenge(list);
+  let seen = new Set();
+  const shownIds = new Set();
+  for (let n = 0; n < list.length * 3; n++) {
+    const r = swapCandidate(list, [cur], 0, { seed: n + 1, excluded: seen });
+    assert.ok(r.next && r.next.id !== cur.id, `swap ${n} did not change the challenge`);
+    cur = r.next; seen = r.excluded; shownIds.add(cur.id);
+  }
+  assert.ok(shownIds.size > 1);
+});
