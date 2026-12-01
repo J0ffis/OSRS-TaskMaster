@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Only this site's own files, plus the upload service (both addresses in config.js; tests/site.test.mjs checks they match). Inline styles: cards set style attributes. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' http://127.0.0.1:8789 https://sync.taskmasterhq.app; img-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' http://127.0.0.1:8789 https://sync.taskmasterhq.app https://cloudflareinsights.com; img-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OSRS TaskMaster</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -27,7 +27,7 @@
   <main>
     <section id="intro" class="intro">
       <h1>What should you grind next?</h1>
-      <p class="lede">Get suggestions drawn from your levels, quests, diaries, combat achievements, collection log, pets and goals. Your data comes from the OSRS TaskMaster RuneLite plugin, so no outside services are asked for anything. Your bank and wealth are never read.</p>
+      <p class="lede">Get suggestions drawn from your levels, quests, diaries, combat achievements, collection log, pets and goals. Your data comes from the OSRS TaskMaster RuneLite plugin, so the hiscores, the wiki and other community services are never asked for anything. The published site counts visits to its start page with Cloudflare Web Analytics (no cookies, and never on a page showing a profile). Your bank and wealth are never read.</p>
       <div>
         <ol class="steps">
           <li><b>Start RuneLite with the plugin.</b> Double-click <code>Start TaskMaster.bat</code> and log in.</li>
@@ -177,6 +177,7 @@
 
   <footer class="foot muted small">Drop rates, XP rates and quest requirements from the <a href="https://oldschool.runescape.wiki/" target="_blank" rel="noopener noreferrer">Old School RuneScape Wiki</a> (CC BY-NC-SA 3.0), saved locally in this project.
     Game images © Jagex Ltd. OSRS TaskMaster is a free fan-made tool, not made by or affiliated with Jagex.</footer>
+  <script type="module" src="analytics.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
