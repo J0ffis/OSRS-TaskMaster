@@ -2113,11 +2113,22 @@ function caTaskCard(x, pick = null) {
       <input type="checkbox" data-ca-task="${esc(String(x.id))}" ${pick.on ? "checked" : ""}>
       ${body}<span class="q">${esc(x.tier)} · ${pts} pt${pts === 1 ? "" : "s"}</span></label></li>`;
   }
+  // Unfinished tasks can become goals right here (not on view-only pages).
+  const isGoal = !x.done && state.goals.some((g) => g.type === "catask" && g.task === x.id);
+  const act = x.done || isReadOnly() ? ""
+    : isGoal ? `<span class="goalmark" title="This task is one of your goals">goal ✓</span>`
+    : `<button type="button" class="btn tiny ghost" data-ca-goal-task="${esc(String(x.id))}" title="Add this task to your goals">+ Goal</button>`;
   return `
     <li class="${x.done ? "have" : "need"}" title="${esc(x.description ?? "")}">
       ${body}
-      <span class="q">${x.done ? (x.manual ? "marked" : "✓") : "to do"}</span>
+      <span class="q">${act}${act ? " " : ""}${x.done ? (x.manual ? "marked" : "✓") : "to do"}</span>
     </li>`;
+}
+
+/** The goal for one task, as made from its card. */
+function caTaskGoal(t, forTier) {
+  const top = CA_TIERS.indexOf(t.tier);
+  return { type: "catask", task: t.id, name: t.name, tier: t.tier, effort: top <= 1 ? "Quick" : top <= 3 ? "Medium" : "Long", ...(forTier ? { forTier } : {}) };
 }
 
 // ---- Combat achievement planner ----------------------------------------------------------------
@@ -2253,10 +2264,7 @@ function addCaGoals() {
   // for the same boss gives way to the tasks picked now.
   const partial = new Set(singles.map((s) => s.boss.monster));
   state.goals = state.goals.filter((g) => !(g.type === "caboss" && g.forTier === caPick.tier && g.tier === caPick.maxTier && partial.has(g.monster)));
-  for (const { task: t } of singles) {
-    const top = CA_TIERS.indexOf(t.tier);
-    add({ type: "catask", task: t.id, name: t.name, tier: t.tier, effort: top <= 1 ? "Quick" : top <= 3 ? "Medium" : "Long", forTier: caPick.tier });
-  }
+  for (const { task: t } of singles) add(caTaskGoal(t, caPick.tier));
   saveGoals();
   renderGoals();
   renderReach();
@@ -2391,6 +2399,15 @@ $("#tabbody").addEventListener("change", (e) => {
 $("#tabbody").addEventListener("click", (e) => {
   if (isReadOnly()) return;
   if (e.target.closest("[data-ca-plan]")) return openCaPlanner();
+  const addTask = e.target.closest("[data-ca-goal-task]");
+  if (addTask) {
+    const t = (state.snap.combatAchievements?.tasks ?? []).find((x) => String(x.id) === addTask.dataset.caGoalTask);
+    if (t && !state.goals.some((g) => g.type === "catask" && g.task === t.id)) {
+      state.goals.push({ id: newGoalId(), ...caTaskGoal(t) });
+      saveGoals(); renderGoals(); renderReach(); renderCards(true); renderTabs();
+    }
+    return;
+  }
   const b = e.target.closest("[data-star]");
   if (b) setShowcase(b.dataset.star, b.dataset.key);
 });

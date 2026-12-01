@@ -146,7 +146,8 @@ download, so they update when you download again.
 - In the **Combat** tab, **Plan a tier** picks the bosses whose tasks get you to the next combat
   achievement reward tier, and adds them as goals with a route. Open a boss in the planner to
   tick single tasks. Above the task lists, **Boss** shows one boss's tasks only and **Hide
-  completed tasks** leaves out what you've finished.
+  completed tasks** leaves out what you've finished. Each unfinished task has a **+ Goal**
+  button to add just that task as a goal.
 - **★ Showcase** under your name lets you show off a favourite item or pet, boss, quest and
   skill. Each is optional: only the ones you pick appear. You can also click **☆** next to
   anything in the **Skills**, **Quests**, **Collection log** and **Pets** tabs (click **★** again
