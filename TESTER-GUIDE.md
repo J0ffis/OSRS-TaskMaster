@@ -169,6 +169,9 @@ download, so they update when you download again.
   the next quickest. Switch off the other categories to see only log cards. With Automatic
   upload, the RuneLite panel's list then also offers **Collection log**: just your log and pet
   slots, quickest first.
+- The RuneLite panel's list also has **Mixed**: picks from every tier (quick wins through long
+  hauls), each row coloured by its own tier. It fills in the next time the website saves your
+  suggestions.
 - **Clear all** next to **Goals** removes every goal at once (it asks first, and it can't be
   undone).
 - **Load sample data** on the start page shows a made-up account. Use **View the sample as** to

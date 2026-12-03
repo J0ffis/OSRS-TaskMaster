@@ -59,9 +59,9 @@ class TaskMasterPanel extends PluginPanel
 
 	// Tier and category colours match the website (styles.css).
 	// The last, "Collection log" (Picks.CLOG), is only offered while the website sends it.
-	private static final String[] TIER_LABELS = {"Quick wins", "Balanced", "Long haul", "Challenges", "Collection log"};
+	private static final String[] TIER_LABELS = {"Quick wins", "Balanced", "Long haul", "Challenges", "Mixed", "Collection log"};
 	private static final Color[] TIER_COLORS = {new Color(0xC4884F), new Color(0x7D86D4), new Color(0x8E2440), new Color(0xD9DDE3),
-		new Color(0xB48CE0)};
+		new Color(0x5FC7B5), new Color(0xB48CE0)};
 	private static final Map<String, Color> CATEGORY_COLORS = new HashMap<>();
 	private static final Map<String, String> CATEGORY_LABELS = new HashMap<>();
 
@@ -571,7 +571,8 @@ class TaskMasterPanel extends PluginPanel
 			int from = current * PAGE_SIZE;
 			for (Picks.Pick p : open.subList(Math.min(from, open.size()), Math.min(from + PAGE_SIZE, open.size())))
 			{
-				picksList.add(row(p, TIER_COLORS[tier]));
+				// Mixed rows are coloured by their own tier, as on the website.
+				picksList.add(row(p, tier == Picks.MIX ? effortColor(p.effort, TIER_COLORS[tier]) : TIER_COLORS[tier]));
 				picksList.add(Box.createVerticalStrut(4));
 			}
 			String showing = open.size() > PAGE_SIZE
@@ -585,6 +586,19 @@ class TaskMasterPanel extends PluginPanel
 		picksList.revalidate();
 		picksList.repaint();
 		picksSection.revalidate();
+	}
+
+	/** The colour of a pick's own tier ("Quick", "Medium", "Long"), or the fallback. */
+	private static Color effortColor(String effort, Color fallback)
+	{
+		for (int i = 0; i < 3; i++)
+		{
+			if (Picks.TIERS[i].equals(effort))
+			{
+				return TIER_COLORS[i];
+			}
+		}
+		return fallback;
 	}
 
 	/** Longest description shown on a row; the tooltip shows the whole text. */

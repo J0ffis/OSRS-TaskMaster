@@ -196,6 +196,19 @@ test("picks: the Collection log list keeps each pick's own tier", async () => {
   assert.deepEqual((await api("GET", `/v1/picks/${id}`)).data.picks.tiers.Clog, []);
 });
 
+test("picks: the Mixed list keeps each pick's own tier", async () => {
+  const key = newKey(), { id, edit } = await ids(key);
+  await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq()) } });
+  const mix = [{ ...pick("m1"), effort: "Quick" }, { ...pick("m2"), effort: "Medium" }, { ...pick("m3"), effort: "Long" }];
+  await api("PUT", `/v1/picks/${id}`, { body: { tiers: { Quick: [pick("a")], Mix: mix } }, headers: { "X-Edit-Token": edit } });
+  const t = (await api("GET", `/v1/picks/${id}`)).data.picks.tiers;
+  assert.deepEqual(t.Mix.map((p) => p.effort), ["Quick", "Medium", "Long"]);
+  assert.equal(t.Quick[0].effort, "Quick");
+  // An old website sends none: the list is empty, not an error.
+  await api("PUT", `/v1/picks/${id}`, { body: { tiers: { Quick: [pick("a")] } }, headers: { "X-Edit-Token": edit } });
+  assert.deepEqual((await api("GET", `/v1/picks/${id}`)).data.picks.tiers.Mix, []);
+});
+
 test("picks: the owner's view is saved for visitors, cleaned", async () => {
   const key = newKey(), { id, edit } = await ids(key);
   await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq()) } });
