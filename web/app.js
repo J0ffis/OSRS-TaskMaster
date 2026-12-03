@@ -2472,7 +2472,14 @@ $("#tabbody").addEventListener("toggle", (e) => {
     const justOpened = state.clogOpen !== d.dataset.page;
     state.clogOpen = d.dataset.page;
     document.querySelectorAll("details.clogpage[open]").forEach((o) => { if (o !== d) o.open = false; });
-    if (justOpened) d.scrollIntoView({ block: "start" });
+    if (justOpened) {
+      // Scroll only the account window, not the whole page. (If it isn't scrolling itself, the
+      // page is, so fall back to that.)
+      const box = $("#tabbody");
+      if (box.scrollHeight > box.clientHeight + 1) {
+        box.scrollTo({ top: box.scrollTop + d.getBoundingClientRect().top - box.getBoundingClientRect().top });
+      } else d.scrollIntoView({ block: "start" });
+    }
   } else if (state.clogOpen === d.dataset.page) {
     state.clogOpen = null;
   }
