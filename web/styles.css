@@ -203,9 +203,13 @@ main { max-width: 1160px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 40px) 8
 .routepanel .more { margin: 8px 0 0; font-size: 13px; }
 .routedone { color: var(--good); margin: 4px 0 0; }
 .plandlg { width: min(680px, 94vw); overflow-x: hidden; }
-.planpick { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 12px; font-size: 13.5px; }
+.planpick { margin: 8px 0 12px; font-size: 13.5px; }
+.planpicklist { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.planpickhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; color: var(--muted); }
+.planpickhead + .planpicklist { max-height: 30vh; overflow-y: auto; }
 .planpick label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
 .plansum { margin: 0 0 10px; font-size: 13.5px; }
+#planbody .more { margin: 8px 0 0; }
 .planlist { margin: 0; padding-left: 26px; display: grid; gap: 7px; }
 .planlist li { line-height: 1.35; }
 .planlist li::marker { color: var(--muted); font-size: 12.5px; }

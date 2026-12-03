@@ -1908,6 +1908,12 @@ $("#lockeddlg").addEventListener("cancel", (e) => {
 // ---- Route planner ---------------------------------------------------------------------------
 // Goals left out of the plan (unticked) while the planner is open.
 const planOff = new Set();
+// Whether the planner's goal list and step list are expanded (reset each time it opens). With a
+// long list (lots of combat achievement goals, say) they start folded so the dialog stays readable.
+let planGoalsOpen = false;
+let planStepsOpen = false;
+const PLAN_GOALS_SHOWN = 8;
+const PLAN_STEPS_SHOWN = 10;
 const openGoals = () => state.goals.filter((g) => g.type !== "custom" && !goalProgress(g, state.snap).done);
 
 /** One step of a route: title (quests link to the wiki), time, which goals it's for, notes. */
@@ -1960,8 +1966,13 @@ function planNotes(plan) {
 
 function renderPlan() {
   const open = openGoals();
-  $("#planpick").innerHTML = open.map((g) => `<label><input type="checkbox" data-plan="${esc(g.id)}" ${planOff.has(g.id) ? "" : "checked"}> ${esc(goalTitle(g))}</label>`).join("");
   const picked = open.filter((g) => !planOff.has(g.id));
+  // Few goals: always listed. Many: a one-line summary until expanded.
+  const foldable = open.length > PLAN_GOALS_SHOWN;
+  const goalsOpen = !foldable || planGoalsOpen;
+  $("#planpick").innerHTML = (foldable ? `<div class="planpickhead"><span>${picked.length} of ${open.length} goals ticked</span>
+      <button type="button" class="btn tiny ghost" data-plantoggle="goals" aria-expanded="${goalsOpen}">${goalsOpen ? "Hide goals ▴" : "Show goals ▾"}</button></div>` : "")
+    + (goalsOpen ? `<div class="planpicklist">${open.map((g) => `<label><input type="checkbox" data-plan="${esc(g.id)}" ${planOff.has(g.id) ? "" : "checked"}> ${esc(goalTitle(g))}</label>`).join("")}</div>` : "");
   const plan = planRoute(state.snap, picked);
   if (!plan.steps.length) {
     $("#planbody").innerHTML = `<p class="muted small">${open.length ? "Tick at least one goal." : "No unfinished goals to plan."}</p>`;
@@ -1970,9 +1981,12 @@ function renderPlan() {
   const goalsIn = plan.steps.reduce((n, s) => n + s.completes.length, 0);
   const ids = picked.map((g) => g.id);
   const pinned = state.route && sameIds(state.route.goals, ids);
+  const stepsFold = plan.steps.length > PLAN_STEPS_SHOWN && !planStepsOpen;
+  const stepsShown = stepsFold ? plan.steps.slice(0, PLAN_STEPS_SHOWN) : plan.steps;
   $("#planbody").innerHTML = `
     <p class="plansum"><b>${plan.steps.length} steps</b> for ${goalsIn} goal${goalsIn === 1 ? "" : "s"}. ${esc(planTimeText(plan))}.</p>
-    <ol class="planlist">${plan.steps.map((s) => `<li class="${s.completes.length ? "goalstep" : ""}">${stepHTML(s)}</li>`).join("")}</ol>
+    <ol class="planlist">${stepsShown.map((s) => `<li class="${s.completes.length ? "goalstep" : ""}">${stepHTML(s)}</li>`).join("")}</ol>
+    ${plan.steps.length > PLAN_STEPS_SHOWN ? `<p class="more"><button type="button" class="btn tiny ghost" data-plantoggle="steps" aria-expanded="${!stepsFold}">${stepsFold ? `Show all ${plan.steps.length} steps ▾` : "Show fewer steps ▴"}</button></p>` : ""}
     <div class="planfoot" ${isReadOnly() ? "hidden" : ""}>
       <button id="planpin" type="button" class="btn primary" ${pinned ? "disabled" : ""}>${pinned ? "Pinned to the page ✓" : state.route ? "Pin this route instead" : "Pin this route to the page"}</button>
       <span class="muted small">${pinned ? "It's shown above your goals and updates as you progress." : "Keeps it above your goals, updating as you progress."}</span>
@@ -2118,6 +2132,8 @@ function renderRoute() {
  */
 function openPlanner(withIds = null) {
   planOff.clear();
+  planGoalsOpen = false;
+  planStepsOpen = false;
   const on = (g) => withIds?.includes(g.id) || (state.route ? state.route.goals.includes(g.id) : !withIds);
   for (const g of openGoals()) if (!on(g)) planOff.add(g.id);
   renderPlan();
@@ -2126,6 +2142,12 @@ function openPlanner(withIds = null) {
 
 $("#planbtn").addEventListener("click", () => openPlanner());
 $("#plandlg").addEventListener("click", (e) => {
+  const tog = e.target.closest("[data-plantoggle]")?.dataset.plantoggle;
+  if (tog) {
+    if (tog === "goals") planGoalsOpen = !planGoalsOpen; else planStepsOpen = !planStepsOpen;
+    renderPlan();
+    return;
+  }
   if (e.target.closest("#planpin")) {
     if (isReadOnly()) return;
     const picked = openGoals().filter((g) => !planOff.has(g.id));
