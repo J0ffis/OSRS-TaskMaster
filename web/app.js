@@ -2368,14 +2368,8 @@ $("#cadlg").addEventListener("click", (e) => {
   if (act === "clear") { caPick.tasks.clear(); renderCaPlanner(); return; }
   const toggle = e.target.closest("[data-ca-open]")?.dataset.caOpen;
   if (toggle != null) {
-    const opening = !caPick.open.delete(toggle);
-    if (opening) caPick.open.add(toggle);
+    if (!caPick.open.delete(toggle)) caPick.open.add(toggle);
     renderCaPlannerKeepScroll();
-    // Opening a boss starts at its top, not wherever the list happened to be scrolled.
-    if (opening) {
-      const btn = [...$("#cadlg").querySelectorAll("[data-ca-open]")].find((b) => b.dataset.caOpen === toggle);
-      btn?.closest("li")?.scrollIntoView({ block: "start" });
-    }
     return;
   }
   if (act === "add") { addCaGoals(); return; }
@@ -2445,8 +2439,12 @@ $("#tabbody").addEventListener("toggle", (e) => {
   const d = e.target;
   if (!d.matches?.("details.clogpage")) return;
   if (d.open) {
+    // A tray the player just opened (not one redrawn already open) starts at its top, after the
+    // previous tray has closed and the page has settled.
+    const justOpened = state.clogOpen !== d.dataset.page;
     state.clogOpen = d.dataset.page;
     document.querySelectorAll("details.clogpage[open]").forEach((o) => { if (o !== d) o.open = false; });
+    if (justOpened) d.scrollIntoView({ block: "start" });
   } else if (state.clogOpen === d.dataset.page) {
     state.clogOpen = null;
   }

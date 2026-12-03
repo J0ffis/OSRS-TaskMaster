@@ -515,7 +515,7 @@ button.tierbox:hover { outline: 2px solid var(--gold); outline-offset: 1px; }
 .pet i { font-style: normal; color: var(--c-pets); font-weight: 700; }
 
 .clogpages { margin-top: 12px; border-top: 1px solid var(--line); }
-.clogpage { border-bottom: 1px solid var(--line); }
+.clogpage { border-bottom: 1px solid var(--line); scroll-margin-top: 72px; }
 .clogpage summary { display: flex; justify-content: space-between; align-items: center; gap: 10px;
   padding: 7px 6px; cursor: pointer; font-size: 13.5px; list-style: none; }
 .clogpage summary::-webkit-details-marker { display: none; }
