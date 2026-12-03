@@ -396,14 +396,23 @@ const withoutWealth = (goals) => (goals ?? []).filter((g) => g.type !== "wealth"
  * Uploaded profiles: fetch the latest when the player comes back to the tab. If nothing changed,
  * the page stays as it is; the same upload with other goals keeps its Shuffle and Swaps.
  */
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && state.source?.kind === "sync" && Date.now() - (state.loadedAt ?? 0) > 60_000) {
-    // Same link as before: keep the edit token, how the page was opened, and the owner's preview of
-    // the visitor view (otherwise the owner's page would claim it came from a share link).
-    const { id, edit, ownerViaShare } = state.source;
-    load(state.name, { id, edit, ownerViaShare, viewAsVisitor: state.viewAsVisitor, refresh: true, byName: state.addressByName });
-  }
-});
+function refreshUpload(minAgeMs) {
+  if (document.visibilityState !== "visible" || state.source?.kind !== "sync" || Date.now() - (state.loadedAt ?? 0) <= minAgeMs) return;
+  // Same link as before: keep the edit token, how the page was opened, and the owner's preview of
+  // the visitor view (otherwise the owner's page would claim it came from a share link).
+  const { id, edit, ownerViaShare } = state.source;
+  load(state.name, { id, edit, ownerViaShare, viewAsVisitor: state.viewAsVisitor, refresh: true, byName: state.addressByName });
+}
+document.addEventListener("visibilitychange", () => refreshUpload(60_000));
+
+// Also while the tab stays open and visible: every 5 minutes, so new progress shows without a
+// manual refresh. One small GET per tab (no-op reply when nothing changed); hidden tabs make none,
+// and a pop-up being open is never interrupted.
+const AUTO_REFRESH_MS = 5 * 60_000;
+setInterval(() => {
+  if (document.querySelector("dialog[open]")) return;
+  refreshUpload(AUTO_REFRESH_MS - 5_000);
+}, AUTO_REFRESH_MS);
 
 /**
  * The reply to a refresh (GET /v1/profile/:id) has nothing the page doesn't: the same upload,
@@ -1366,9 +1375,24 @@ function addGoalFrom(c) {
 const CA_GOAL_TYPES = new Set(["ca", "catask", "cabundle", "caboss"]);
 const GOAL_CATEGORY = { quest: "quests", diary: "diaries", ca: "combat", catask: "combat", cabundle: "combat", caboss: "combat", clog: "clog", pet: "pets", item: "clog", family: "clog" };
 
+/**
+ * Completed goals leave the pinned list by themselves. Only on pages the player can edit (view-only
+ * pages never change the owner's goals), and not while the profile looks wrong (profileIssues), so a
+ * half-sent sync can't wipe goals that aren't really done.
+ */
+function dropDoneGoals() {
+  if (isReadOnly() || !state.goals.length || profileIssues(state.raw ?? state.snap).length) return false;
+  const keep = state.goals.filter((g) => !goalProgress(g, state.snap).done);
+  if (keep.length === state.goals.length) return false;
+  state.goals = keep;
+  saveGoals();
+  return true;
+}
+
 function renderGoals() {
   const el = $("#goals");
   const ro = isReadOnly();
+  if (dropDoneGoals()) { renderReach(); renderCards(true); }
   $("#goalform").hidden = ro;
   // The planner only reads goals (so view-only pages can use it too).
   $("#planbtn").hidden = !openGoals().length;
