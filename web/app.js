@@ -2368,8 +2368,14 @@ $("#cadlg").addEventListener("click", (e) => {
   if (act === "clear") { caPick.tasks.clear(); renderCaPlanner(); return; }
   const toggle = e.target.closest("[data-ca-open]")?.dataset.caOpen;
   if (toggle != null) {
-    if (!caPick.open.delete(toggle)) caPick.open.add(toggle);
+    const opening = !caPick.open.delete(toggle);
+    if (opening) caPick.open.add(toggle);
     renderCaPlannerKeepScroll();
+    // Opening a boss starts at its top, not wherever the list happened to be scrolled.
+    if (opening) {
+      const btn = [...$("#cadlg").querySelectorAll("[data-ca-open]")].find((b) => b.dataset.caOpen === toggle);
+      btn?.closest("li")?.scrollIntoView({ block: "start" });
+    }
     return;
   }
   if (act === "add") { addCaGoals(); return; }
