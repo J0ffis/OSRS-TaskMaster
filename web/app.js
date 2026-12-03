@@ -281,6 +281,7 @@ async function load(name, opts = {}) {
 // 15 per tier (the service's limit): the panel shows 5 at a time and its Refresh button steps
 // through the rest.
 const PANEL_TIERS = { Quick: 15, Medium: 15, Long: 15, Challenge: 5 };
+const PANEL_MIX_QUOTA = { Quick: 4, Medium: 7, Long: 4 };
 let picksTimer = null;
 
 function schedulePicks() {
@@ -326,6 +327,9 @@ async function publishPicks() {
     // "Fastest logs first" orders the panel's log and pet rows the same way as the cards here.
     tiers[tier] = pickThree(visibleAll().filter((c) => c.effort === tier), { seed: 0, n, fastest: state.fastest }).map(toPick);
   }
+  // The Mixed view for the panel: picks across every tier (the website's 2/3/2 split, scaled to
+  // 15), quickest tier first, each row keeping its own tier so the panel can colour it.
+  tiers.Mix = pickMix(visibleAll(), { seed: 0, quota: PANEL_MIX_QUOTA, fastest: state.fastest }).map((c) => ({ ...toPick(c), effort: c.effort }));
   // Under "Fastest logs first", the panel also gets a Collection log list: log and pet rows from
   // every tier, quickest first.
   if (state.fastest) {

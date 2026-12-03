@@ -12,11 +12,13 @@ import java.util.Map;
 class Picks
 {
 	/**
-	 * Tier names used by the website and service, in display order. "Clog" is collection log and pet
-	 * rows only, quickest first; the website sends it only while "Fastest logs first" is on.
+	 * Tier names used by the website and service, in display order. "Mix" is the website's Mixed
+	 * view: picks from every tier, each row's {@code effort} saying which. "Clog" is collection log
+	 * and pet rows only, quickest first; the website sends it only while "Fastest logs first" is on.
 	 */
-	static final String[] TIERS = {"Quick", "Medium", "Long", "Challenge", "Clog"};
-	static final int CLOG = 4;
+	static final String[] TIERS = {"Quick", "Medium", "Long", "Challenge", "Mix", "Clog"};
+	static final int MIX = 4;
+	static final int CLOG = 5;
 
 	Map<String, List<Pick>> tiers;
 	String filters;
@@ -49,6 +51,8 @@ class Picks
 		 * ("~12 h", "20+ h", "under 1 h"); null otherwise. The rows already come quickest first.
 		 */
 		String est;
+		/** The pick's own tier ("Quick", "Medium", "Long"); set on Mixed and Collection log rows. */
+		String effort;
 	}
 
 	static class Icon
