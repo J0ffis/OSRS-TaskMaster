@@ -812,3 +812,55 @@ test("collection log rank: current and next rank come from the logged-items coun
   assert.equal(at(1550).current.name, "Gilded");
   assert.equal(at(1550).next, null);
 });
+
+test("Within reach counts an Ironman's supplies: the levels behind items they must make themselves", async () => {
+  const { withinReach } = await import("../web/recommender.js");
+  const varrockHard = (snap) => withinReach(snap, { now: 1 }).find((e) => e.title === "Varrock Hard diary");
+  const sample = () => JSON.parse(readFileSync(new URL("../web/samples/iron.json", import.meta.url), "utf8"));
+  const iron = (hunter) => { const s = sample(); s.skills.hunter = { level: hunter, xp: 0 }; return s; };
+  // Dashing kebbit fur (Varrock hard) needs Hunter 69; the diary itself only asks 66.
+  const main = iron(63); main.player.accountType = "Normal";
+  assert.ok(varrockHard(main), "a main 3 levels short is within reach");
+  assert.equal(varrockHard(iron(63)), undefined, "an Ironman 6 short of the fur's level is not");
+  const near = varrockHard(iron(66));
+  assert.ok(near);
+  assert.deepEqual(near.missing.filter((r) => r.kind === "skill").map((r) => [r.label, r.need, r.supply]),
+    [["69 Hunter (for your dashing kebbit fur)", 69, ["dashing kebbit fur"]]]);
+  assert.equal(varrockHard(iron(69)).missing.some((r) => r.kind === "skill"), false);
+});
+
+test("Ironman supplies read from the wiki on 2026-12-08 are listed with their levels", async () => {
+  const { ironSupplies, ironDiarySupplies } = await import("../web/recommender.js");
+  const row = (list) => list.map((s) => [s.item, s.qty, s.skills, s.quests]);
+  assert.deepEqual(row(ironSupplies("Shilo Village")), [["Bronze wire", 1, { smithing: 4 }, []]]);
+  assert.deepEqual(row(ironSupplies("Tai Bwo Wannai Trio")), [["Agility potion(4)", 1, { herblore: 34 }, []]]);
+  assert.deepEqual(row(ironDiarySupplies("Morytania", "elite")), [["Magic pyre logs", 1, { woodcutting: 75 }, ["Shades of Mort'ton"]]]);
+  assert.ok(ironDiarySupplies("Varrock", "medium").some((s) => s.item === "Digsite pendant" && s.skills.magic === 49));
+});
+
+test("Ironman supplies a shop also sells are starred, but only once the player can reach that shop", async () => {
+  const { ironSupplies, planRoute, shopNote, withinReach } = await import("../web/recommender.js");
+  let snap = ironAccount();
+  snap.skills.crafting = { level: 10, xp: 1154 };
+  const state = (name, st) => { const q = snap.quests.find((x) => x.name === name); if (q) q.state = st; else snap.quests.push({ name, state: st }); };
+  // Castle Drakan and Meiyerditch come long after Nature Spirit: nothing is starred or offered yet.
+  assert.equal(ironSupplies("Nature Spirit", snap)[0].shop, null);
+  assert.equal(shopNote(ironSupplies("Nature Spirit", snap)), "");
+  assert.equal(ironSupplies("Nature Spirit")[0].shop, null, "without a profile nothing is offered");
+  let step = planRoute(snap, [{ id: "q", type: "quest", quest: "Nature Spirit" }]).steps.find((s) => s.key === "iron:quest:Nature Spirit");
+  assert.match(step.note, /^Ironman: Silver sickle: /);
+  assert.ok(!step.note.includes("*"));
+  assert.ok(withinReach(snap, { now: 1 }).find((e) => e.title === "Nature Spirit")?.missing.some((r) => r.supply) ?? true);
+  // After Sins of the Father, Ivan's Supplies sells it.
+  state("Sins of the Father", "FINISHED");
+  snap = structuredClone(snap); // the page re-reads a changed profile; analysis is cached per object
+  assert.equal(ironSupplies("Nature Spirit", snap)[0].shop, "Ivan's Supplies, Meiyerditch (175 coins)");
+  assert.match(shopNote(ironSupplies("Nature Spirit", snap)), /^\*Also sold in shops \(Silver sickle: Ivan's Supplies/);
+  step = planRoute(snap, [{ id: "q", type: "quest", quest: "Nature Spirit" }]).steps.find((s) => s.key === "iron:quest:Nature Spirit");
+  assert.match(step.note, /^Ironman: Silver sickle\*: /);
+  assert.ok(step.note.includes("*Also sold in shops"));
+  const entry = withinReach(snap, { now: 1 }).find((e) => e.title === "Nature Spirit");
+  if (entry) assert.ok(!entry.missing.some((r) => r.supply));
+  // The holy symbol's only shop refuses Ironmen, so it's never starred.
+  assert.equal(ironSupplies("Animal Magnetism", snap).find((s) => s.item === "Holy symbol").shop, null);
+});

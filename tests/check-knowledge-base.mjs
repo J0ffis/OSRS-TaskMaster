@@ -211,6 +211,12 @@ for (const [item, i] of Object.entries(KB.IRON_ITEMS ?? {})) {
   needSkills(where, i.skills);
   for (const l of Object.values(i.skills ?? {})) if (!(Number.isInteger(l) && l >= 1 && l <= 99)) err(where, `level ${l} should be 1-99.`);
   for (const q of i.quests ?? []) needQuest(where, q);
+  // A shop is only offered once its quests are done, so it must name them (an empty list would mean "always").
+  for (const sh of i.shops ?? []) {
+    if (!sh.name || !sh.price) err(where, "a shop needs a name and a price.");
+    if (!sh.quests?.length) err(where, `shop "${sh.name}" needs the quests that unlock it (from its wiki page).`);
+    for (const q of sh.quests ?? []) needQuest(where, q);
+  }
 }
 const usedIronItems = new Set();
 const needSupplies = (where, items) => {

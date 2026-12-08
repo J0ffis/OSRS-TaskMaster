@@ -148,6 +148,10 @@ skill levels, 3 combat levels, 10 quest points or one quest). Requirements come 
 `QUEST_PREREQS`, `QUESTS[...].reqs` and `DIARY_REQS` in the knowledge base (taken from the OSRS
 Wiki). Quests a profile doesn't list are shown with a **?** and don't block.
 
+For Ironman accounts the levels behind the items they must make themselves (see the supplies
+step in the route planner) count as requirements too, labelled "(for your magic logs)". A tier that
+needs 69 Hunter for its fur is not "within reach" at 63 Hunter, even if the diary itself only asks 66.
+
 Anything that just opened up ranks first and says why: a level reached in the last 8 hours, a
 quest or the tier below finished in that time, or something marked done by hand in the last two
 weeks. "Recent" uses the same 8-hour history as the next section.

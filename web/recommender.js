@@ -1678,6 +1678,29 @@ export function warriorsGuildEntry(a, xpOf) {
   return { met: false, have, gap: Math.min(130 - have, 99 - Math.max(at, st)), targets };
 }
 
+/**
+ * An Ironman's supplies (ironSupplies / ironDiarySupplies) as extra requirements: the skill levels
+ * and quests their usual way needs (IRON_ITEMS), merged into `req` (the higher level wins). Returns
+ * { req, why } where `why` maps a requirement key to the items it is for, for the label.
+ */
+function withSupplyReqs(req, supplies) {
+  const why = {};
+  const skills = { ...(req.skills ?? {}) };
+  const quests = [...(req.quests ?? [])];
+  for (const s of supplies) {
+    if (s.shop) continue; // buyable: no need to make it
+    for (const [k, l] of Object.entries(s.skills)) {
+      skills[k] = Math.max(skills[k] ?? 0, l);
+      (why[k] ??= []).push(s.item.toLowerCase());
+    }
+    for (const q of s.quests) {
+      if (!quests.includes(q)) quests.push(q);
+      (why[q] ??= []).push(s.item.toLowerCase());
+    }
+  }
+  return { req: { ...req, skills, quests }, why };
+}
+
 function requirementList(snap, a, req) {
   const out = [];
   const skills = { ...(req.skills ?? {}) };
@@ -1722,6 +1745,15 @@ function requirementList(snap, a, req) {
  */
 export function withinReach(snap, { prev = null, marks = null, now = Date.now(), max = 10 } = {}) {
   const a = analyse(snap);
+  const iron = accountKind(snap).iron;
+  // Ironman: the levels and quests behind the items they must make themselves count as requirements.
+  const requirements = (req, supplies) => {
+    const { req: merged, why } = iron ? withSupplyReqs(req, supplies) : { req, why: {} };
+    return requirementList(snap, a, merged).map((r) => {
+      const items = why[r.key];
+      return items && r.kind !== "combat" ? { ...r, label: `${r.label} (for your ${items.join(" and ")})`, supply: items } : r;
+    });
+  };
   const markedRecently = (bucket, key) => {
     const at = marks?.[bucket]?.[key];
     return !!at && now - at < REACH_RECENT_MS;
@@ -1765,7 +1797,7 @@ export function withinReach(snap, { prev = null, marks = null, now = Date.now(),
       id: `reach:quest:${name}`, kind: "quest", category: "quests", title: name,
       why: info.why, weight: info.weight, inProgress: st === "IN_PROGRESS",
       // A quest's own parts (Recipe for Disaster's subquests) are doing the quest, not a requirement.
-      reqs: requirementList(snap, a, { ...req, quests: req.quests.filter((q) => !q.startsWith(`${name} - `)) }),
+      reqs: requirements({ ...req, quests: req.quests.filter((q) => !q.startsWith(`${name} - `)) }, ironSupplies(name, snap)),
       effort: "Medium", meta: { quest: name },
     });
   }
@@ -1785,7 +1817,7 @@ export function withinReach(snap, { prev = null, marks = null, now = Date.now(),
     consider({
       id: `reach:diary:${region}:${next}`, kind: "diary", category: "diaries", title: `${region} ${cap(next)} diary`,
       why: info ? `${info.reward} ${idx + 1}: ${info.highlight}` : null, weight: info?.weight,
-      reqs: requirementList(snap, a, req), extraTriggers,
+      reqs: requirements(req, ironDiarySupplies(region, next, snap)), extraTriggers,
       effort: DIARY_TIER_EFFORT[next], meta: { region, tier: next },
     });
   }
@@ -2095,15 +2127,24 @@ function supplyList(items, snap) {
       ...Object.entries(i.skills ?? {}).filter(([k, l]) => !a || a.lvl(k) < l).map(([k, l]) => `${cap(k)} ${l}`),
       ...(i.quests ?? []).filter((x) => !a?.done(x)),
     ];
-    return { item, qty, how: i.how ?? null, alt: i.alt ?? null, skills: i.skills ?? {}, quests: i.quests ?? [], missing };
+    // A shop that sells it and that the profile has the quests for (none without a profile).
+    const shop = a ? (i.shops ?? []).find((x) => x.quests.every((q) => a.done(q))) : null;
+    return { item, qty, how: i.how ?? null, alt: i.alt ?? null, shop: shop ? `${shop.name} (${shop.price})` : null, skills: i.skills ?? {}, quests: i.quests ?? [], missing };
   });
 }
 /** "12 × Magic logs", or just "Unfired bowl" for one. */
 const supplyText = (s) => (s.qty > 1 ? `${s.qty} × ${s.item}` : s.item);
+/** The item's name, with an asterisk when a shop also sells it ("silver sickle*"). */
+const starred = (s, text) => (s.shop ? `${text}*` : text);
+/** "*Also sold in shops (Silver sickle: ...)", for the items a shop sells; "" when none. */
+export const shopNote = (items) => {
+  const shops = (items ?? []).filter((s) => s.shop).map((s) => `${s.item}: ${s.shop}`);
+  return shops.length ? `*Also sold in shops (${shops.join("; ")})` : "";
+};
 /** "12 × Magic logs: cut magic trees (Woodcutting 75), or Nature implings (Hunter 58) ...". */
 function supplyLine(s) {
   const lv = [...Object.entries(s.skills).map(([k, l]) => `${cap(k)} ${l}`), ...s.quests].join(", ");
-  return `${supplyText(s)}: ${s.how ?? "make or gather it"}${lv ? ` (${lv})` : ""}${s.alt ? `, or ${s.alt}` : ""}`;
+  return `${starred(s, supplyText(s))}: ${s.how ?? "make or gather it"}${lv ? ` (${lv})` : ""}${s.alt ? `, or ${s.alt}` : ""}`;
 }
 
 /**
@@ -2123,8 +2164,8 @@ function applyAccountType(list, snap) {
     const short = sup.filter((s) => s.missing.length);
     // A late reason: it's a heads-up, not why the quest is worth doing.
     c.why.push(short.length
-      ? `Ironman: you'll make your own ${short.map((s) => `${s.item.toLowerCase()} (${s.missing.join(", ")})`).join(" and ")}`
-      : `Ironman: bring your own ${sup.map((s) => supplyText(s).toLowerCase()).join(", ")}`);
+      ? `Ironman: you'll make your own ${short.map((s) => `${starred(s, s.item.toLowerCase())} (${s.missing.join(", ")})`).join(" and ")}`
+      : `Ironman: bring your own ${sup.map((s) => starred(s, supplyText(s).toLowerCase())).join(", ")}`);
   }
   const pages = snap.collectionLog?.pages ?? {};
   // Cards show the first three reasons: put this one first, after a "Moves your goal" line.
@@ -2389,7 +2430,7 @@ export function planRoute(snap, goals = []) {
     if (!sup.length) return;
     const g = node(key, {
       kind: "iron", iron: true, items: sup, title: `Get your own supplies for ${q}`,
-      note: `Ironman: ${sup.map(supplyLine).join("; ")}.`,
+      note: `Ironman: ${sup.map(supplyLine).join("; ")}.${shopNote(sup) ? ` ${shopNote(sup)}.` : ""}`,
     });
     need(qn, g);
     for (const s of sup) {

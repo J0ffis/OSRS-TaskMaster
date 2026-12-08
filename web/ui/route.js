@@ -1,7 +1,7 @@
 // The route planner and the pinned route.
 
 import {
-  goalProgress, hoursRangeText, accountKind, goalTitle, planRoute, isGeneralCa,
+  goalProgress, hoursRangeText, accountKind, goalTitle, planRoute, isGeneralCa, shopNote,
 } from "../recommender.js";
 import { store } from "../storage.js";
 import { state, storeName } from "./state.js";
@@ -30,7 +30,8 @@ function stepHTML(s, { showFor = true } = {}) {
   const neededText = needed.length && !needed.every((n) => s.forGoals.includes(n)) ? `Needed for ${needed.join(", ")}` : "";
   const forText = showFor && !(s.completes.length && s.forGoals.length === 1) && !(neededText && s.forGoals.every((g) => needed.includes(g))) ? `For: ${s.forGoals.join(", ")}` : "";
   // Ironman supply steps list their items (with what's still missing) instead of the one-line note.
-  const items = s.items?.length ? `<ul class="pitems">${s.items.map(supplyHTML).join("")}</ul>` : "";
+  const shops = shopNote(s.items);
+  const items = s.items?.length ? `<ul class="pitems">${s.items.map(supplyHTML).join("")}</ul>${shops ? `<span class="pf">${esc(shops)}</span>` : ""}` : "";
   // A training step for an Ironman's items: "Needed for Runite bar for Song of the Elves" already
   // says what its note says (the note is for the RuneLite panel, which doesn't show `neededBy`).
   const note = items ? "Ironman: you can't buy these, so make or gather them before you start"
@@ -47,7 +48,7 @@ function supplyHTML(i) {
   const lv = [...Object.entries(i.skills ?? {}).map(([k, l]) => `${cap(k)} ${l}`), ...(i.quests ?? [])]
     .map((x) => (i.missing?.includes(x) ? `<b title="You don't have this yet">${esc(x)}</b>` : `${esc(x)} ✓`));
   const name = i.qty > 1 ? `${i.qty} × ${i.item}` : i.item;
-  return `<li><a href="${esc(wikiPage(i.item))}" target="_blank" rel="noopener noreferrer" title="Open ${esc(i.item)} on the OSRS Wiki">${esc(name)}</a>: ${esc(i.how ?? "make or gather it")}${lv.length ? ` (${lv.join(", ")})` : ""}${i.alt ? `, or ${esc(i.alt)}` : ""}</li>`;
+  return `<li><a href="${esc(wikiPage(i.item))}" target="_blank" rel="noopener noreferrer" title="Open ${esc(i.item)} on the OSRS Wiki">${esc(name)}</a>${i.shop ? `<span class="shopstar" title="${esc(`Also sold in shops: ${i.shop}`)}">*</span>` : ""}: ${esc(i.how ?? "make or gather it")}${lv.length ? ` (${lv.join(", ")})` : ""}${i.alt ? `, or ${esc(i.alt)}` : ""}</li>`;
 }
 
 /** "About 3–5 hours for the 2 training steps with a time; 7 steps without a time estimate". */

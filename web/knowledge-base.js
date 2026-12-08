@@ -439,18 +439,31 @@ export const IRON_PRIORITIES = {
 // Woodcutting 75). For Ironman accounts the route planner adds a "Get your own supplies" step
 // before the quest or diary tier, with these skills as steps before it.
 //   skills: what the usual way (`how`) needs; quests: quests it needs; alt: other ways, shown
-//   but not planned.
+//   but not planned; shops: shops that sell it, from the item page's shop table, each with the quests
+//   its own page says must be finished first (2026-12-08). A shop only counts once the player has
+//   finished one of them, so a player who can't reach it is never told to buy there. The item is
+//   then starred and isn't a "Within reach" requirement.
+//   Checked 2026-12-08 for every item below: only the silver sickle and holy symbol have a shop
+//   table. Holy symbol's only shop (Davon's Amulet Store, Brimhaven) says "Ironmen cannot buy from
+//   it", so it has none. Molten glass's page says it "cannot be bought in any shop". Bronze wire's
+//   page shows none. Ivan's Supplies: Sins of the Father; Efaritay's: The Blood Moon Rises (Old Man
+//   Ral's sells the same stock after that quest, so it adds nothing).
 // Items an Ironman can buy from a shop, pick up, or get during the quest aren't listed.
 // Read from each item's and quest's OSRS Wiki page on 2026-11-29 (oldschool.runescape.wiki/w/<name>).
 // Only the quests and diary tiers in IRON_SUPPLIES have been checked so far. Left out until a
-// page states the level: soul runes (Kourend elite), magic pyre logs (Morytania elite), the
-// digsite pendant (Varrock medium).
+// page states what's needed: soul runes (Kourend elite: Runecraft 90 is stated, but whether a shop
+// sells them wasn't confirmed), a bullseye lantern (Lunar Diplomacy), a dramen staff, gold bars
+// (Monkey Madness I, Watchtower), a bow (Underground Pass). Fremennik Isles' items and Garden of
+// Tranquillity's Ring of Charos are got during the quests.
 export const IRON_ITEMS = {
   "Unfired bowl": { skills: { crafting: 8 }, how: "spin soft clay on a potter's wheel" },
   "Magic logs": { skills: { woodcutting: 75 }, how: "cut magic trees", alt: "Nature implings (Hunter 58) or Wintertodt rewards" },
   "Steel bar": { skills: { smithing: 30 }, how: "smelt iron ore with 2 coal" },
   "Molten glass": { how: "sand and soda ash at a furnace" },
-  "Silver sickle": { skills: { crafting: 18 }, how: "silver bar in a sickle mould" },
+  "Silver sickle": { skills: { crafting: 18 }, how: "silver bar in a sickle mould", shops: [
+    { name: "Ivan's Supplies, Meiyerditch", price: "175 coins", quests: ["Sins of the Father"] },
+    { name: "Efaritay's Supplies, Castle Drakan", price: "175 coins", quests: ["The Blood Moon Rises"] },
+  ] },
   "Swamp tar": { how: "pick it up in Lumbridge Swamp" },
   "Runite bar": { skills: { smithing: 85 }, how: "smelt runite ore with 8 coal", alt: "magpie implings (Hunter 65)" },
   "Holy symbol": { skills: { prayer: 31 }, how: "Brother Jered in Edgeville Monastery blesses one" },
@@ -468,6 +481,16 @@ export const IRON_ITEMS = {
   "Adamantite bar": { skills: { mining: 70, smithing: 70 }, how: "mine adamantite ore and smelt it with 6 coal" },
   "Fishbowl": { skills: { crafting: 42 }, how: "blow molten glass", alt: "Mogre drops or the Rum Deal quest" },
   "Irit leaf": { skills: { farming: 44 }, how: "grow it in a herb patch", alt: "grimy irit drops from chaos druids" },
+  // Read 2026-12-08 from the item and quest pages (oldschool.runescape.wiki/w/<name>).
+  // Magic pyre logs: magic logs plus sacred oil (Firemaking 1 to make them; the Woodcutting 75 is
+  // the Magic logs entry above). The Morytania task asks for "Magic or Redwood pyre logs".
+  "Magic pyre logs": { skills: { woodcutting: 75 }, quests: ["Shades of Mort'ton"], how: "use sacred oil on magic logs", alt: "Redwood pyre logs" },
+  // Digsite pendant: "Not sold"; the Lvl-3 Enchant spell (Magic 49) on a ruby necklace.
+  "Digsite pendant": { skills: { magic: 49 }, quests: ["The Dig Site"], how: "enchant a ruby necklace with Lvl-3 Enchant", alt: "an enchant ruby tablet" },
+  // Bronze wire (Shilo Village): Smithing 4, from a bronze bar on an anvil.
+  "Bronze wire": { skills: { smithing: 4 }, how: "smith a bronze bar into wire on an anvil" },
+  // Agility potion(4) (Tai Bwo Wannai Trio): Herblore 34.
+  "Agility potion(4)": { skills: { herblore: 34 }, how: "mix toadflax in a vial of water, then add toad's legs", alt: "a Possessed Priest drop" },
 };
 // Which quests need which IRON_ITEMS, and how many (each quest page's "Items required", 2026-11-29).
 export const IRON_SUPPLIES = {
@@ -481,6 +504,8 @@ export const IRON_SUPPLIES = {
     "One Small Favour": { "Steel bar": 4, "Harralander": 1 },
     "Animal Magnetism": { "Holy symbol": 1, "Polished buttons": 1 },
     "Song of the Elves": { "Runite bar": 1 },
+    "Shilo Village": { "Bronze wire": 1 },
+    "Tai Bwo Wannai Trio": { "Agility potion(4)": 1 },
   },
   // Diary tiers: region -> tier -> { item: qty }, for the tier's own tasks (each diary's wiki page).
   // Items whose level the tier already asks for are listed too: the planner only adds training
@@ -491,7 +516,8 @@ export const IRON_SUPPLIES = {
     "Kandarin": { easy: { "Fishbowl": 1 }, medium: { "Mith grapple": 1, "Irit leaf": 1 }, hard: { "Unpowered orb": 1 }, elite: { "Magic logs": 1 } },
     "Karamja": { hard: { "Mith grapple": 1 } },
     "Lumbridge & Draynor": { medium: { "Mith grapple": 1 } },
-    "Varrock": { medium: { "Mahogany logs": 20 }, hard: { "Dashing kebbit fur": 2 }, elite: { "Torstol": 1 } },
+    "Varrock": { medium: { "Mahogany logs": 20, "Digsite pendant": 1 }, hard: { "Dashing kebbit fur": 2 }, elite: { "Torstol": 1 } },
+    "Morytania": { elite: { "Magic pyre logs": 1 } },
     "Western Provinces": { elite: { "Magic logs": 1 } },
     "Wilderness": { hard: { "Adamantite bar": 2 } },
   },
