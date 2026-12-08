@@ -17,6 +17,7 @@ import { SYNC_API, UPLOAD_LIVE, REPORT_URL } from "./config.js";
 import { cleanServerText } from "./server-text.js";
 import { addressFor } from "./address.js";
 import { saveQueue } from "./save-queue.js";
+import { store } from "./storage.js";
 // Data guards (tests/guards.test.mjs): values a profile can't really have.
 import { profileIssues } from "./recommender.js";
 
@@ -55,22 +56,22 @@ const sampleFromHash = (h) => (/^sample=\w+$/i.test(h) ? sampleAccount(h.slice(7
 // in localStorage under "tm.*" keys.
 const state = {
   name: null, // the loaded player's name (SAMPLE for the sample data)
-  sampleType: sampleAccount(localStorage.getItem("tm.sampleType")).id, // which SAMPLE_ACCOUNTS the sample shows
+  sampleType: sampleAccount(store.get("tm.sampleType")).id, // which SAMPLE_ACCOUNTS the sample shows
   raw: null, // their profile ("snapshot") as the plugin wrote it
   snap: null, // the same with progress marked by hand laid over it; everything renders from this
   marks: { quests: {}, diaries: {}, ca: {} }, // progress marked by hand: { bucket: { key: time } }
-  manualMode: localStorage.getItem("tm.manualMode") === "1", // show the "mark done" controls
+  manualMode: store.get("tm.manualMode") === "1", // show the "mark done" controls
   prev: null, // compact copy of the profile from before the latest sync (for "Within reach")
   goals: [],
   route: null, // the pinned route: { goals: [goal ids], keys: [step keys when pinned], at }
-  style: localStorage.getItem("tm.style") || "balanced", // grind style: quick | balanced | long | mix
+  style: store.get("tm.style") || "balanced", // grind style: quick | balanced | long | mix
   // Remember the categories switched *off*, so new categories show up by default.
-  cats: new Set(Object.keys(CATEGORIES).filter((k) => !JSON.parse(localStorage.getItem("tm.off") || "[]").includes(k))),
+  cats: new Set(Object.keys(CATEGORIES).filter((k) => !store.json("tm.off", []).includes(k))),
   // Opt-in content (minigames, Wilderness, clues): off until the player switches it on.
-  content: JSON.parse(localStorage.getItem("tm.content") || "{}"),
+  content: store.json("tm.content", {}),
   // "Fastest logs first": collection log and pet cards come quickest first (for clog hunters).
-  fastest: localStorage.getItem("tm.fastest") === "1",
-  caGoalsOpen: localStorage.getItem("tm.caGoalsOpen") === "1", // combat achievement goals block open (closed by default)
+  fastest: store.get("tm.fastest") === "1",
+  caGoalsOpen: store.get("tm.caGoalsOpen") === "1", // combat achievement goals block open (closed by default)
   seed: 0, // bumped by Shuffle; the same seed gives the same picks
   excluded: new Set(), // suggestion ids the player swapped away
   hidden: {}, // suggestions marked "Not for me": { id: { until (time, or 0 for good), title, effort } }
@@ -81,7 +82,7 @@ const state = {
   locked: [], // content hidden until unlocked (lockedContent), for the dialog
   tab: "skills", // open tab in the Account panel
   caBoss: "", // the Combat tab shows one boss's tasks only ("" = every boss)
-  caHideDone: localStorage.getItem("tm.caHideDone") === "1", // the Combat tab leaves out finished tasks
+  caHideDone: store.get("tm.caHideDone") === "1", // the Combat tab leaves out finished tasks
   clogOpen: null, // the collection log page (or CA tier) open in the Account panel
   // Where the open profile came from: sample | local (pasted) | sync (uploaded)
   source: null,
@@ -103,21 +104,22 @@ async function api(path, opts) {
 // scripts\Start-LocalServer.ps1 on this PC.
 const keyOf = (name) => String(name).trim().toLowerCase().replace(/[\s_-]+/g, " ");
 const local = {
-  names: () => JSON.parse(localStorage.getItem("tm.profileNames") || "[]"),
-  get: (name) => JSON.parse(localStorage.getItem(`tm.profile:${keyOf(name)}`) || "null"),
+  names: () => store.json("tm.profileNames", []),
+  get: (name) => store.json(`tm.profile:${keyOf(name)}`, null),
   put(snap) {
     const name = snap.player.name;
-    localStorage.setItem(`tm.profile:${keyOf(name)}`, JSON.stringify(snap));
+    // Throws when the browser refuses it (storage full or blocked): the caller says so.
+    if (!store.set(`tm.profile:${keyOf(name)}`, JSON.stringify(snap))) throw new Error("storage unavailable");
     const names = local.names().filter((n) => keyOf(n) !== keyOf(name));
-    localStorage.setItem("tm.profileNames", JSON.stringify([name, ...names]));
+    store.set("tm.profileNames", JSON.stringify([name, ...names]));
   },
-  has: (name) => localStorage.getItem(`tm.profile:${keyOf(name)}`) !== null,
+  has: (name) => store.get(`tm.profile:${keyOf(name)}`) !== null,
   forget(name) {
-    for (const k of ["profile", "goals", "marks", "hidden", "history", "seen", "prev", "route", "showcase", "source"]) localStorage.removeItem(`tm.${k}:${keyOf(name)}`);
-    localStorage.setItem("tm.profileNames", JSON.stringify(local.names().filter((n) => keyOf(n) !== keyOf(name))));
+    for (const k of ["profile", "goals", "marks", "hidden", "history", "seen", "prev", "route", "showcase", "source"]) store.remove(`tm.${k}:${keyOf(name)}`);
+    store.set("tm.profileNames", JSON.stringify(local.names().filter((n) => keyOf(n) !== keyOf(name))));
   },
-  goals: (name) => JSON.parse(localStorage.getItem(`tm.goals:${keyOf(name)}`) || "[]"),
-  saveGoals: (name, goals) => localStorage.setItem(`tm.goals:${keyOf(name)}`, JSON.stringify(goals)),
+  goals: (name) => store.json(`tm.goals:${keyOf(name)}`, []),
+  saveGoals: (name, goals) => store.set(`tm.goals:${keyOf(name)}`, JSON.stringify(goals)),
 };
 
 // Automatic upload: profiles the plugin uploads are opened with a link, #id=<id>&edit=<token>.
@@ -125,8 +127,8 @@ const local = {
 // be saved. Both stay after the # so they never reach the website's host. Links opened in this
 // browser are remembered so the player can come back by name.
 const links = {
-  all: () => JSON.parse(localStorage.getItem("tm.links") || "[]"),
-  save: (list) => localStorage.setItem("tm.links", JSON.stringify(list)),
+  all: () => store.json("tm.links", []),
+  save: (list) => store.set("tm.links", JSON.stringify(list)),
   put(link) {
     const old = links.byId(link.id);
     // Never downgrade: keep a known edit token if this visit came from a view-only link.
@@ -141,8 +143,8 @@ const links = {
 // A name can be in this browser twice: pasted, and as a link to its upload. Opening it by name
 // (coming back to the site, the known list) opens whichever was used last: "local" or "sync".
 const lastSource = {
-  get: (name) => localStorage.getItem(`tm.source:${keyOf(name)}`),
-  set: (name, kind) => localStorage.setItem(`tm.source:${keyOf(name)}`, kind),
+  get: (name) => store.get(`tm.source:${keyOf(name)}`),
+  set: (name, kind) => store.set(`tm.source:${keyOf(name)}`, kind),
 };
 const pasteWasLast = (name) => lastSource.get(name) === "local" && local.has(name);
 
@@ -175,7 +177,7 @@ async function load(name, opts = {}) {
       const id = sampleAccount(state.sampleType).id;
       const [snap, index] = await Promise.all([api(`samples/${id}.json`), api("samples/index.json")]);
       state.snap = snap;
-      state.goals = JSON.parse(localStorage.getItem(`tm.sampleGoals:${id}`) || "null")
+      state.goals = store.json(`tm.sampleGoals:${id}`, null)
         ?? index.accounts.find((a) => a.id === id)?.goals ?? [];
       source = { kind: "sample" };
     } else if (link) {
@@ -242,7 +244,7 @@ async function load(name, opts = {}) {
     const kept = showcaseToShare((await loadSharedView(source.id))?.showcase);
     if (Object.keys(kept).length) {
       state.showcase = kept;
-      localStorage.setItem(showcaseKey(storeName(name)), JSON.stringify(kept));
+      store.set(showcaseKey(storeName(name)), JSON.stringify(kept));
     }
   }
   // Visitors see the owner's pinned route (planned here from the owner's goals), never their own.
@@ -263,7 +265,7 @@ async function load(name, opts = {}) {
   // (A refresh opens it by id, and says whether the address was a name: opts.byName.)
   state.addressByName = opts.byName ?? !opts.id;
   history.replaceState(null, "", addressFor({ source, name, sampleType: state.sampleType, byName: state.addressByName }));
-  if (name !== SAMPLE) localStorage.setItem("tm.last", name);
+  if (name !== SAMPLE) store.set("tm.last", name);
   if (source.kind === "local" || source.kind === "sync") lastSource.set(name, source.kind);
   refreshKnown();
   $("#name").value = name === SAMPLE ? "" : name;
@@ -356,13 +358,13 @@ async function publishPicks() {
   // the same id but drops the picks; another browser may have saved since.)
   const sentKey = `tm.picksSent:${state.source.id}`;
   const sig = `${body.length}:${[...body].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7)}`;
-  if (state.source.picksAt && localStorage.getItem(sentKey) === `${sig}@${state.source.picksAt}`) return;
+  if (state.source.picksAt && store.get(sentKey) === `${sig}@${state.source.picksAt}`) return;
   try {
     const r = await syncApi(`/v1/picks/${encodeURIComponent(state.source.id)}`, {
       method: "PUT", headers: { "Content-Type": "application/json", "X-Edit-Token": state.source.edit }, body,
     });
     state.source.picksAt = r.picksAt ?? null;
-    if (state.source.picksAt) localStorage.setItem(sentKey, `${sig}@${state.source.picksAt}`);
+    if (state.source.picksAt) store.set(sentKey, `${sig}@${state.source.picksAt}`);
   } catch { /* the panel keeps its previous picks; next visit tries again */ }
 }
 
@@ -440,7 +442,7 @@ const goalSaves = saveQueue(({ id, edit, body }) => syncApi(`/v1/goals/${encodeU
 }));
 
 async function saveGoals() {
-  if (state.name === SAMPLE) return localStorage.setItem(`tm.sampleGoals:${state.sampleType}`, JSON.stringify(state.goals));
+  if (state.name === SAMPLE) return store.set(`tm.sampleGoals:${state.sampleType}`, JSON.stringify(state.goals));
   if (state.source?.kind === "sync") {
     if (!state.source.edit) return;
     // `known`: every goal this page has seen, so the service keeps goals added meanwhile from the
@@ -472,13 +474,13 @@ async function saveGoals() {
 const marksKey = (name) => `tm.marks:${keyOf(name)}`;
 
 function loadMarks(name, raw) {
-  const m = { quests: {}, diaries: {}, ca: {}, ...JSON.parse(localStorage.getItem(marksKey(name)) || "{}") };
+  const m = { quests: {}, diaries: {}, ca: {}, ...store.json(marksKey(name), {}) };
   const finished = new Set((raw.quests ?? []).filter((q) => q.state === "FINISHED").map((q) => q.name));
   const caDone = new Set((raw.combatAchievements?.tasks ?? []).filter((t) => t.done).map((t) => String(t.id)));
   for (const q of Object.keys(m.quests)) if (finished.has(q)) delete m.quests[q];
   for (const k of Object.keys(m.diaries)) { const [r, t] = k.split("|"); if (raw.diaries?.[r]?.[t]) delete m.diaries[k]; }
   for (const id of Object.keys(m.ca)) if (caDone.has(id)) delete m.ca[id];
-  localStorage.setItem(marksKey(name), JSON.stringify(m));
+  store.set(marksKey(name), JSON.stringify(m));
   return m;
 }
 
@@ -491,13 +493,13 @@ const markCount = () => Object.values(state.marks).reduce((n, b) => n + Object.k
 const hiddenKey = (name) => `tm.hidden:${keyOf(name)}`;
 
 function loadHidden(name) {
-  const h = JSON.parse(localStorage.getItem(hiddenKey(name)) || "{}");
+  const h = store.json(hiddenKey(name), {});
   for (const [id, e] of Object.entries(h)) if (e.until && e.until <= Date.now()) delete h[id];
-  localStorage.setItem(hiddenKey(name), JSON.stringify(h));
+  store.set(hiddenKey(name), JSON.stringify(h));
   return h;
 }
 function saveHidden() {
-  localStorage.setItem(hiddenKey(storeName(state.name)), JSON.stringify(state.hidden));
+  store.set(hiddenKey(storeName(state.name)), JSON.stringify(state.hidden));
 }
 const isHidden = (c) => {
   const e = state.hidden[c.id];
@@ -522,7 +524,7 @@ const durationText = (ms) => (ms < 36e5 ? `${Math.max(1, Math.round(ms / 6e4))} 
 function setMark(bucket, key, on) {
   const b = (state.marks[bucket] ??= {});
   if (on) b[key] = Date.now(); else delete b[key];
-  localStorage.setItem(marksKey(storeName(state.name)), JSON.stringify(state.marks));
+  store.set(marksKey(storeName(state.name)), JSON.stringify(state.marks));
   state.snap = applyManual(state.raw, state.marks);
   renderAll();
 }
@@ -561,11 +563,11 @@ const HISTORY_MAX = 40;
 function trackPrevious(name, raw, goals) {
   const k = keyOf(name);
   const key = `tm.history:${k}`;
-  let hist = JSON.parse(localStorage.getItem(key) || "[]");
+  let hist = store.json(key, []);
   // First run after this change: start from the copies kept before (previous and latest sync).
   if (!hist.length) {
     for (const old of ["prev", "seen"]) {
-      const c = JSON.parse(localStorage.getItem(`tm.${old}:${k}`) || "null");
+      const c = store.json(`tm.${old}:${k}`, null);
       if (c && !hist.some((h) => h.syncedAt === c.syncedAt)) hist.push(c);
     }
   }
@@ -589,9 +591,9 @@ function trackPrevious(name, raw, goals) {
   if (baseIdx > 0) hist = hist.slice(baseIdx);
   if (hist.length > HISTORY_MAX) hist = [hist[0], ...hist.slice(-(HISTORY_MAX - 1))];
   try {
-    localStorage.setItem(key, JSON.stringify(hist));
-    localStorage.removeItem(`tm.prev:${k}`);
-    localStorage.removeItem(`tm.seen:${k}`);
+    store.set(key, JSON.stringify(hist));
+    store.remove(`tm.prev:${k}`);
+    store.remove(`tm.seen:${k}`);
   } catch { /* storage full: recent progress just won't show */ }
   // Compare with the profile from 8 hours back, or the oldest one seen if it's all more recent.
   const base = hist[0];
@@ -713,7 +715,7 @@ function renderSummary() {
 const SHOWCASE_LABEL = { item: "Item or pet", boss: "Boss", quest: "Quest", skill: "Skill" };
 const showcaseKey = (name) => `tm.showcase:${keyOf(name)}`;
 function loadShowcase(name) {
-  const raw = localStorage.getItem(showcaseKey(name));
+  const raw = store.get(showcaseKey(name));
   try {
     const v = JSON.parse(raw);
     if (v && typeof v === "object") return v;
@@ -726,7 +728,7 @@ function setShowcase(kind, key) {
   if (key) next[kind] = key; else delete next[kind];
   state.showcase = next;
   const k = showcaseKey(storeName(state.name));
-  if (Object.keys(next).length) localStorage.setItem(k, JSON.stringify(next)); else localStorage.removeItem(k);
+  if (Object.keys(next).length) store.set(k, JSON.stringify(next)); else store.remove(k);
   renderSummary();
   renderTabs();
   if ($("#showcasedlg").open) renderShowcasePicker();
@@ -834,7 +836,7 @@ function sampleTypeHTML() {
 /** Switch the sample to another account type (goals and settings stay as they are). */
 function setSampleType(id) {
   state.sampleType = sampleAccount(id).id;
-  localStorage.setItem("tm.sampleType", state.sampleType);
+  store.set("tm.sampleType", state.sampleType);
   return load(SAMPLE);
 }
 
@@ -1723,7 +1725,7 @@ document.querySelector(".seg").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-style]");
   if (!b || isReadOnly()) return;
   state.style = b.dataset.style;
-  localStorage.setItem("tm.style", state.style);
+  store.set("tm.style", state.style);
   renderControls();
   renderCards(true);
 });
@@ -1733,7 +1735,7 @@ $("#chips").addEventListener("click", (e) => {
   if (!b || isReadOnly()) return;
   const k = b.dataset.cat;
   if (state.cats.has(k)) { if (state.cats.size > 1) state.cats.delete(k); } else state.cats.add(k);
-  localStorage.setItem("tm.off", JSON.stringify(Object.keys(CATEGORIES).filter((c) => !state.cats.has(c))));
+  store.set("tm.off", JSON.stringify(Object.keys(CATEGORIES).filter((c) => !state.cats.has(c))));
   renderControls();
   renderCards(true);
 });
@@ -1852,14 +1854,14 @@ $("#optins").addEventListener("click", (e) => {
   const b = e.target.closest("[data-content]");
   if (!b || isReadOnly()) return;
   state.content[b.dataset.content] = !state.content[b.dataset.content];
-  localStorage.setItem("tm.content", JSON.stringify(state.content));
+  store.set("tm.content", JSON.stringify(state.content));
   state.excluded.clear();
   renderControls();
   renderCards(true);
 });
 $("#fastest").addEventListener("click", () => {
   state.fastest = !state.fastest;
-  localStorage.setItem("tm.fastest", state.fastest ? "1" : "0");
+  store.set("tm.fastest", state.fastest ? "1" : "0");
   state.excluded.clear();
   renderControls();
   renderCards(true);
@@ -1999,7 +2001,7 @@ function renderPlan() {
 // when pinned (for "4 of 19 steps done"). Steps are worked out again on every render, so finished
 // ones drop off by themselves and new requirements show up.
 const routeKey = (name) => `tm.route:${keyOf(name)}`;
-const loadRoute = (name) => JSON.parse(localStorage.getItem(routeKey(name)) || "null");
+const loadRoute = (name) => store.json(routeKey(name), null);
 const sameIds = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 const ROUTE_SHOWN = 4;
 
@@ -2007,8 +2009,8 @@ function saveRoute(route) {
   if (isReadOnly()) return;
   state.route = route;
   // Per sample account too, like marks and hidden suggestions (storeName).
-  if (route) localStorage.setItem(routeKey(storeName(state.name)), JSON.stringify(route));
-  else localStorage.removeItem(routeKey(storeName(state.name)));
+  if (route) store.set(routeKey(storeName(state.name)), JSON.stringify(route));
+  else store.remove(routeKey(storeName(state.name)));
   schedulePicks(); // the RuneLite panel shows the pinned route too
 }
 
@@ -2465,7 +2467,7 @@ $("#goals").addEventListener("click", (e) => {
 $("#goals").addEventListener("toggle", (e) => {
   if (!e.target.matches?.("details[data-goalgroup=ca]")) return;
   state.caGoalsOpen = e.target.open;
-  localStorage.setItem("tm.caGoalsOpen", state.caGoalsOpen ? "1" : "0");
+  store.set("tm.caGoalsOpen", state.caGoalsOpen ? "1" : "0");
 }, true);
 $("#goals").addEventListener("change", (e) => {
   const c = e.target.closest("[data-check]");
@@ -2506,7 +2508,7 @@ $("#tabbody").addEventListener("change", (e) => {
   if (which === "boss") state.caBoss = f.value;
   else {
     state.caHideDone = f.checked;
-    localStorage.setItem("tm.caHideDone", f.checked ? "1" : "0");
+    store.set("tm.caHideDone", f.checked ? "1" : "0");
   }
   renderTabs();
   $(`#tabbody [data-ca-filter="${which}"]`)?.focus();
@@ -2597,7 +2599,7 @@ $("#summary").addEventListener("click", async (e) => {
   if (open && !isReadOnly()) return openShowcase(open.dataset.showcaseOpen);
   if (!e.target.closest("#manualbtn")) return;
   state.manualMode = !state.manualMode;
-  localStorage.setItem("tm.manualMode", state.manualMode ? "1" : "0");
+  store.set("tm.manualMode", state.manualMode ? "1" : "0");
   renderAll();
 });
 $("#summary").addEventListener("change", (e) => {
@@ -2751,7 +2753,7 @@ function setupImport() {
     if (synced) links.remove(state.source.id);
     else local.forget(state.name);
     state.source = null;
-    localStorage.removeItem("tm.last");
+    store.remove("tm.last");
     $("#importdlg").close();
     $("#name").value = "";
     goHome();
@@ -2781,7 +2783,7 @@ function setupImport() {
   if (h.id) return load(null, h);
   const sample = h.name ? sampleFromHash(h.name) : null;
   if (sample) return setSampleType(sample);
-  const last = h.name || localStorage.getItem("tm.last");
+  const last = h.name || store.get("tm.last");
   if (last) {
     $("#name").value = last;
     // Profiles this browser already has (pasted or linked) open straight away.

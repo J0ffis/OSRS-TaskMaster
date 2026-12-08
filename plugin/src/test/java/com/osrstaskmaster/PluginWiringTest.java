@@ -1,12 +1,14 @@
 package com.osrstaskmaster;
 
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 
 import com.google.gson.Gson;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.Stage;
 import com.google.inject.name.Names;
+import java.lang.reflect.Proxy;
 import java.util.concurrent.ScheduledExecutorService;
 import net.runelite.api.Client;
 import net.runelite.client.callback.ClientThread;
@@ -49,6 +51,18 @@ public class PluginWiringTest
 		{
 			assertNotNull(ours.getSimpleName(), injector.getBinding(ours));
 		}
+	}
+
+	/**
+	 * The plugin registers the pop-up overlay with RuneLite while CompletionAlerts queues pop-ups
+	 * into it: two instances would mean pop-ups never show.
+	 */
+	@Test
+	public void theCompletionOverlayIsShared()
+	{
+		Injector injector = Guice.createInjector(binder -> binder.bind(Client.class).toInstance(
+			(Client) Proxy.newProxyInstance(Client.class.getClassLoader(), new Class<?>[]{Client.class}, (p, m, a) -> null)));
+		assertSame(injector.getInstance(CompletionOverlay.class), injector.getInstance(CompletionOverlay.class));
 	}
 
 	@SuppressWarnings("unchecked")
