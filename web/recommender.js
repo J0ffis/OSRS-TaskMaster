@@ -1934,6 +1934,16 @@ const generateAll = memoBySnap((snap) => {
   ];
 });
 
+/**
+ * Which opt-in content each generated suggestion belongs to, and what still locks it. Both depend
+ * only on the snapshot (not on goals or filters), so they're worked out once per snapshot, in step
+ * with generateAll's list, instead of on every shuffle and filter change.
+ */
+const classifyAll = memoBySnap((snap) => {
+  const a = analyse(snap);
+  return generateAll(snap).map((c) => ({ tag: contentTag(c, snap), lock: lockOf(c, a) }));
+});
+
 function evaluate(snap, goals, opts) {
   const a = analyse(snap);
   const style = opts.style; // quick | balanced | long; omit for every tier
@@ -1945,12 +1955,12 @@ function evaluate(snap, goals, opts) {
   const locks = new Map();
   // Copies, because scoring below adds goal reasons to `why`.
   const generated = generateAll(snap).map((c) => ({ ...c, why: [...c.why] }));
-  let list = generated.filter((c) => {
-    const tag = contentTag(c, snap);
+  const classes = classifyAll(snap);
+  let list = generated.filter((c, i) => {
+    const { tag, lock } = classes[i];
     if (tag && !content[tag]) return false;
     // Flag Wilderness content so the card can warn about PvP risk.
     if (tag === "wilderness") c.wilderness = true;
-    const lock = lockOf(c, a);
     if (lock) {
       const entry = locks.get(lock.content) ?? { ...lock, hidden: 0 };
       entry.hidden++;

@@ -35,6 +35,12 @@ final class LiveProgress
 
 	private final JsonObject profile;
 	private final Map<String, Map<String, Object>> goalsById = new HashMap<>();
+	// Looked up often (every watched suggestion on each check, every row on each redraw) and
+	// the profile never changes, so each is worked out once, when first needed (the panel reads
+	// them on the Swing thread, the alerts on the client thread: hence volatile / synchronized).
+	private volatile Set<Integer> obtainedIds;
+	private volatile Set<Integer> petIds;
+	private Map<String, Boolean> ownedByName;
 
 	LiveProgress(JsonObject profile, List<Map<String, Object>> goals)
 	{
@@ -93,7 +99,58 @@ final class LiveProgress
 		{
 			return isDone(key.substring("iron:".length()));
 		}
+		// Log items and pets: the same answer as PickProgress, from the index instead of a scan.
+		if (key.startsWith("clog:") || key.startsWith("pet:"))
+		{
+			try
+			{
+				return obtainedIds().contains(Integer.parseInt(key.substring(key.indexOf(':') + 1)));
+			}
+			catch (RuntimeException ex)
+			{
+				return false;
+			}
+		}
 		return PickProgress.isDone(key, profile);
+	}
+
+	/** Every collection log item id the profile shows as obtained (its item list, or a page slot with a quantity). */
+	private Set<Integer> obtainedIds()
+	{
+		if (obtainedIds == null)
+		{
+			Set<Integer> ids = new HashSet<>();
+			JsonObject log = PickProgress.obj(profile, "collectionLog");
+			JsonObject items = PickProgress.obj(log, "items");
+			if (items != null)
+			{
+				for (String id : items.keySet())
+				{
+					if (items.get(id).getAsInt() > 0)
+					{
+						ids.add(Integer.valueOf(id));
+					}
+				}
+			}
+			JsonObject pages = PickProgress.obj(log, "pages");
+			if (pages != null)
+			{
+				for (String name : pages.keySet())
+				{
+					JsonArray list = pages.getAsJsonObject(name).getAsJsonArray("items");
+					for (JsonElement e : list == null ? new JsonArray() : list)
+					{
+						JsonObject o = e.getAsJsonObject();
+						if (o.has("quantity") && o.get("quantity").getAsInt() > 0)
+						{
+							ids.add(o.get("id").getAsInt());
+						}
+					}
+				}
+			}
+			obtainedIds = ids;
+		}
+		return obtainedIds;
 	}
 
 	/**
@@ -550,17 +607,20 @@ final class LiveProgress
 	/** Pets, from the "All Pets" page (as the website's petInfo). */
 	private Set<Integer> petIds()
 	{
-		JsonArray all = pageItems("All Pets");
-		if (all == null)
+		if (petIds == null)
 		{
-			return Collections.emptySet();
+			JsonArray all = pageItems("All Pets");
+			Set<Integer> ids = new HashSet<>();
+			if (all != null)
+			{
+				for (JsonElement e : all)
+				{
+					ids.add(e.getAsJsonObject().get("id").getAsInt());
+				}
+			}
+			petIds = ids;
 		}
-		Set<Integer> ids = new HashSet<>();
-		for (JsonElement e : all)
-		{
-			ids.add(e.getAsJsonObject().get("id").getAsInt());
-		}
-		return ids;
+		return petIds;
 	}
 
 	private boolean owned(String name)
@@ -569,7 +629,21 @@ final class LiveProgress
 	}
 
 	/** Whether a collection log item (by name, any page) is logged; null when it's not in the log. */
-	private Boolean ownedOrNull(String name)
+	private synchronized Boolean ownedOrNull(String name)
+	{
+		if (ownedByName == null)
+		{
+			ownedByName = new HashMap<>();
+		}
+		String key = name.toLowerCase(java.util.Locale.ROOT);
+		if (!ownedByName.containsKey(key))
+		{
+			ownedByName.put(key, scanOwned(name));
+		}
+		return ownedByName.get(key);
+	}
+
+	private Boolean scanOwned(String name)
 	{
 		JsonObject pages = PickProgress.obj(PickProgress.obj(profile, "collectionLog"), "pages");
 		if (pages == null)
