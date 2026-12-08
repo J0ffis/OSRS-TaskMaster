@@ -48,11 +48,30 @@ class CollectionLog
 	/** The page whose kill counts to read again next tick, if they weren't drawn yet. */
 	private String clogRetryTitle;
 	private Map<String, ProgressStore.Page> clogLayoutCache;
+	/** Item names by id: the profile is built often and the log has about 1,700 slots. */
+	private final Map<Integer, String> itemNames = new java.util.HashMap<>();
 
 	/** Forget the page waiting for a second look (the plugin is stopping). */
 	void reset()
 	{
 		clogRetryTitle = null;
+		itemNames.clear();
+	}
+
+	/** An item's name, or null when the game has none for it. */
+	private String itemName(int id)
+	{
+		String name = itemNames.get(id);
+		if (name == null)
+		{
+			ItemComposition c = itemManager.getItemComposition(id);
+			name = c == null ? null : c.getName();
+			if (name != null)
+			{
+				itemNames.put(id, name);
+			}
+		}
+		return name;
 	}
 
 	/** One obtained item from the collection log search. True when it was remembered. */
@@ -273,10 +292,10 @@ class CollectionLog
 		{
 			if (qty > 0 && !layoutIds.contains(id))
 			{
-				ItemComposition c = itemManager.getItemComposition(id);
-				if (c != null)
+				String known = itemName(id);
+				if (known != null)
 				{
-					unmatchedByName.merge(c.getName().toLowerCase(), qty, Math::max);
+					unmatchedByName.merge(known.toLowerCase(), qty, Math::max);
 				}
 			}
 		});
@@ -291,8 +310,8 @@ class CollectionLog
 			{
 				Map<String, Object> it = new LinkedHashMap<>();
 				it.put("id", id);
-				ItemComposition comp = itemManager.getItemComposition(id);
-				String name = comp == null ? String.valueOf(id) : comp.getName();
+				String known = itemName(id);
+				String name = known == null ? String.valueOf(id) : known;
 				it.put("name", name);
 				int qty = store.clogItems.getOrDefault(id, 0);
 				if (qty <= 0)

@@ -214,14 +214,14 @@ async function rotate(request, env) {
 
 async function readById(env, id) {
   if (!ID_RE.test(id)) throw new HttpError(404, "No profile here");
-  const row = await env.DB.prepare("SELECT * FROM profiles WHERE id = ?").bind(id).first();
+  const row = await env.DB.prepare("SELECT id, public, updated_at, profile, goals, picks_at FROM profiles WHERE id = ?").bind(id).first();
   if (!row) throw new HttpError(404, "No profile here");
   return profileResponse(row);
 }
 
 async function readPublic(env, name) {
   if (!/^[A-Za-z0-9 _-]{1,12}$/.test(name)) throw new HttpError(404, "No public profile with that name");
-  const row = await env.DB.prepare("SELECT * FROM profiles WHERE name_key = ? AND public = 1 ORDER BY updated_at DESC LIMIT 1")
+  const row = await env.DB.prepare("SELECT id, public, updated_at, profile, goals, picks_at FROM profiles WHERE name_key = ? AND public = 1 ORDER BY updated_at DESC LIMIT 1")
     .bind(normName(name)).first();
   if (!row) throw new HttpError(404, "No public profile with that name");
   return profileResponse(row);
@@ -414,16 +414,18 @@ async function readPicks(env, id) {
 }
 
 function profileResponse(row) {
-  return json({
+  const rest = JSON.stringify({
     id: row.id,
     public: row.public === 1,
     updatedAt: row.updated_at,
-    profile: JSON.parse(row.profile),
     goals: JSON.parse(row.goals || "[]"),
     // When the website last saved picks for this profile (null: none yet, e.g. after Delete my
     // uploaded data or on a fresh database), so a browser that sent the same list before sends it again.
     picksAt: row.picks_at ?? null,
-  }, 200);
+  });
+  // The stored profile is already JSON (up to 1.5 MB): it goes into the reply as it is, not parsed
+  // and written out again, which would cost CPU on every read.
+  return jsonText(`${rest.slice(0, -1)},"profile":${row.profile}}`, 200);
 }
 
 /**
@@ -493,7 +495,7 @@ async function readBody(request, limit) {
   return text;
 }
 
-/** Same derivation as the plugin (TaskMasterPlugin.deriveId / deriveEditToken). */
+/** Same derivation as the plugin (UploadKeys.deriveId / deriveEditToken). */
 export async function deriveIds(key) {
   const id = (await sha256B64url("tm-id:" + key)).slice(0, 22);
   const editToken = (await sha256B64url("tm-edit:" + key)).slice(0, 32);
@@ -540,7 +542,12 @@ function corsHeaders(request, env) {
 }
 
 function json(data, status = 200, extra = {}) {
-  return new Response(JSON.stringify(data), {
+  return jsonText(JSON.stringify(data), status, extra);
+}
+
+/** A reply whose JSON text is already made. */
+function jsonText(text, status = 200, extra = {}) {
+  return new Response(text, {
     status,
     headers: { "Content-Type": "application/json; charset=utf-8", ...extra },
   });

@@ -76,8 +76,14 @@ public class TaskMasterPlugin extends Plugin
 	private final SlayerTaskWatch slayerWatch = new SlayerTaskWatch();
 	/** Your pace per boss and Slayer task (totals in ProgressStore). */
 	private final KillPace pace = new KillPace();
-	/** Slayer kills timed since the store was last saved: saved when leaving the world, not per kill. */
-	private boolean paceUnsaved;
+	/**
+	 * Kill counts and Slayer kills noted since the store was last saved. Saving writes the whole
+	 * store (the collection log pages too), so it waits: at most once a minute, and when leaving
+	 * the world or stopping.
+	 */
+	private boolean storeUnsaved;
+	private long storeSavedAt;
+	private static final long STORE_SAVE_EVERY_MS = 60_000L;
 
 	private TaskMasterPanel panel;
 	private NavigationButton navButton;
@@ -185,12 +191,13 @@ public class TaskMasterPlugin extends Plugin
 		}
 	}
 
-	/** Slayer kills timed since the last save: save them now. Client thread. */
+	/** Whatever was noted since the last save: save it now. Client thread. */
 	private void savePace()
 	{
-		if (paceUnsaved)
+		if (storeUnsaved)
 		{
-			paceUnsaved = false;
+			storeUnsaved = false;
+			storeSavedAt = System.currentTimeMillis();
 			store.save();
 		}
 	}
@@ -213,6 +220,10 @@ public class TaskMasterPlugin extends Plugin
 	@Subscribe
 	public void onGameTick(GameTick t)
 	{
+		if (storeUnsaved && System.currentTimeMillis() - storeSavedAt >= STORE_SAVE_EVERY_MS)
+		{
+			savePace();
+		}
 		if (reader.settle.tick())
 		{
 			onSettled();
@@ -298,8 +309,7 @@ public class TaskMasterPlugin extends Plugin
 			ClogKillCounts.merge(store.killCounts, kc.getKey(), kc.getValue());
 			// A chat message comes as the kill happens, so it times your pace too.
 			pace.killCount(store.bossPace, kc.getKey(), kc.getValue(), System.currentTimeMillis());
-			paceUnsaved = false;
-			store.save();
+			storeUnsaved = true;
 			upload.changed();
 		}
 		else if (msg.startsWith("New item added to your collection log:"))
@@ -330,7 +340,7 @@ public class TaskMasterPlugin extends Plugin
 		if (reader.settle.settled() && varp == VarPlayerID.SLAYER_COUNT
 			&& pace.slayerCount(store.slayerPace, collector.currentSlayerTaskName(), e.getValue(), System.currentTimeMillis()))
 		{
-			paceUnsaved = true;
+			storeUnsaved = true;
 		}
 		int varbit = e.getVarbitId();
 		if (varbit == VarbitID.SLAYER_TASKS_COMPLETED || varbit == VarbitID.SLAYER_WILDERNESS_TASKS_COMPLETED)

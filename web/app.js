@@ -355,7 +355,9 @@ async function publishPicks() {
   // one the service holds. (It may hold none: Delete my uploaded data, or a fresh database, keeps
   // the same id but drops the picks; another browser may have saved since.)
   const sentKey = `tm.picksSent:${state.source.id}`;
-  const sig = `${body.length}:${[...body].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7)}`;
+  let hash = 7;
+  for (let i = 0; i < body.length; i++) hash = (hash * 31 + body.charCodeAt(i)) | 0;
+  const sig = `${body.length}:${hash}`;
   if (state.source.picksAt && localStorage.getItem(sentKey) === `${sig}@${state.source.picksAt}`) return;
   try {
     const r = await syncApi(`/v1/picks/${encodeURIComponent(state.source.id)}`, {
