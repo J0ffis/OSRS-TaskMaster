@@ -154,6 +154,24 @@ test("bad uploads are refused", async () => {
   assert.equal((await api("PUT", "/v1/profile", { key: newKey(), body: { profile: big } })).status, 413, "too large");
 });
 
+test("a body sent in chunks with no Content-Length is refused once it passes the limit", async () => {
+  const chunk = new TextEncoder().encode("a".repeat(100_000));
+  let sent = 0;
+  const body = new ReadableStream({ pull(controller) { if (sent++ < 30) controller.enqueue(chunk); else controller.close(); } });
+  const r = await fetch(BASE + "/v1/profile", {
+    method: "PUT", headers: { Authorization: `Bearer ${newKey()}`, "Content-Type": "application/json" }, body, duplex: "half",
+  });
+  assert.equal(r.status, 413, "3 MB in chunks is too large");
+  await r.arrayBuffer();
+});
+
+test("two uploads at the same moment: one lands, the other is told to wait", async () => {
+  const key = newKey(), name = uniq();
+  const send = () => api("PUT", "/v1/profile", { key, body: { profile: profile(name) } });
+  const statuses = (await Promise.all([send(), send(), send()])).map((r) => r.status).sort();
+  assert.deepEqual(statuses, [200, 429, 429]);
+});
+
 const pick = (id, extra = {}) => ({ id, title: `Do ${id}`, detail: "Because", category: "clog", progress: 0.5, icon: { item: 4151 }, ...extra });
 
 test("picks: the owner's website saves them, anyone with the id reads them", async () => {

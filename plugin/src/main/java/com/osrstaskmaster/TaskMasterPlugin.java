@@ -96,8 +96,6 @@ public class TaskMasterPlugin extends Plugin
 		return configManager.getConfig(TaskMasterConfig.class);
 	}
 
-	@Inject private ConfigManager configManager;
-
 	@Override
 	protected void startUp()
 	{

@@ -3,6 +3,8 @@ package com.osrstaskmaster;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import java.io.IOException;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
@@ -171,10 +173,12 @@ class UploadService
 		inFlight = false;
 	}
 
+	private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
+
 	/** The time of day for status lines such as "Uploaded at 14:05". */
 	static String now()
 	{
-		return new java.text.SimpleDateFormat("HH:mm").format(new java.util.Date());
+		return LocalTime.now().format(CLOCK);
 	}
 
 	/**

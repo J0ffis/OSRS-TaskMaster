@@ -9,9 +9,13 @@ import java.awt.Insets;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import javax.swing.BorderFactory;
@@ -120,7 +124,7 @@ class TaskMasterPanel extends PluginPanel
 
 	// "Your next grinds": the website's picks.
 	private final JPanel picksSection = new JPanel();
-	private final JComboBox<String> tierBox = new JComboBox<>(java.util.Arrays.copyOf(TIER_LABELS, Picks.CLOG));
+	private final JComboBox<String> tierBox = new JComboBox<>(Arrays.copyOf(TIER_LABELS, Picks.CLOG));
 	private final JPanel picksList = new JPanel();
 	private final JLabel picksNote = new JLabel();
 	private Picks picks;
@@ -343,7 +347,7 @@ class TaskMasterPanel extends PluginPanel
 			// drops the "Goal ✓" marks: the website made it knowing those goals.
 			if (picks == null || picksAt != this.picksAt)
 			{
-				java.util.Arrays.fill(page, 0);
+				Arrays.fill(page, 0);
 				goalPicks.clear();
 			}
 			this.picks = picks;
@@ -423,7 +427,7 @@ class TaskMasterPanel extends PluginPanel
 			routeSection.setVisible(false);
 			return;
 		}
-		List<Picks.Step> open = new java.util.ArrayList<>();
+		List<Picks.Step> open = new ArrayList<>();
 		for (Picks.Step s : r.steps())
 		{
 			if (!live.isDone(s))
@@ -458,7 +462,7 @@ class TaskMasterPanel extends PluginPanel
 	/** The sub-line under a route step: its time, which goals it's for, anything else it needs. */
 	static String stepDetail(Picks.Step s, boolean showFor)
 	{
-		List<String> parts = new java.util.ArrayList<>();
+		List<String> parts = new ArrayList<>();
 		if (s.goal)
 		{
 			parts.add("Finishes a goal");
@@ -549,7 +553,7 @@ class TaskMasterPanel extends PluginPanel
 		else
 		{
 			List<Picks.Pick> all = picks.tier(Picks.TIERS[tier]);
-			List<Picks.Pick> open = new java.util.ArrayList<>();
+			List<Picks.Pick> open = new ArrayList<>();
 			for (Picks.Pick p : all)
 			{
 				if (!live.isDone(p))
@@ -788,7 +792,7 @@ class TaskMasterPanel extends PluginPanel
 	}
 
 	/** Suggestions made into goals from this panel; their rows say so until the list changes. */
-	private final java.util.Set<String> goalPicks = new java.util.HashSet<>();
+	private final Set<String> goalPicks = new HashSet<>();
 
 	/** A suggestion was added to your goals (or already was one). */
 	void goalAdded(String pickId)

@@ -3,6 +3,8 @@ package com.osrstaskmaster;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -288,14 +290,7 @@ class AccountActions
 		String link = site + "#id=" + UploadKeys.deriveId(key) + "&edit=" + UploadKeys.deriveEditToken(key);
 		if (pickId != null)
 		{
-			try
-			{
-				link += "&focus=" + java.net.URLEncoder.encode(pickId, "UTF-8").replace("+", "%20");
-			}
-			catch (java.io.UnsupportedEncodingException e)
-			{
-				throw new IllegalStateException(e);
-			}
+			link += "&focus=" + URLEncoder.encode(pickId, StandardCharsets.UTF_8).replace("+", "%20");
 		}
 		LinkBrowser.browse(link);
 	}

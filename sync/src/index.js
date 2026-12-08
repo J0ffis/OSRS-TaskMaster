@@ -150,8 +150,7 @@ async function upload(request, env) {
   // (A dropped one used to leave an older profile here while the plugin said "Uploaded", and a
   // "Show my profile publicly" switched on right after another upload never took effect.)
   if (existing && now - existing.updated_at < MIN_UPLOAD_GAP_MS) {
-    const wait = Math.max(1, Math.ceil((MIN_UPLOAD_GAP_MS - (now - existing.updated_at)) / 1000));
-    return json({ error: "Uploaded less than 30 seconds ago. Send it again shortly.", retryAfter: wait }, 429, { "Retry-After": String(wait) });
+    return tooSoon(Math.max(1, Math.ceil((MIN_UPLOAD_GAP_MS - (now - existing.updated_at)) / 1000)));
   }
 
   // Public names: one account per name. Another account can take a name only once the
@@ -175,15 +174,23 @@ async function upload(request, env) {
     if (isPublic && stmts.length) await env.DB.batch(stmts);
   }
 
-  await env.DB.prepare(
+  // The gap is checked again inside the write (the WHERE below), so two uploads that both passed
+  // the read above can't both go through: the second changes no row and is refused like the first.
+  const written = await env.DB.prepare(
     `INSERT INTO profiles (id, edit_hash, account_tag, name, name_key, public, profile, goals, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)
      ON CONFLICT(id) DO UPDATE SET edit_hash = excluded.edit_hash, account_tag = COALESCE(excluded.account_tag, profiles.account_tag),
        name = excluded.name, name_key = excluded.name_key, public = excluded.public, profile = excluded.profile,
-       updated_at = excluded.updated_at`,
-  ).bind(id, editHash, accountTag, name, nameKey, isPublic ? 1 : 0, profileJson, now, now).run();
+       updated_at = excluded.updated_at
+     WHERE profiles.updated_at <= ?`,
+  ).bind(id, editHash, accountTag, name, nameKey, isPublic ? 1 : 0, profileJson, now, now, now - MIN_UPLOAD_GAP_MS).run();
+  if ((written.meta?.changes ?? 0) === 0) return tooSoon(Math.ceil(MIN_UPLOAD_GAP_MS / 1000));
 
   return json({ ok: true, id, public: isPublic, note: publicNote }, 200);
+}
+
+function tooSoon(wait) {
+  return json({ error: "Uploaded less than 30 seconds ago. Send it again shortly.", retryAfter: wait }, 429, { "Retry-After": String(wait) });
 }
 
 async function remove(request, env) {
@@ -502,12 +509,28 @@ function bearer(request) {
   return m[1];
 }
 
+/** The body as text, refusing (413) once it passes `limit` bytes, even with no Content-Length (chunked). */
 async function readBody(request, limit) {
   const len = Number(request.headers.get("Content-Length") ?? 0);
   if (len > limit) throw new HttpError(413, "Too large");
-  const text = await request.text();
-  if (text.length > limit) throw new HttpError(413, "Too large");
-  return text;
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel().catch(() => {});
+      throw new HttpError(413, "Too large");
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(total);
+  let at = 0;
+  for (const part of chunks) { all.set(part, at); at += part.byteLength; }
+  return new TextDecoder().decode(all);
 }
 
 /** Same derivation as the plugin (UploadKeys.deriveId / deriveEditToken). */

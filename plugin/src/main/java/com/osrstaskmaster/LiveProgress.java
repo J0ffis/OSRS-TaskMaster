@@ -3,12 +3,14 @@ package com.osrstaskmaster;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -635,7 +637,7 @@ final class LiveProgress
 		{
 			ownedByName = new HashMap<>();
 		}
-		String key = name.toLowerCase(java.util.Locale.ROOT);
+		String key = name.toLowerCase(Locale.ROOT);
 		if (!ownedByName.containsKey(key))
 		{
 			ownedByName.put(key, scanOwned(name));
@@ -712,18 +714,18 @@ final class LiveProgress
 		}
 		if (n >= 1_000_000_000L)
 		{
-			return trim(String.format(java.util.Locale.ROOT, n >= 10_000_000_000L ? "%.0f" : "%.2f", n / 1e9)) + "B";
+			return trim(String.format(Locale.ROOT, n >= 10_000_000_000L ? "%.0f" : "%.2f", n / 1e9)) + "B";
 		}
 		if (n >= 1_000_000L)
 		{
-			String s = String.format(java.util.Locale.ROOT, n >= 100_000_000L ? "%.0f" : "%.1f", n / 1e6);
+			String s = String.format(Locale.ROOT, n >= 100_000_000L ? "%.0f" : "%.1f", n / 1e6);
 			return (s.endsWith(".0") ? s.substring(0, s.length() - 2) : s) + "M";
 		}
 		if (n >= 10_000L)
 		{
 			return Math.round(n / 1e3) + "K";
 		}
-		return java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(n);
+		return NumberFormat.getIntegerInstance(Locale.US).format(n);
 	}
 
 	/** "1.50" -> "1.5", "2.00" -> "2" (the website's replace(/\.?0+$/, "")). */
