@@ -95,8 +95,8 @@ public interface TaskMasterConfig extends Config
 		keyName = "autoUpload",
 		name = "Automatic upload",
 		description = "Upload your profile to the OSRS TaskMaster server, so the website always shows your latest"
-			+ " progress without copying and pasting. This sends your levels, quests, diaries, combat achievements"
-			+ " and collection log (never your bank or gear). Off unless you switch it on."
+			+ " progress without copying and pasting. This sends your levels, quests, diaries, combat achievements,"
+			+ " collection log, kill counts, Slayer tasks and kill pace (never your bank or gear). Off unless you switch it on."
 			+ (UPLOAD_LIVE ? "" : " Not live yet: to try it, use Local-TaskMaster Testing.bat, which doesn't need this setting."),
 		section = uploadSection,
 		position = 11
