@@ -90,7 +90,7 @@ async function route(request, env) {
   if (path === "/v1/profile" && m === "DELETE") return remove(request, env);
   if (path === "/v1/profile/rotate" && m === "POST") return rotate(request, env);
   let p;
-  if ((p = path.match(/^\/v1\/profile\/([^/]+)$/)) && m === "GET") return readById(env, p[1]);
+  if ((p = path.match(/^\/v1\/profile\/([^/]+)$/)) && m === "GET") return readById(request, env, p[1]);
   if ((p = path.match(/^\/v1\/public\/([^/]+)$/)) && m === "GET") return readPublic(env, decodeName(p[1]));
   if ((p = path.match(/^\/v1\/goals\/([^/]+)$/)) && m === "PUT") return saveGoals(request, env, p[1]);
   if ((p = path.match(/^\/v1\/goals\/([^/]+)$/)) && m === "POST") return addGoal(request, env, p[1]);
@@ -215,11 +215,16 @@ async function rotate(request, env) {
   return json({ ok: true, id: to.id }, 200);
 }
 
-async function readById(env, id) {
+async function readById(request, env, id) {
   if (!ID_RE.test(id)) throw new HttpError(404, "No profile here");
-  const row = await env.DB.prepare("SELECT id, public, updated_at, profile, goals, picks_at FROM profiles WHERE id = ?").bind(id).first();
+  const row = await env.DB.prepare("SELECT id, public, updated_at, profile, goals, picks_at, edit_hash FROM profiles WHERE id = ?").bind(id).first();
   if (!row) throw new HttpError(404, "No profile here");
-  return profileResponse(row);
+  // The owner's own page sends the edit token and gets everything. Anyone else (a share link, a
+  // public profile) gets the profile without the times of each finished Slayer task, which would
+  // show when the player is online.
+  const token = request.headers.get("X-Edit-Token") ?? "";
+  const owner = !!token && await timingSafeEqualHex(await sha256Hex(token), row.edit_hash);
+  return profileResponse(row, owner);
 }
 
 async function readPublic(env, name) {
@@ -416,7 +421,14 @@ async function readPicks(env, id) {
   return json({ picks, picksAt: row.picks_at ?? null, uploadedAt: row.updated_at, goals: JSON.parse(row.goals || "[]") }, 200);
 }
 
-function profileResponse(row) {
+/** Parts of a profile only its owner is shown: when each Slayer task was finished. */
+function forVisitors(profileJson) {
+  const profile = JSON.parse(profileJson);
+  if (profile?.slayer && typeof profile.slayer === "object") delete profile.slayer.finished;
+  return JSON.stringify(profile);
+}
+
+function profileResponse(row, owner = false) {
   const rest = JSON.stringify({
     id: row.id,
     public: row.public === 1,
@@ -426,9 +438,9 @@ function profileResponse(row) {
     // uploaded data or on a fresh database), so a browser that sent the same list before sends it again.
     picksAt: row.picks_at ?? null,
   });
-  // The stored profile is already JSON (up to 1.5 MB): it goes into the reply as it is, not parsed
-  // and written out again, which would cost CPU on every read.
-  return jsonText(`${rest.slice(0, -1)},"profile":${row.profile}}`, 200);
+  // The stored profile is already JSON (up to 1.5 MB): for the owner it goes into the reply as it
+  // is, not parsed and written out again, which would cost CPU on every read.
+  return jsonText(`${rest.slice(0, -1)},"profile":${owner ? row.profile : forVisitors(row.profile)}}`, 200);
 }
 
 /**

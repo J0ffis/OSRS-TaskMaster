@@ -12,7 +12,9 @@ export const BEACON_SRC = "https://static.cloudflareinsights.com/beacon.min.js";
 
 export function beaconFor({ token, local, hash, dnt, gpc }) {
   if (!token || local || hash || dnt || gpc) return null;
-  return { src: BEACON_SRC, data: JSON.stringify({ token }) };
+  // spa: false, so Cloudflare counts the page load only and never reports later address changes
+  // (opening a profile changes the #address without a reload).
+  return { src: BEACON_SRC, data: JSON.stringify({ token, spa: false }) };
 }
 
 if (typeof document !== "undefined") {

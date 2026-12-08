@@ -31,3 +31,9 @@ period = 60
 binding = "DB"
 database_name = "taskmaster"
 database_id = "c80fd5c6-6938-4cc4-ab8e-667fe5d0e724"
+
+# Cloudflare's Workers Logs would keep request details (the profile id is in the address of most
+# requests). This service logs nothing on purpose, so it is switched off here rather than left to
+# the dashboard default.
+[observability]
+enabled = false

@@ -127,7 +127,7 @@ test("site: the owner's usage page has the same Content-Security-Policy as the m
 test("analytics: the visit counter loads only with a token, on the live bare start page, with no Do Not Track", async () => {
   const { beaconFor, BEACON_SRC } = await import("../web/analytics.js");
   const ok = { token: "abc123", local: false, hash: "", dnt: false, gpc: false };
-  assert.deepEqual(beaconFor(ok), { src: BEACON_SRC, data: '{"token":"abc123"}' });
+  assert.deepEqual(beaconFor(ok), { src: BEACON_SRC, data: '{"token":"abc123","spa":false}' });
   for (const off of [{ token: "" }, { local: true }, { hash: "#id=AAAAAAAAAAAAAAAAAAAAAA" }, { hash: "#Joffis" }, { dnt: true }, { gpc: true }]) {
     assert.equal(beaconFor({ ...ok, ...off }), null, JSON.stringify(off));
   }
