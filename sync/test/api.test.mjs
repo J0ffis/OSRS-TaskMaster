@@ -46,6 +46,20 @@ test("your pace: the profile's pace section (totals only) is kept as uploaded", 
   assert.deepEqual((await api("GET", `/v1/profile/${id}`)).data.profile.pace, pace);
 });
 
+test("the world an older plugin sent is never stored or served", async () => {
+  const key = newKey(), { id } = await ids(key);
+  const name = uniq();
+  const p = profile(name);
+  p.player.world = 337;
+  assert.equal((await api("PUT", "/v1/profile", { key, body: { profile: p, public: true, account: "acct-" + name } })).status, 200);
+  for (const path of [`/v1/profile/${id}`, `/v1/public/${name}`]) {
+    const got = await api("GET", path);
+    assert.equal(got.status, 200);
+    assert.equal(got.data.profile.player.name, name);
+    assert.equal("world" in got.data.profile.player, false, `${path} has no world`);
+  }
+});
+
 test("private profiles can't be found by name", async () => {
   const key = newKey(), name = uniq();
   await api("PUT", "/v1/profile", { key, body: { profile: profile(name) } });

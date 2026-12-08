@@ -112,7 +112,9 @@ public interface TaskMasterConfig extends Config
 		description = "Let anyone look up your suggestions by your name on the website."
 			+ " Off: only people you give your link to can see it."
 			+ " Names aren't verified: the first account to claim a name keeps it, and a public page"
-			+ " says it is uploaded by a player and unverified. Needs Automatic upload.",
+			+ " says it is uploaded by a player and unverified. Needs Automatic upload."
+			+ " Switching it off hides your name, but anyone who already opened your page keeps their"
+			+ " view-only link: use Reset my links to stop that.",
 		section = uploadSection,
 		position = 12
 	)

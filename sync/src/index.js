@@ -134,6 +134,9 @@ async function upload(request, env) {
   }
   // Wealth was never part of the profile; refuse anything that carries it.
   if ("wealth" in profile) throw new HttpError(400, "Profiles must not contain wealth data");
+  // Older plugin versions also sent the world the player was on. Nothing uses it, and it would show
+  // where they are to anyone with their link, so it is never stored.
+  if (profile.player && typeof profile.player === "object") delete profile.player.world;
   const profileJson = JSON.stringify(profile);
   if (profileJson.length > MAX_PROFILE_BYTES) throw new HttpError(413, "Profile is too large");
 
