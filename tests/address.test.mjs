@@ -3,8 +3,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { addressFor } from "../web/address.js";
+import { pageSource } from "./page-source.mjs";
 
 const sync = (extra = {}) => ({ kind: "sync", id: "GAuhrObIOM_ey0HduG5C37", edit: "SECRETEDITTOKEN", public: false, ...extra });
 
@@ -36,8 +36,8 @@ test("address: pasted profiles and samples are unchanged", () => {
 });
 
 test("address: the page uses it, and a refresh keeps how the profile was opened", () => {
-  const app = readFileSync(new URL("../web/app.js", import.meta.url), "utf8");
-  assert.match(app, /from "\.\/address\.js"/);
+  const app = pageSource();
+  assert.match(app, /from "\.\.\/address\.js"/);
   assert.match(app, /history\.replaceState\(null, "", addressFor\(/);
   // The tab-return refresh opens the profile by id: it must say whether the address was a name.
   assert.match(app, /refresh: true, byName: state\.addressByName/);

@@ -3,8 +3,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { cleanServerText } from "../web/server-text.js";
+import { pageSource } from "./page-source.mjs";
 
 test("server text: markup characters are removed from every string and key, anything else is kept", () => {
   const hostile = {
@@ -27,14 +27,14 @@ test("server text: ordinary profile text, including apostrophes, is unchanged", 
 });
 
 test("server text: every reply from the upload service goes through it", () => {
-  const app = readFileSync(new URL("../web/app.js", import.meta.url), "utf8");
+  const app = pageSource();
   const fn = app.match(/async function syncApi\([\s\S]*?\r?\n}\r?\n/)?.[0] ?? "";
   assert.match(fn, /cleanServerText\(data\)/, "syncApi returns the cleaned reply");
-  assert.match(app, /from "\.\/server-text\.js"/);
+  assert.match(app, /from "\.\.\/server-text\.js"/);
 });
 
 test("server text: the public profile note is only shown to visitors, with a report link", () => {
-  const app = readFileSync(new URL("../web/app.js", import.meta.url), "utf8");
+  const app = pageSource();
   const fn = app.match(/function publicNoteHTML\([\s\S]*?\r?\n}\r?\n/)?.[0] ?? "";
   assert.match(fn, /s\.public/, "only for public profiles");
   assert.match(fn, /isReadOnly\(\)/, "not for the owner's own view");
