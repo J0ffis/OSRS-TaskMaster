@@ -260,6 +260,24 @@ final class LiveProgress
 		return Boolean.TRUE.equals(g.get("done"));
 	}
 
+	/**
+	 * False for a goal that only the website can finish: an item that isn't a collection log slot
+	 * is ticked off by hand, so a tick there must not read as something done in game.
+	 */
+	boolean judgedInGame(String key)
+	{
+		if (profile == null || key == null || !key.startsWith("goal:"))
+		{
+			return true;
+		}
+		Map<String, Object> g = goalsById.get(key.substring("goal:".length()));
+		if (g == null || !"item".equals(g.get("type")))
+		{
+			return true;
+		}
+		return g.get("item") instanceof String && ownedOrNull((String) g.get("item")) != null;
+	}
+
 	// ---- Up-to-date rows --------------------------------------------------------------------
 
 	/**

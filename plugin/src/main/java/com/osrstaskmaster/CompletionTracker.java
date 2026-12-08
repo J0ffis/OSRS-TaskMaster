@@ -120,9 +120,8 @@ final class CompletionTracker
 		{
 			for (Map<String, Object> g : reply.goals)
 			{
-				String key = CompletionKeys.goalKey(g);
-				Object name = g == null ? null : g.get("name");
-				out.add(new Item(key, CompletionKeys.label(key, name instanceof String ? (String) name : null), true));
+				String key = CompletionKeys.watchKey(g);
+				out.add(new Item(key, CompletionKeys.label(key, CompletionKeys.goalName(g)), true));
 			}
 		}
 		if (reply.picks != null)

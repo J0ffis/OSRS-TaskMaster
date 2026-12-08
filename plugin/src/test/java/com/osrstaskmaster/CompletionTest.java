@@ -41,11 +41,69 @@ public class CompletionTest
 	@Test
 	public void goalsThePluginCantJudgeGetNoKey()
 	{
-		assertNull(CompletionKeys.goalKey(goal("{\"type\":\"pet\",\"pet\":\"Pet snakeling\"}")));
-		assertNull(CompletionKeys.goalKey(goal("{\"type\":\"item\",\"item\":\"Abyssal whip\"}")));
 		assertNull(CompletionKeys.goalKey(goal("{\"type\":\"custom\",\"text\":\"Buy a house\"}")));
 		assertNull("no level", CompletionKeys.goalKey(goal("{\"type\":\"skill\",\"skill\":\"slayer\"}")));
 		assertNull(CompletionKeys.goalKey(null));
+	}
+
+	@Test
+	public void petItemAndPieceGoalsAreWatchedByTheirGoalRow()
+	{
+		assertEquals("goal:g3", CompletionKeys.watchKey(goal("{\"id\":\"g3\",\"type\":\"pet\",\"pet\":\"Pet snakeling\"}")));
+		assertEquals("goal:g4", CompletionKeys.watchKey(goal("{\"id\":\"g4\",\"type\":\"item\",\"item\":\"Abyssal whip\"}")));
+		assertEquals("goal:g5", CompletionKeys.watchKey(goal("{\"id\":\"g5\",\"type\":\"family\",\"family\":\"note\"}")));
+		assertEquals("a goal with a key keeps it", "quest:X", CompletionKeys.watchKey(goal("{\"id\":\"g1\",\"type\":\"quest\",\"quest\":\"X\"}")));
+		assertNull("no id, nothing to judge it by", CompletionKeys.watchKey(goal("{\"type\":\"pet\",\"pet\":\"Baby mole\"}")));
+		assertNull(CompletionKeys.watchKey(goal("{\"id\":\"g9\",\"type\":\"custom\",\"text\":\"Buy a house\"}")));
+		assertEquals("Pet snakeling", CompletionKeys.goalName(goal("{\"type\":\"pet\",\"pet\":\"Pet snakeling\"}")));
+		assertEquals("Abyssal whip", CompletionKeys.label("goal:g4", CompletionKeys.goalName(goal("{\"type\":\"item\",\"item\":\"Abyssal whip\"}"))));
+		assertEquals("Any missing note piece", CompletionKeys.goalName(goal("{\"type\":\"family\",\"family\":\"note\"}")));
+	}
+
+	@Test
+	public void aPetGoalIsAnnouncedOnceTheLogShowsIt()
+	{
+		Picks.Reply reply = GSON.fromJson("{\"goals\": [{\"id\":\"g1\",\"type\":\"pet\",\"pet\":\"Pet snakeling\"}]}", Picks.Reply.class);
+		List<Map<String, Object>> goals = reply.goals;
+		String before = "{\"collectionLog\":{\"items\":{},\"pages\":{\"Zulrah\":{\"items\":[{\"id\":12921,\"name\":\"Pet snakeling\",\"quantity\":0}]}}}}";
+		String after = before.replace("\"quantity\":0", "\"quantity\":1");
+		LiveProgress notYet = new LiveProgress(new JsonParser().parse(before).getAsJsonObject(), goals);
+		LiveProgress got = new LiveProgress(new JsonParser().parse(after).getAsJsonObject(), goals);
+
+		CompletionTracker t = new CompletionTracker();
+		t.setTracked(CompletionTracker.watchList(reply));
+		assertTrue("seen unfinished first: nothing yet", t.check(notYet::isDone).isEmpty());
+		List<CompletionTracker.Item> done = t.check(got::isDone);
+		assertEquals(Arrays.asList("Pet snakeling"), labels(done));
+		assertTrue(done.get(0).goal);
+		assertTrue("only once", t.check(got::isDone).isEmpty());
+
+		// Logging in with the pet already there announces nothing.
+		CompletionTracker fresh = new CompletionTracker();
+		fresh.setTracked(CompletionTracker.watchList(reply));
+		assertTrue(fresh.check(got::isDone).isEmpty());
+	}
+
+	@Test
+	public void anItemTickedByHandOnTheWebsiteIsNotAnnouncedInGame()
+	{
+		Picks.Reply reply = GSON.fromJson("{\"goals\": ["
+			+ "{\"id\":\"g1\",\"type\":\"item\",\"item\":\"Tanzanite fang\"},"
+			+ "{\"id\":\"g2\",\"type\":\"item\",\"item\":\"Not in the log\"}]}", Picks.Reply.class);
+		JsonParser p = new JsonParser();
+		String log = "{\"collectionLog\":{\"items\":{},\"pages\":{\"Zulrah\":{\"items\":[{\"id\":12922,\"name\":\"Tanzanite fang\",\"quantity\":Q}]}}}}";
+		LiveProgress before = new LiveProgress(p.parse(log.replace("Q", "0")).getAsJsonObject(), reply.goals);
+		// The website ticked g2 and the fang got logged: only the fang happened in game.
+		List<Map<String, Object>> ticked = GSON.fromJson("[{\"id\":\"g1\",\"type\":\"item\",\"item\":\"Tanzanite fang\"},"
+			+ "{\"id\":\"g2\",\"type\":\"item\",\"item\":\"Not in the log\",\"done\":true}]", new com.google.gson.reflect.TypeToken<List<Map<String, Object>>>() { }.getType());
+		LiveProgress after = new LiveProgress(p.parse(log.replace("Q", "1")).getAsJsonObject(), ticked);
+
+		CompletionTracker t = new CompletionTracker();
+		t.setTracked(CompletionTracker.watchList(reply));
+		assertTrue(t.check(before::isDone).isEmpty());
+		List<CompletionTracker.Item> done = t.check(after::isDone);
+		assertEquals(Arrays.asList("Tanzanite fang", "Not in the log"), labels(done));
+		assertEquals(Arrays.asList("Tanzanite fang"), labels(CompletionAlerts.inGame(done, after)));
 	}
 
 	@Test
@@ -146,7 +204,7 @@ public class CompletionTest
 		t.setTracked(watch);
 		t.check(k -> false);
 		List<String> done = labels(t.check(k -> true));
-		assertEquals(Arrays.asList("85 Slayer", "Whack-a-Mole", "Dragon Slayer II", "80 Slayer"), done);
+		assertEquals(Arrays.asList("85 Slayer", "Whack-a-Mole", "Baby mole", "Dragon Slayer II", "80 Slayer"), done);
 		assertTrue(CompletionTracker.watchList(null).isEmpty());
 		assertTrue("an older service sends no goals", CompletionTracker.watchList(GSON.fromJson("{\"picks\":null}", Picks.Reply.class)).isEmpty());
 	}

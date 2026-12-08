@@ -54,6 +54,43 @@ final class CompletionKeys
 	}
 
 	/**
+	 * What to watch a goal by: its {@link #goalKey}, or for pets, items and "any missing piece"
+	 * goals the row key "goal:<id>", which {@link LiveProgress} judges from the goal itself (pets
+	 * and logged items from the collection log). Null for goals nothing can judge.
+	 */
+	static String watchKey(Map<String, Object> g)
+	{
+		String key = goalKey(g);
+		if (key != null || g == null)
+		{
+			return key;
+		}
+		Object type = g.get("type");
+		Object id = g.get("id");
+		boolean judged = "pet".equals(type) || "item".equals(type) || "family".equals(type);
+		return judged && id instanceof String && !((String) id).isEmpty() ? "goal:" + id : null;
+	}
+
+	/** The name shown for a goal whose key says nothing: the pet or item, or the piece family. */
+	static String goalName(Map<String, Object> g)
+	{
+		if (g == null)
+		{
+			return null;
+		}
+		for (String field : new String[] {"name", "pet", "item", "title"})
+		{
+			Object v = g.get(field);
+			if (v instanceof String && !((String) v).trim().isEmpty())
+			{
+				return (String) v;
+			}
+		}
+		Object family = g.get("family");
+		return "family".equals(g.get("type")) && family instanceof String ? "Any missing " + family + " piece" : null;
+	}
+
+	/**
 	 * A short name for what was finished: worked out from the key where it says it all ("85 Slayer",
 	 * "Ardougne Hard diary"), otherwise the title the website gave, without its leading verb.
 	 */
