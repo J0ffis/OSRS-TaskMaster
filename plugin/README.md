@@ -87,8 +87,9 @@ browser, with your goals.
   service can't check that a profile belongs to the name on it, so the first account to claim a
   name keeps it, and every public page says it is uploaded by a player and unverified, with a
   **Report this profile** link. If someone has taken your name, or you want a public profile
-  removed, report it there and it is removed by hand. Switching it off, or **Delete my uploaded
-  data**, removes your public page yourself.
+  removed, report it there and it is removed by hand. Switching it off stops people finding you
+  by name, but anyone who already opened your page has your view-only link and can keep using
+  it: click **Reset my links** to cut that off. **Delete my uploaded data** removes everything.
 - **Delete my uploaded data** removes your profile and goals from the server and switches
   uploads off. It shows while Automatic upload is on, and for an account that has uploaded
   before even when upload is off, so you can still delete it later.

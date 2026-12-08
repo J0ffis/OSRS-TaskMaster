@@ -282,7 +282,7 @@ public class SnapshotCollector
 		p.put("combatLevel", lp == null ? 0 : lp.getCombatLevel());
 		int type = client.getVarbitValue(VarbitID.IRONMAN);
 		p.put("accountType", type >= 0 && type < ACCOUNT_TYPES.length ? ACCOUNT_TYPES[type] : "Unknown");
-		p.put("world", client.getWorld());
+		// No world: the website doesn't use it, and share links and public profiles would show where you are.
 		return p;
 	}
 

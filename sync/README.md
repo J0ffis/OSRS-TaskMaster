@@ -16,7 +16,11 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   RuneLite account hash (used only so two accounts can't show the same name publicly).
   It never stores the upload key, and the service doesn't log IP addresses.
 - **Public profiles** (the plugin's *Show my profile publicly*) can be looked up by name. A name
-  stays with the account that holds it until that account hasn't uploaded for 30 days.
+  stays with the account that holds it until that account hasn't uploaded for 30 days. The name
+  lookup returns the profile id, so switching *Show my profile publicly* off stops lookups but
+  doesn't revoke an id someone already has; *Reset my links* does.
+- The profile's `player.world` is dropped on upload (older plugins sent it): nothing uses it, and
+  it would show where a player is to anyone with their link.
 - **Who can change what:** only a request with the edit token can change goals or picks; anyone
   else gets 403, and the website shows such visitors a *View only* page: the owner's own view
   (grind style, category filters, opt-in content, the suggestions they hid with *Not for me*, their showcase,
