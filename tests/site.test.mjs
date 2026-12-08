@@ -12,8 +12,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const web = join(root, "web");
 const read = (...p) => readFileSync(join(web, ...p), "utf8");
 const html = read("index.html");
-const scripts = Object.fromEntries(readdirSync(web).filter((f) => f.endsWith(".js")).map((f) => [f, read(f)]));
-const app = scripts["app.js"];
+// Every script the page loads: web/*.js and the page's own parts in web/ui/.
+const scriptFiles = [...readdirSync(web).filter((f) => f.endsWith(".js")), ...readdirSync(join(web, "ui")).map((f) => `ui/${f}`)];
+const scripts = Object.fromEntries(scriptFiles.map((f) => [f, read(f)]));
+// The page's code as a whole: its entry file and every part in ui/.
+const app = scriptFiles.filter((f) => f === "app.js" || f.startsWith("ui/")).map((f) => scripts[f]).join("\n");
 
 test("site: every local file index.html links to exists", () => {
   const refs = [...html.matchAll(/\b(?:href|src)="([^"#]+)"/g)].map((m) => m[1]).filter((u) => !/^[a-z]+:/i.test(u) && u !== "./");
@@ -24,10 +27,17 @@ test("site: every local file index.html links to exists", () => {
 test("site: every import between the page's modules resolves to a real export", async () => {
   for (const [file, src] of Object.entries(scripts)) {
     for (const m of src.matchAll(/import\s*\{([^}]+)\}\s*from\s*"(\.[^"]+)"/g)) {
-      const target = resolve(web, m[2]);
+      const target = resolve(dirname(join(web, file)), m[2]);
       assert.ok(existsSync(target), `${file} imports ${m[2]}, which doesn't exist`);
+      const names = m[1].split(",").map((s) => s.trim().split(/\s+as\s+/)[0]).filter(Boolean);
+      if (target.startsWith(join(web, "ui"))) {
+        // The page's parts set up the page as they load, so they can't be loaded here: read what they export.
+        const exported = new Set([...readFileSync(target, "utf8").matchAll(/^export\s+(?:async\s+)?(?:function|const|let)\s+([\w$]+)/gm)].map((x) => x[1]));
+        for (const name of names) assert.ok(exported.has(name), `${file} imports ${name} from ${m[2]}, which doesn't export it`);
+        continue;
+      }
       const mod = await import(new URL(`file:///${target.replace(/\\/g, "/")}`).href);
-      for (const name of m[1].split(",").map((s) => s.trim().split(/\s+as\s+/)[0]).filter(Boolean)) {
+      for (const name of names) {
         assert.ok(name in mod, `${file} imports ${name} from ${m[2]}, which doesn't export it`);
       }
     }

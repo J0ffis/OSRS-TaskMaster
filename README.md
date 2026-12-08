@@ -85,7 +85,8 @@ full list of what the plugin reads is in [docs/data-sources.md](docs/data-source
   - `recommender.js` – picks the suggestions: profile + goals in, ranked suggestions out.
   - `knowledge-base.js` – hand-written game facts (quest requirements, diary rewards, effort
     estimates). Edit this to tune suggestions.
-  - `app.js` – the page itself: importing profiles, rendering cards, managing goals.
+  - `app.js` – the page's entry point; the page itself lives in `ui/` (one module per part:
+    importing profiles, suggestion cards, goals, the route planner, the Account tabs, ...).
   - `config.js` – where the Automatic upload service runs (local or live), and the website's
     half of the go-live switch (see [Going live](#going-live-one-switch)).
   - `samples/` – the made-up accounts behind **Load sample data**, one per account type (made by

@@ -1,0 +1,144 @@
+// The Account panel's tabs (skills, quests, diaries, combat, collection log...).
+
+import { SKILLS, CA_TIERS } from "../knowledge-base.js";
+import { fmt, xpForLevel, analyse, clogRank, petInfo } from "../recommender.js";
+import { iconImg, spriteUrl, itemUrl } from "../game-icons.js";
+import { $, byPageName, cap, esc, pageLabel } from "./dom.js";
+import { state } from "./state.js";
+import { picks } from "./showcase.js";
+import { itemGoalHTML, starHTML } from "./goals.js";
+import { canMark, markCount } from "./marks.js";
+import { wikiGo, wikiPage } from "./cards.js";
+import { isMissing, missingWhy } from "./summary.js";
+import { caBossKey, caBossOptions, caTaskCard } from "./combat.js";
+import { isReadOnly } from "./data.js";
+
+const TABS = { skills: "Skills", quests: "Quests", diaries: "Diaries", combat: "Combat", clog: "Collection log", pets: "Pets" };
+
+export function renderTabs() {
+  $("#tabs").innerHTML = Object.entries(TABS).map(([k, l]) =>
+    `<button type="button" role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${l}</button>`).join("");
+  $("#tabbody").innerHTML = TAB_RENDER[state.tab](state.snap);
+}
+
+const TAB_RENDER = {
+  skills(s) {
+    const shown = picks().skill;
+    return `<div class="skillgrid">${SKILLS.filter((k) => s.skills?.[k]).map((k) => {
+      const { level, xp } = s.skills[k];
+      // At 99 the level can't move, so show XP instead.
+      return `<div class="sk ${level >= 99 ? "max" : ""}" title="${xp.toLocaleString()} XP${level < 99 ? ` · ${fmt(xpForLevel(level + 1) - xp)} to ${level + 1}` : ""}"><span>${iconImg(spriteUrl(`skill-${k}`), { cls: "gicon tiny" })}${cap(k)}</span><span class="q">${starHTML("skill", k, shown, cap(k))}<b>${level >= 99 ? fmt(xp) : level}</b></span></div>`;
+    }).join("")}</div>`;
+  },
+  quests(s) {
+    const order = { IN_PROGRESS: 0, NOT_STARTED: 1, FINISHED: 2 };
+    const shown = picks().quest;
+    const qs = [...(s.quests ?? [])].sort((a, b) => order[a.state] - order[b.state] || a.name.localeCompare(b.name));
+    // Marking by hand: every quest the last sync didn't show as finished gets a toggle.
+    const mark = (q) => {
+      if (!canMark() || (q.state === "FINISHED" && !q.manual)) return "";
+      return `<button type="button" class="markmini" data-mark="quests" data-key="${esc(q.name)}" aria-pressed="${!!q.manual}" title="${q.manual ? "Undo your mark" : "Mark as finished until your next sync"}">${q.manual ? "Undo" : "Mark done"}</button>`;
+    };
+    return `${canMark() ? `<p class="note manualnote">Marking by hand: tick off quests you've finished since your last sync.</p>` : ""}
+      <table class="list"><tbody>${qs.map((q) => `<tr><td><a class="plainlink" href="${esc(wikiPage(q.name))}" target="_blank" rel="noopener noreferrer" title="Open ${esc(q.name)} on the OSRS Wiki">${esc(q.name)}</a></td><td class="num">${starHTML("quest", q.name, shown)}${mark(q)}<span class="pill ${q.state === "FINISHED" ? "ok" : q.state === "IN_PROGRESS" ? "mid" : ""}">${esc(q.manual ? "finished (marked)" : q.state.replace("_", " ").toLowerCase())}</span></td></tr>`).join("")}</tbody></table>`;
+  },
+  diaries(s) {
+    // One column per tier; each square links to that tier on the wiki. A region counts as started
+    // when the plugin saw any of its tasks done (older profiles don't say, so nothing is yellow).
+    const tiers = ["easy", "medium", "hard", "elite"];
+    const rows = Object.entries(s.diaries ?? {}).map(([region, done]) => {
+      const nextTier = tiers.find((t) => !done[t]);
+      const started = s.diaryStarted?.[region] === true;
+      const cells = tiers.map((t) => {
+        const marked = !!state.marks.diaries?.[`${region}|${t}`];
+        const status = done[t] ? "done" : started && t === nextTier ? "started" : "todo";
+        const label = `${region} ${cap(t)}: ${marked ? "complete (marked by hand)" : { done: "complete", started: "in progress", todo: "not started" }[status]}`;
+        // Marking by hand: tiers the last sync didn't show as done become toggles.
+        if (canMark() && (!done[t] || marked)) {
+          return `<td class="tiercell"><button type="button" class="tierbox ${status}${marked ? " marked" : ""}" data-mark="diaries" data-key="${esc(`${region}|${t}`)}" aria-pressed="${marked}" title="${esc(label)}. Click to ${marked ? "undo your mark" : "mark it done until your next sync"}" aria-label="${esc(label)}"></button></td>`;
+        }
+        return `<td class="tiercell"><a class="tierbox ${status}${marked ? " marked" : ""}" href="${esc(wikiPage(`${region} Diary`, cap(t)))}" target="_blank" rel="noopener noreferrer" title="${esc(label)}. Open on the OSRS Wiki" aria-label="${esc(label)}"></a></td>`;
+      }).join("");
+      return `<tr><td><a class="plainlink" href="${esc(wikiPage(`${region} Diary`))}" target="_blank" rel="noopener noreferrer">${esc(region)}</a></td>${cells}</tr>`;
+    }).join("");
+    return `<table class="list diarytable"><thead><tr><th>Region</th>${tiers.map((t) => `<th class="tiercell">${cap(t)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
+      <p class="note legend"><span class="tierbox done"></span> Complete <span class="tierbox started"></span> In progress <span class="tierbox todo"></span> Not started${markCount() ? ` <span class="tierbox done marked"></span> Marked by hand` : ""} · ${canMark()
+        ? "Marking by hand: click a tier you've finished since your last sync."
+        : "Click a square to open that tier on the wiki."}</p>
+      ${isMissing("diaryStarted") ? `<p class="note missing"><span aria-hidden="true">ⓘ</span> Diaries in progress aren't in this profile, so none show as started. ${esc(missingWhy())}</p>` : ""}`;
+  },
+  combat(s) {
+    const a = analyse(s);
+    const ca = s.combatAchievements ?? {};
+    const tierLink = (t) => `<a class="plainlink" href="${esc(wikiGo(`${t} Combat Achievements`))}" target="_blank" rel="noopener noreferrer" title="Open the ${t} combat achievements on the OSRS Wiki">${t}</a>`;
+    const rows = CA_TIERS.map((t) => {
+      const b = a.caByTier[t];
+      return `<tr><td>${iconImg(spriteUrl(`ca-${t.toLowerCase()}`), { cls: "gicon tiny" })}${tierLink(t)}</td><td class="num">${b.total ? `${b.done}/${b.total}` : "—"}</td><td class="num">${ca.thresholds?.[t] ?? "—"}</td></tr>`;
+    }).join("");
+    // Every task, by tier: unfinished first, each linking to its wiki entry. One tier open at a
+    // time, like the collection log pages.
+    const tasks = ca.tasks ?? [];
+    // One boss at a time, and optionally only what's left. A boss that's no longer in the profile
+    // (a different profile was loaded) falls back to every boss.
+    const bosses = caBossOptions(tasks);
+    const boss = bosses.some((b) => b.value === state.caBoss) ? state.caBoss : "";
+    const shown = tasks.filter((x) => (!boss || caBossKey(x) === boss) && (!state.caHideDone || !x.done));
+    const lists = CA_TIERS.map((t) => {
+      const list = shown.filter((x) => x.tier === t).sort((x, y) => Number(!!x.done) - Number(!!y.done) || String(x.monster).localeCompare(String(y.monster)) || x.name.localeCompare(y.name));
+      if (!list.length) return "";
+      // The count is for the boss picked (finished tasks included), however many are hidden.
+      const ofTier = tasks.filter((x) => x.tier === t && (!boss || caBossKey(x) === boss));
+      const done = ofTier.filter((x) => x.done).length;
+      const key = `ca:${t}`;
+      return `
+        <details class="clogpage" name="clogpage" data-page="${esc(key)}" ${state.clogOpen === key ? "open" : ""}>
+          <summary><span>${iconImg(spriteUrl(`ca-${t.toLowerCase()}`), { cls: "gicon tiny" })}${t} tasks</span>
+            <span class="pill ${done === ofTier.length ? "ok" : ""}">${done}/${ofTier.length}</span></summary>
+          <ul class="clogitems catasks">${list.map((x) => caTaskCard(x)).join("")}</ul>
+        </details>`;
+    }).join("");
+    const filters = tasks.length ? `
+      <div class="cafilters">
+        <label>Boss <select data-ca-filter="boss"><option value="">All bosses</option>${bosses.map((b) => `<option value="${esc(b.value)}" ${b.value === boss ? "selected" : ""}>${esc(b.label)}</option>`).join("")}</select></label>
+        <label class="check"><input type="checkbox" data-ca-filter="hide" ${state.caHideDone ? "checked" : ""}> Hide completed tasks</label>
+      </div>` : "";
+    const empty = tasks.length && !lists
+      ? `<p class="note">${boss ? `No ${state.caHideDone ? "unfinished " : ""}tasks at ${esc(bosses.find((b) => b.value === boss).label)}.` : "Every task is done. ✓"}</p>` : "";
+    return `<table class="list"><thead><tr><th>Tier</th><th class="num">Tasks</th><th class="num">Points needed</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="note">${ca.points ?? 0} points · current reward tier: ${esc(a.caRank)}${a.caNext ? ` · ${a.caNext.gap} to ${a.caNext.tier}` : ""}${a.caNext && tasks.length && !isReadOnly() ? `<button id="cabtn" type="button" class="btn tiny" data-ca-plan>Plan a tier</button>` : ""}</p>
+      ${filters}${empty}
+      ${lists ? `<div class="clogpages">${lists}</div>` : ""}`;
+  },
+  clog(s) {
+    const log = s.collectionLog ?? {};
+    const cats = Object.entries(log.categories ?? {}).map(([c, v]) => `<tr><td>${esc(c)}</td><td class="num">${v.obtained}/${v.total}</td></tr>`).join("");
+    // Pages A–Z; each expands to its item list. Only one page is open at a time.
+    const pages = Object.entries(log.pages ?? {}).map(([n, p]) => {
+      const got = p.items.filter((i) => i.quantity > 0).length;
+      return { n, got, total: p.items.length, tab: p.tab, items: p.items };
+    }).sort((a, b) => byPageName(a.n, b.n));
+    const shown = picks().item;
+    const rk = clogRank(s);
+    const rankLine = log.total ? `<p class="note">${rk.current ? `Rank: <b>${esc(rk.current.name)}</b>. ` : "No rank yet. "}${rk.next
+      ? `${rk.next.items - log.obtained} more logged items for ${esc(rk.next.name)} (${rk.next.items}).` : "Top rank reached."}</p>` : "";
+    return `${rankLine}<table class="list"><thead><tr><th>Tab</th><th class="num">Slots</th></tr></thead><tbody>${cats}</tbody></table>
+      ${pages.length ? `<div class="clogpages">${pages.map((p) => `
+        <details class="clogpage" name="clogpage" data-page="${esc(p.n)}" ${state.clogOpen === p.n ? "open" : ""}>
+          <summary><span>${esc(pageLabel(p.n))} <span class="muted small">${esc(p.tab)}</span></span>
+            <span class="pill ${p.got === p.total ? "ok" : ""}">${p.got}/${p.total}</span></summary>
+          <ul class="clogitems">${p.items.map((i) => i.quantity > 0
+            ? `<li class="have"><span>${iconImg(itemUrl(i.id), { cls: "gicon tiny item" })}${esc(i.name)}</span><span class="q">${starHTML("item", i.name, shown)}${i.quantity > 1 ? `×${i.quantity.toLocaleString()}` : "✓"}</span></li>`
+            : `<li class="need"><span>${iconImg(itemUrl(i.id), { cls: "gicon tiny item" })}${esc(i.name)}</span><span class="q">${itemGoalHTML(i.name)}not obtained</span></li>`).join("")}</ul>
+        </details>`).join("")}</div>`
+      : `<p class="note">No pages recorded yet. Open the collection log in-game and click Search, then sync.</p>`}`;
+  },
+  pets(s) {
+    const { pets, owned } = petInfo(s);
+    if (!pets.length) return `<p class="note">No pet data yet. Sync with the latest plugin to load the All Pets page.</p>`;
+    const shown = picks().item;
+    const sorted = [...pets].sort((a, b) => Number(b.owned) - Number(a.owned) || a.name.localeCompare(b.name));
+    return `<p class="note" style="margin:0 0 10px">${owned} of ${pets.length} pets</p>
+      <div class="petgrid">${sorted.map((p) =>
+        `<div class="pet ${p.owned ? "owned" : ""}" title="${esc(p.source ? `From ${p.source}` : "")}"><span>${iconImg(itemUrl(p.id), { cls: "gicon tiny item" })}${esc(p.name)}</span><span class="q">${p.owned ? starHTML("item", p.name, shown) : ""}<i aria-label="${p.owned ? "Obtained" : "Missing"}">${p.owned ? "✓" : ""}</i></span></div>`).join("")}</div>`;
+  },
+};
