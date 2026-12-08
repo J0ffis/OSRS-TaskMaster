@@ -65,7 +65,7 @@ function planNotes(plan) {
     ${plan.unknown.length ? `<p class="plannote">Not in our requirement tables, so their own requirements aren't included (check the wiki): ${esc(plan.unknown.join(", "))}.</p>` : ""}
     ${plan.unordered?.length ? `<p class="plannote">Left out because our requirement tables have them waiting for each other, so they can't be put in order (check the wiki): ${esc(plan.unordered.join(", "))}.</p>` : ""}
     ${plan.skipped.length ? `<p class="plannote">Custom goals aren't planned: ${esc(plan.skipped.join(", "))}.</p>` : ""}
-    <p class="plannote">Quest requirements are from the OSRS Wiki, down every prerequisite chain. Times use the wiki training guides' XP rates and assume you start each skill where you are now. Boosts, quest XP rewards and items you already own aren't counted.${accountKind(state.snap).iron ? " As an Ironman, quest and diary items you can't buy are steps of their own (only the quests and diary tiers we've checked so far)." : ""}</p>`;
+    <p class="plannote">Quest requirements are from the OSRS Wiki, down every prerequisite chain. Times use the wiki training guides' XP rates and assume you start each skill where you are now. Fixed XP from quests earlier on the route (OSRS Wiki) is taken off the training; quest lamps, where you choose the skill, are listed but not counted. A requirement the wiki says a boost can meet is planned at the boosted level for accounts that aren't Ironmen (the step says so); items you already own aren't counted.${accountKind(state.snap).iron ? " As an Ironman, quest and diary items you can't buy are steps of their own (only the quests and diary tiers we've checked so far)." : ""}</p>`;
 }
 
 export function renderPlan() {

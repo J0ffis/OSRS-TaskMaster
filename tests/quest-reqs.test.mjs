@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseRequirements, gameName, buildQuests, missingQuests, parseQuestPoints } from "../scripts/update-quest-reqs.mjs";
+import { parseRequirements, gameName, buildQuests, missingQuests, parseQuestPoints, parseQuestXp, parseLamps, parseBoostable, parseBoosts, BOOST_ITEMS } from "../scripts/update-quest-reqs.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const readJson = (...p) => JSON.parse(readFileSync(join(root, ...p), "utf8"));
@@ -119,4 +119,104 @@ test("quest points: read from the wiki's quest list rows, and kept in the snapsh
   // The real snapshot has a reward for (nearly) every quest.
   const file = JSON.parse(readFileSync(new URL("../web/data/quest-reqs.json", import.meta.url), "utf8"));
   assert.ok(Object.values(file.quests).filter((q) => q.points > 0).length > 150);
+});
+
+// ---- Experience rewards ("Quest experience rewards" page: a table per skill, and one of lamps) ----
+
+const xpRow = (rowid, name, xp) => `<tr data-rowid="${rowid}"><td><a href="/w/x">${name}</a></td><td>Yes</td><td>${xp}</td><td>-</td><td>None</td></tr>`;
+const XP_HTML = `
+<h2 id="Set_experience">Set experience<span class="mw-editsection">[edit | edit source]</span></h2>
+<h3 id="Defence">Defence<span>[edit | edit source]</span></h3>
+<table><tr><th>Quest</th><th>Members</th><th>Experience reward</th></tr>
+${xpRow("Dragon Slayer I", "Dragon Slayer I", "18,650")}
+${xpRow("Recipe for Disaster/Freeing the Mountain Dwarf", "Recipe for Disaster<br>(Mountain Dwarf subquest)", "1,000")}
+<tr><td>Total</td><td></td><td>19,650</td></tr></table>
+<h3 id="Agility">Agility<span>[edit | edit source]</span></h3>
+<table>${xpRow("Recruitment Drive", "Recruitment Drive", "1,000.5")}
+<tr><td>Natural history quiz (miniquest)</td><td>Yes</td><td>1,000</td></tr>
+<tr><td>Some Invented Quest</td><td>Yes</td><td>5</td></tr></table>
+<h2 id="Skill_choice">Skill choice<span>[edit | edit source]</span></h2>
+<table><tr><th>Quest</th><th>Experience reward</th><th>Skills available</th></tr>
+<tr><td>Client of Kourend</td><td>500 twice</td><td>Any</td></tr>
+<tr><td>Sins of the Father</td><td>15,000 six times</td><td>Any skill above 60</td></tr>
+<tr><td>Monkey Madness I</td><td>35,000 &amp; 20,000&#91;sc 2&#93;</td><td></td></tr>
+<tr><td>Total</td><td>1,451,600</td><td></td></tr></table>`;
+const KNOWN = new Set(["Dragon Slayer I", "Recipe for Disaster - Mountain Dwarf", "Recruitment Drive", "Client of Kourend", "Sins of the Father", "Monkey Madness I"]);
+
+test("quest XP: fixed rewards are read per skill, lamps are kept apart", () => {
+  const r = parseQuestXp(XP_HTML, KNOWN);
+  assert.deepEqual(r.xp["Dragon Slayer I"], { defence: 18650 });
+  assert.deepEqual(r.xp["Recipe for Disaster - Mountain Dwarf"], { defence: 1000 }, "subquest rows use the game's name");
+  assert.deepEqual(r.xp["Recruitment Drive"], { agility: 1000.5 });
+  assert.deepEqual(r.unmatched.sort(), ["Natural history quiz (miniquest)", "Some Invented Quest"], "rows that match no quest are reported, not stored");
+  assert.deepEqual(r.lamps["Client of Kourend"], [{ xp: 500, times: 2 }]);
+  assert.deepEqual(r.lamps["Sins of the Father"], [{ xp: 15000, times: 6, minLevel: 60 }]);
+  assert.deepEqual(r.lamps["Monkey Madness I"], [{ xp: 35000, times: 1 }, { xp: 20000, times: 1 }]);
+  assert.equal(r.xp["Client of Kourend"], undefined, "a lamp is never counted towards a skill");
+  assert.equal(r.xp["Sins of the Father"], undefined);
+});
+
+test("quest XP: lamp text", () => {
+  assert.deepEqual(parseLamps("2,500 three times"), [{ xp: 2500, times: 3 }]);
+  assert.deepEqual(parseLamps("300"), [{ xp: 300, times: 1 }]);
+  assert.deepEqual(parseLamps("Some players will need 31"), [], "unreadable text gives nothing");
+});
+
+test("quest XP snapshot: stored for quests, lamps never in xp, and the words-only quests are flagged", () => {
+  const { quests } = readJson("web", "data", "quest-reqs.json");
+  assert.deepEqual(quests["Dragon Slayer I"].xp, { defence: 18650, strength: 18650 });
+  assert.equal(quests["Desert Treasure I"].xp.magic, 20000);
+  assert.ok(Object.values(quests).filter((q) => q.xp).length > 150);
+  for (const [name, q] of Object.entries(quests)) {
+    for (const [skill, xp] of Object.entries(q.xp ?? {})) assert.ok(xp > 0 && /^[a-z]+$/.test(skill), `${name}: ${skill} ${xp}`);
+  }
+  assert.ok(quests["Sins of the Father"].lamps && !quests["Sins of the Father"].xp, "lamp-only quests have no skill XP");
+  assert.match(quests["While Guthix Sleeps"].xpVaries, /15 times your level/);
+  assert.ok(quests["Observatory Quest"].xpVaries);
+  // The buildQuests step carries all three through.
+  const built = buildQuests([{ page_name: "Cook's Assistant", requirements: "" }], {}, { xp: { "Cook's Assistant": { cooking: 300 } }, lamps: {} });
+  assert.deepEqual(built["Cook's Assistant"].xp, { cooking: 300 });
+});
+
+// ---- Boosts ---------------------------------------------------------------------------------
+
+const boostRow = (q, level, flag) => `<tr data-rowid="${q}"><td><a href="/w/x">${q}</a></td><td>${level}</td><td>${flag}</td></tr>`;
+const BOOSTABLE_HTML = `
+<h2>Herblore<span>[edit | edit source]</span></h2>
+<table><tr><th>Quest</th><th>Level</th><th>Boostable</th></tr>
+${boostRow("The Dig Site", "10 Herblore", "Yes")}
+${boostRow("Song of the Elves", "70 Herblore", "")}
+${boostRow("Some Hard Quest", "40 Herblore", "No")}</table>
+<h2>Agility<span>[edit | edit source]</span></h2>
+<table><tr><th>Quest</th><th>Level</th><th>Boostable</th></tr>
+${boostRow("The Dig Site", "10 Agility", "Yes")}</table>
+<h2>Quest points<span>[edit | edit source]</span></h2>
+<table><tr><th>Quest</th><th>Level</th><th>Boostable</th></tr>${boostRow("The Dig Site", "5 Quest points", "Yes")}</table>`;
+
+test("boosts: only requirements the wiki marks boostable are kept", () => {
+  const known = new Set(["The Dig Site", "Song of the Elves", "Some Hard Quest"]);
+  assert.deepEqual(parseBoostable(BOOSTABLE_HTML, known), { "The Dig Site": ["herblore", "agility"] },
+    "'No' and an empty cell are left out, and so is a section that isn't a skill");
+});
+
+const flatRow = (item, amount, visibility = "Visible") => `<tr><td></td><td>${item}</td><td>${amount}</td><td>${visibility}</td><td>Hitpoints 1</td></tr>`;
+const boostPage = (rows) => Object.entries(rows).map(([skill, list]) => `<h3>${skill}<span>[edit | edit source]</span></h3><table><tr><th>Boost</th></tr>${list.join("")}</table>`).join("");
+
+test("boosts: the chosen items are read from the wiki's tables, and a missing one is an error", () => {
+  const rows = {};
+  for (const [skill, item] of Object.entries(BOOST_ITEMS)) rows[skill] = [flatRow("Something else", 9), flatRow(item, 4)];
+  rows.agility = [flatRow("Summer pie", 5), flatRow("Summer pie", 7, "Invisible")];
+  const b = parseBoosts(boostPage(rows));
+  assert.deepEqual(b.agility, { item: "Summer pie", amount: 5 }, "visible rows only");
+  assert.deepEqual(b.herblore, { item: "Botanical pie", amount: 4 });
+  delete rows.herblore;
+  assert.throws(() => parseBoosts(boostPage(rows)), /Botanical pie/);
+});
+
+test("boost snapshot: the stored boosts match the wiki page's flat numbers", () => {
+  const file = readJson("web", "data", "quest-reqs.json");
+  assert.deepEqual(Object.keys(file.boosts).sort(), Object.keys(BOOST_ITEMS).sort());
+  for (const [skill, b] of Object.entries(file.boosts)) assert.ok(b.item === BOOST_ITEMS[skill] && b.amount >= 1 && b.amount <= 10, skill);
+  assert.deepEqual(file.quests["The Dig Site"].boostable, ["agility", "herblore"]);
+  assert.equal(file.quests["Song of the Elves"].boostable, undefined, "not marked boostable by the wiki");
 });

@@ -1,6 +1,60 @@
 {
- "generated": "2026-11-27",
+ "generated": "2026-12-08",
  "source": "OSRS Wiki (oldschool.runescape.wiki), CC BY-NC-SA 3.0",
+ "boosts": {
+  "agility": {
+   "item": "Summer pie",
+   "amount": 5
+  },
+  "attack": {
+   "item": "Kebab",
+   "amount": 2
+  },
+  "crafting": {
+   "item": "Mushroom pie",
+   "amount": 4
+  },
+  "defence": {
+   "item": "Kebab",
+   "amount": 2
+  },
+  "farming": {
+   "item": "Garden pie",
+   "amount": 3
+  },
+  "fishing": {
+   "item": "Admiral pie",
+   "amount": 5
+  },
+  "fletching": {
+   "item": "Dragonfruit pie",
+   "amount": 4
+  },
+  "herblore": {
+   "item": "Botanical pie",
+   "amount": 4
+  },
+  "magic": {
+   "item": "Magic potion",
+   "amount": 4
+  },
+  "ranged": {
+   "item": "Wild pie",
+   "amount": 4
+  },
+  "slayer": {
+   "item": "Wild pie",
+   "amount": 5
+  },
+  "strength": {
+   "item": "Kebab",
+   "amount": 2
+  },
+  "thieving": {
+   "item": "Summer sq'irkjuice",
+   "amount": 3
+  }
+ },
  "quests": {
   "A Kingdom Divided": {
    "skills": {
@@ -21,7 +75,14 @@
     "Client of Kourend"
    ],
    "length": "Long",
-   "points": 2
+   "points": 2,
+   "lamps": [
+    {
+     "xp": 10000,
+     "times": 2,
+     "minLevel": 40
+    }
+   ]
   },
   "A New Leaf": {
    "skills": {
@@ -36,25 +97,53 @@
     "Have completed at least one farming contract"
    ],
    "length": "Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "farming": 10000,
+    "cooking": 2000,
+    "herblore": 2000
+   },
+   "lamps": [
+    {
+     "xp": 2500,
+     "times": 1
+    }
+   ],
+   "boostable": [
+    "cooking",
+    "farming",
+    "herblore"
+   ]
   },
   "A Night at the Theatre": {
    "quests": [
     "A Taste of Hope"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "lamps": [
+    {
+     "xp": 20000,
+     "times": 4
+    }
+   ]
   },
   "A Porcine of Interest": {
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "slayer": 1000
+   }
   },
   "A Ruff Situation": {
    "skills": {
     "crafting": 15
    },
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "crafting": 1000
+   }
   },
   "A Shell of a Friend": {
    "skills": {
@@ -65,21 +154,36 @@
     "Priest in Peril"
    ],
    "length": "Very Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "construction": 2500,
+    "herblore": 2500
+   }
   },
   "A Soul's Bane": {
    "fights": [
     "The ability to defeat level 45+ enemies."
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "defence": 500,
+    "hitpoints": 500
+   }
   },
   "A Tail of Two Cats": {
    "quests": [
     "Icthlarin's Little Helper"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "lamps": [
+    {
+     "xp": 2500,
+     "times": 2,
+     "minLevel": 30
+    }
+   ]
   },
   "A Taste of Hope": {
    "skills": {
@@ -93,7 +197,17 @@
     "Darkness of Hallowvale"
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "lamps": [
+    {
+     "xp": 2500,
+     "times": 3,
+     "minLevel": 35
+    }
+   ],
+   "boostable": [
+    "herblore"
+   ]
   },
   "Alfred Grimhand's Barcrawl": {
    "length": "Medium"
@@ -111,7 +225,13 @@
     "Priest in Peril"
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "woodcutting": 2500,
+    "crafting": 1000,
+    "fletching": 1000,
+    "slayer": 1000
+   }
   },
   "Another Slice of H.A.M.": {
    "skills": {
@@ -127,7 +247,11 @@
     "The ability to defeat a level 64 (using any combat style) and two level 30 enemies using either Ranged or Magic."
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "mining": 3000,
+    "prayer": 3000
+   }
   },
   "Architectural Alliance": {
    "skills": {
@@ -149,7 +273,15 @@
     "Eagles' Peak"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "hunter": 4500,
+    "construction": 800,
+    "herblore": 500
+   },
+   "boostable": [
+    "herblore"
+   ]
   },
   "Barbarian Training": {
    "skills": {
@@ -173,7 +305,10 @@
   "Below Ice Mountain": {
    "questPoints": 16,
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "mining": 1200
+   }
   },
   "Beneath Cursed Sands": {
    "skills": {
@@ -185,7 +320,10 @@
     "Contact!"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "agility": 50000
+   }
   },
   "Between a Rock...": {
    "skills": {
@@ -201,7 +339,17 @@
     "The ability to defeat a level 75-125 enemy (depends on how much gold you mine)"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "defence": 5000,
+    "mining": 5000,
+    "smithing": 5000
+   },
+   "boostable": [
+    "defence",
+    "mining",
+    "smithing"
+   ]
   },
   "Big Chompy Bird Hunting": {
    "skills": {
@@ -213,14 +361,26 @@
     "The ability to defend against level 64 wolves and level 53 ogres"
    ],
    "length": "Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "cooking": 1470,
+    "ranged": 735,
+    "fletching": 262
+   },
+   "boostable": [
+    "cooking",
+    "fletching"
+   ]
   },
   "Biohazard": {
    "quests": [
     "Plague City"
    ],
    "length": "Short",
-   "points": 3
+   "points": 3,
+   "xp": {
+    "thieving": 1250
+   }
   },
   "Black Knights' Fortress": {
    "questPoints": 12,
@@ -228,7 +388,13 @@
     "The ability to evade level 33 Black Knights"
    ],
    "length": "Very Short",
-   "points": 3
+   "points": 3,
+   "lamps": [
+    {
+     "xp": 1000,
+     "times": 2
+    }
+   ]
   },
   "Bone Voyage": {
    "quests": [
@@ -263,7 +429,12 @@
     "Rum Deal"
    ],
    "length": "Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "agility": 7000,
+    "crafting": 7000,
+    "smithing": 7000
+   }
   },
   "Children of the Sun": {
    "length": "Very Short",
@@ -274,14 +445,23 @@
     "X Marks the Spot"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "lamps": [
+    {
+     "xp": 500,
+     "times": 2
+    }
+   ]
   },
   "Clock Tower": {
    "fights": [
     "The ability to run past level 53 Ogres"
    ],
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "firemaking": 1000
+   }
   },
   "Cold War": {
    "skills": {
@@ -295,7 +475,16 @@
     "Access to a crafting table 3"
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "agility": 5000,
+    "crafting": 2000,
+    "construction": 1500
+   },
+   "boostable": [
+    "construction",
+    "hunter"
+   ]
   },
   "Contact!": {
    "quests": [
@@ -303,11 +492,23 @@
     "Icthlarin's Little Helper"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "thieving": 7000
+   },
+   "lamps": [
+    {
+     "xp": 7000,
+     "times": 2
+    }
+   ]
   },
   "Cook's Assistant": {
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "cooking": 300
+   }
   },
   "Crab Quest": {
    "skills": {
@@ -315,7 +516,11 @@
     "fishing": 30
    },
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "sailing": 10000,
+    "fishing": 3000
+   }
   },
   "Creature of Fenkenstrain": {
    "skills": {
@@ -330,7 +535,14 @@
     "Able to defeat a level 51 monster and run past level 72 monsters"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "thieving": 1000
+   },
+   "boostable": [
+    "crafting",
+    "thieving"
+   ]
   },
   "Current Affairs": {
    "skills": {
@@ -341,7 +553,11 @@
     "Pandemonium"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "sailing": 1400,
+    "fishing": 1000
+   }
   },
   "Curse of the Empty Lord": {
    "skills": {
@@ -351,11 +567,21 @@
     "Desert Treasure I",
     "The Restless Ghost"
    ],
-   "length": "Medium"
+   "length": "Medium",
+   "lamps": [
+    {
+     "xp": 10000,
+     "times": 1,
+     "minLevel": 50
+    }
+   ]
   },
   "Daddy's Home": {
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "construction": 400
+   }
   },
   "Darkness of Hallowvale": {
    "skills": {
@@ -374,7 +600,23 @@
     "The ability to withstand several melee attacks from a level 169 enemy."
    ],
    "length": "Long",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "agility": 7000,
+    "thieving": 6000,
+    "construction": 2000
+   },
+   "lamps": [
+    {
+     "xp": 2000,
+     "times": 3,
+     "minLevel": 30
+    }
+   ],
+   "boostable": [
+    "agility",
+    "strength"
+   ]
   },
   "Death on the Isle": {
    "skills": {
@@ -385,11 +627,19 @@
     "Children of the Sun"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "thieving": 10000,
+    "agility": 7500,
+    "crafting": 5000
+   }
   },
   "Death Plateau": {
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "attack": 3000
+   }
   },
   "Death to the Dorgeshuun": {
    "skills": {
@@ -403,7 +653,14 @@
     "The ability to defeat a level 50 enemy with Melee or Magic"
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "ranged": 2000,
+    "thieving": 2000
+   },
+   "boostable": [
+    "agility"
+   ]
   },
   "Defender of Varrock": {
    "skills": {
@@ -421,14 +678,24 @@
     "Demon Slayer"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "hunter": 15000,
+    "smithing": 15000
+   }
   },
   "Demon Slayer": {
    "fights": [
     "The ability to defeat a level 27 demon aided by three level 20 Dark wizards and two level 7 Dark wizards using the Silverlight in melee."
    ],
    "length": "Short",
-   "points": 3
+   "points": 3,
+   "lamps": [
+    {
+     "xp": 1000,
+     "times": 2
+    }
+   ]
   },
   "Desert Treasure I": {
    "skills": {
@@ -449,7 +716,13 @@
     "Access to Morytania Graveyard"
    ],
    "length": "Long",
-   "points": 3
+   "points": 3,
+   "xp": {
+    "magic": 20000
+   },
+   "boostable": [
+    "firemaking"
+   ]
   },
   "Desert Treasure II - The Fallen Empire": {
    "skills": {
@@ -470,7 +743,13 @@
     "His Faithful Servants"
    ],
    "length": "Very Long",
-   "points": 5
+   "points": 5,
+   "lamps": [
+    {
+     "xp": 100000,
+     "times": 3
+    }
+   ]
   },
   "Devious Minds": {
    "skills": {
@@ -484,11 +763,23 @@
     "Doric's Quest"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "smithing": 6500,
+    "fletching": 5000,
+    "runecraft": 5000
+   },
+   "boostable": [
+    "fletching",
+    "smithing"
+   ]
   },
   "Doric's Quest": {
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "mining": 1300
+   }
   },
   "Dragon Slayer I": {
    "questPoints": 32,
@@ -496,7 +787,11 @@
     "The ability to defeat a level 83 dragon"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "defence": 18650,
+    "strength": 18650
+   }
   },
   "Dragon Slayer II": {
    "skills": {
@@ -521,7 +816,19 @@
     "Barbarian Training"
    ],
    "length": "Very Long",
-   "points": 5
+   "points": 5,
+   "xp": {
+    "smithing": 80000,
+    "mining": 60000,
+    "agility": 50000,
+    "thieving": 50000
+   },
+   "lamps": [
+    {
+     "xp": 25000,
+     "times": 4
+    }
+   ]
   },
   "Dream Mentor": {
    "combat": 85,
@@ -533,15 +840,31 @@
     "The ability to defeat 4 powerful monsters without the use of prayer"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "hitpoints": 15000,
+    "magic": 10000
+   },
+   "lamps": [
+    {
+     "xp": 15000,
+     "times": 1
+    }
+   ]
   },
   "Druidic Ritual": {
    "length": "Very Short",
-   "points": 4
+   "points": 4,
+   "xp": {
+    "herblore": 250
+   }
   },
   "Dwarf Cannon": {
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "crafting": 750
+   }
   },
   "Eadgar's Ruse": {
    "skills": {
@@ -552,14 +875,26 @@
     "Troll Stronghold"
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "herblore": 11000
+   },
+   "boostable": [
+    "herblore"
+   ]
   },
   "Eagles' Peak": {
    "skills": {
     "hunter": 27
    },
    "length": "Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "hunter": 2500
+   },
+   "boostable": [
+    "hunter"
+   ]
   },
   "Elemental Workshop I": {
    "skills": {
@@ -568,7 +903,11 @@
     "smithing": 20
    },
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "crafting": 5000,
+    "smithing": 5000
+   }
   },
   "Elemental Workshop II": {
    "skills": {
@@ -579,7 +918,15 @@
     "Elemental Workshop I"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "crafting": 7500,
+    "smithing": 7500
+   },
+   "boostable": [
+    "magic",
+    "smithing"
+   ]
   },
   "Enakhra's Lament": {
    "skills": {
@@ -592,7 +939,16 @@
     "Must be on the standard spellbook"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "crafting": 7000,
+    "firemaking": 7000,
+    "magic": 7000,
+    "mining": 7000
+   },
+   "boostable": [
+    "firemaking"
+   ]
   },
   "Enlightened Journey": {
    "skills": {
@@ -602,20 +958,38 @@
    },
    "questPoints": 20,
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "firemaking": 4000,
+    "farming": 3000,
+    "crafting": 2000,
+    "woodcutting": 1500
+   },
+   "boostable": [
+    "farming"
+   ]
   },
   "Enter the Abyss": {
    "quests": [
     "Rune Mysteries"
    ],
-   "length": "Very Short"
+   "length": "Very Short",
+   "xp": {
+    "runecraft": 1000
+   }
   },
   "Ernest the Chicken": {
    "fights": [
     "The ability to defend from a level 22 Skeleton."
    ],
    "length": "Very Short",
-   "points": 4
+   "points": 4,
+   "lamps": [
+    {
+     "xp": 500,
+     "times": 1
+    }
+   ]
   },
   "Ethically Acquired Antiquities": {
    "skills": {
@@ -626,7 +1000,10 @@
     "Shield of Arrav"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "thieving": 6000
+   }
   },
   "Fairytale I - Growing Pains": {
    "quests": [
@@ -637,7 +1014,12 @@
     "The ability to defeat a level 111 Tanglefoot with limited weaponry"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "farming": 3500,
+    "attack": 2000,
+    "magic": 1000
+   }
   },
   "Fairytale II - Cure a Queen": {
    "skills": {
@@ -649,7 +1031,22 @@
     "Fairytale I - Growing Pains"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "herblore": 3500,
+    "thieving": 2500
+   },
+   "lamps": [
+    {
+     "xp": 2500,
+     "times": 1,
+     "minLevel": 30
+    }
+   ],
+   "boostable": [
+    "farming",
+    "herblore"
+   ]
   },
   "Fairytale III - Nexus of Power": {},
   "Fallen From Grace": {
@@ -663,7 +1060,13 @@
     "Pandemonium"
    ],
    "length": "Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "sailing": 12500,
+    "crafting": 10000,
+    "mining": 5000,
+    "runecraft": 5000
+   }
   },
   "Family Crest": {
    "skills": {
@@ -676,7 +1079,18 @@
     "The ability to defeat a level 170 demon (can be safespotted)"
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "crafting": 2000,
+    "mining": 2000,
+    "smithing": 2000
+   },
+   "boostable": [
+    "crafting",
+    "magic",
+    "mining",
+    "smithing"
+   ]
   },
   "Family Pest": {
    "quests": [
@@ -689,14 +1103,21 @@
     "The ability to defeat level 44, 63 and 137 enemies (all can be safespotted)"
    ],
    "length": "Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "attack": 12175,
+    "thieving": 2175
+   }
   },
   "Fishing Contest": {
    "skills": {
     "fishing": 10
    },
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "fishing": 2437
+   }
   },
   "Fool's Gold": {
    "quests": [
@@ -713,7 +1134,15 @@
     "Fishing Contest"
    ],
    "length": "Long",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "cooking": 5000,
+    "farming": 5000
+   },
+   "boostable": [
+    "cooking",
+    "farming"
+   ]
   },
   "Garden of Tranquillity": {
    "skills": {
@@ -723,11 +1152,17 @@
     "Creature of Fenkenstrain"
    ],
    "length": "Long",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "farming": 5000
+   }
   },
   "Gertrude's Cat": {
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "cooking": 1525
+   }
   },
   "Getting Ahead": {
    "skills": {
@@ -735,7 +1170,11 @@
     "construction": 26
    },
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "crafting": 4000,
+    "construction": 3200
+   }
   },
   "Ghosts Ahoy": {
    "skills": {
@@ -747,11 +1186,21 @@
     "The Restless Ghost"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "prayer": 2400
+   },
+   "boostable": [
+    "agility",
+    "cooking"
+   ]
   },
   "Goblin Diplomacy": {
    "length": "Very Short",
-   "points": 5
+   "points": 5,
+   "xp": {
+    "crafting": 200
+   }
   },
   "Grim Tales": {
    "skills": {
@@ -768,7 +1217,22 @@
     "Ability to defeat a level 138 cloud giant—Glod"
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "woodcutting": 60000,
+    "agility": 25000,
+    "thieving": 25000,
+    "herblore": 15000,
+    "farming": 10000,
+    "hitpoints": 5000
+   },
+   "boostable": [
+    "agility",
+    "farming",
+    "herblore",
+    "thieving",
+    "woodcutting"
+   ]
   },
   "Haunted Mine": {
    "skills": {
@@ -784,14 +1248,20 @@
     "The ability to defeat a level 95 enemy"
    ],
    "length": "Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "strength": 22000
+   }
   },
   "Hazeel Cult": {
    "fights": [
     "Able to defeat a level 13 cultist (this applies only if you're taking Ceril's side)"
    ],
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "thieving": 1500
+   }
   },
   "Heroes' Quest": {
    "skills": {
@@ -811,13 +1281,36 @@
     "A partner"
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "attack": 3075,
+    "defence": 3075,
+    "hitpoints": 3075,
+    "strength": 3075,
+    "cooking": 2825,
+    "fishing": 2725,
+    "mining": 2575,
+    "smithing": 2275,
+    "ranged": 2075,
+    "firemaking": 1575,
+    "woodcutting": 1575,
+    "herblore": 1325
+   },
+   "boostable": [
+    "cooking",
+    "fishing",
+    "herblore",
+    "mining"
+   ]
   },
   "His Faithful Servants": {
    "quests": [
     "Priest in Peril"
    ],
-   "length": "Very Short"
+   "length": "Very Short",
+   "xp": {
+    "prayer": 20000
+   }
   },
   "Holy Grail": {
    "skills": {
@@ -830,7 +1323,11 @@
     "Must be able to defeat a level 120 Black Knight Titan (can be safespotted or flinched)"
    ],
    "length": "Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "defence": 15300,
+    "prayer": 11000
+   }
   },
   "Hopespear's Will": {
    "skills": {
@@ -842,7 +1339,10 @@
     "Fairytale II - Cure a Queen",
     "Land of the Goblins"
    ],
-   "length": "Short"
+   "length": "Short",
+   "xp": {
+    "prayer": 38750
+   }
   },
   "Horror from the Deep": {
    "skills": {
@@ -852,7 +1352,15 @@
     "Alfred Grimhand's Barcrawl"
    ],
    "length": "Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "magic": 4662.5,
+    "ranged": 4662.5,
+    "strength": 4662.5
+   },
+   "boostable": [
+    "agility"
+   ]
   },
   "Icthlarin's Little Helper": {
    "quests": [
@@ -862,11 +1370,19 @@
     "The ability to defeat a level 91 monster."
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "thieving": 4500,
+    "agility": 4000,
+    "woodcutting": 4000
+   }
   },
   "Imp Catcher": {
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "magic": 875
+   }
   },
   "In Aid of the Myreque": {
    "skills": {
@@ -879,10 +1395,23 @@
     "In Search of the Myreque"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "attack": 2000,
+    "crafting": 2000,
+    "defence": 2000,
+    "strength": 2000
+   }
   },
   "In Search of Knowledge": {
-   "length": "Medium"
+   "length": "Medium",
+   "lamps": [
+    {
+     "xp": 10000,
+     "times": 1,
+     "minLevel": 40
+    }
+   ]
   },
   "In Search of the Myreque": {
    "skills": {
@@ -895,13 +1424,29 @@
     "The ability to defeat a level 97 foe (safespottable)"
    ],
    "length": "Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "attack": 600,
+    "crafting": 600,
+    "defence": 600,
+    "hitpoints": 600,
+    "strength": 600
+   },
+   "boostable": [
+    "agility"
+   ]
   },
   "Into the Tombs": {
    "quests": [
     "Beneath Cursed Sands"
    ],
-   "length": "Medium"
+   "length": "Medium",
+   "lamps": [
+    {
+     "xp": 50000,
+     "times": 1
+    }
+   ]
   },
   "Jungle Potion": {
    "skills": {
@@ -914,7 +1459,10 @@
     "The ability to defend against level 53 Jogres and level 46 Harpie Bug Swarms."
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "herblore": 775
+   }
   },
   "King's Ransom": {
    "skills": {
@@ -928,7 +1476,18 @@
     "One Small Favour"
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "defence": 33000,
+    "magic": 5000
+   },
+   "lamps": [
+    {
+     "xp": 5000,
+     "times": 1,
+     "minLevel": 50
+    }
+   ]
   },
   "Lair of Tarn Razorlor": {
    "skills": {
@@ -937,7 +1496,10 @@
    "quests": [
     "Haunted Mine"
    ],
-   "length": "Medium"
+   "length": "Medium",
+   "xp": {
+    "slayer": 5000
+   }
   },
   "Land of the Goblins": {
    "skills": {
@@ -951,7 +1513,13 @@
     "Fishing Contest"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "agility": 8000,
+    "fishing": 8000,
+    "herblore": 8000,
+    "thieving": 8000
+   }
   },
   "Learning the Ropes": {
    "length": "Very Short",
@@ -982,7 +1550,25 @@
     "The ability to defeat a level 187 demon"
    ],
    "length": "Long",
-   "points": 4
+   "points": 4,
+   "lamps": [
+    {
+     "xp": 30000,
+     "times": 4
+    }
+   ],
+   "boostable": [
+    "agility",
+    "crafting",
+    "herblore",
+    "magic",
+    "mining",
+    "prayer",
+    "smithing",
+    "strength",
+    "thieving",
+    "woodcutting"
+   ]
   },
   "Lost City": {
    "skills": {
@@ -993,7 +1579,15 @@
     "Ability to kill a level 101 Tree spirit with limited armour and weapons."
    ],
    "length": "Short",
-   "points": 3
+   "points": 3,
+   "xp": {
+    "crafting": 1500,
+    "woodcutting": 1500
+   },
+   "boostable": [
+    "crafting",
+    "woodcutting"
+   ]
   },
   "Lost Lover": {
    "length": "Very Short"
@@ -1021,7 +1615,11 @@
     "The ability to kill multiple level 111 monsters."
    ],
    "length": "Long",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "magic": 5000,
+    "runecraft": 5000
+   }
   },
   "Mage Arena I": {
    "skills": {
@@ -1055,7 +1653,18 @@
     "Romeo & Juliet"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "agility": 50000,
+    "mining": 50000,
+    "firemaking": 40000,
+    "construction": 10000
+   },
+   "boostable": [
+    "agility",
+    "construction",
+    "mining"
+   ]
   },
   "Making History": {
    "quests": [
@@ -1063,32 +1672,48 @@
     "The Restless Ghost"
    ],
    "length": "Short",
-   "points": 3
+   "points": 3,
+   "xp": {
+    "crafting": 1000,
+    "prayer": 1000
+   }
   },
   "Meat and Greet": {
    "quests": [
     "Children of the Sun"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "cooking": 8000
+   }
   },
   "Merlin's Crystal": {
    "fights": [
     "Must be able to defeat a level 39 enemy."
    ],
    "length": "Short",
-   "points": 6
+   "points": 6,
+   "xp": {
+    "firemaking": 1000
+   }
   },
   "Misthalin Mystery": {
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "crafting": 600
+   }
   },
   "Monk's Friend": {
    "fights": [
     "The ability to run past two level 14 thieves, and one level 26."
    ],
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "woodcutting": 2000
+   }
   },
   "Monkey Madness I": {
    "quests": [
@@ -1099,7 +1724,17 @@
     "The ability to defeat a level 195 Jungle Demon"
    ],
    "length": "Long",
-   "points": 3
+   "points": 3,
+   "lamps": [
+    {
+     "xp": 35000,
+     "times": 1
+    },
+    {
+     "xp": 20000,
+     "times": 1
+    }
+   ]
   },
   "Monkey Madness II": {
    "skills": {
@@ -1118,7 +1753,19 @@
     "Watchtower"
    ],
    "length": "Very Long",
-   "points": 4
+   "points": 4,
+   "xp": {
+    "slayer": 80000,
+    "agility": 60000,
+    "hunter": 50000,
+    "thieving": 50000
+   },
+   "lamps": [
+    {
+     "xp": 50000,
+     "times": 2
+    }
+   ]
   },
   "Mountain Daughter": {
    "skills": {
@@ -1128,7 +1775,14 @@
     "The ability to defeat a level 70 monster (can be safespotted)"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "prayer": 2000,
+    "attack": 1000
+   },
+   "boostable": [
+    "agility"
+   ]
   },
   "Mourning's End Part I": {
    "skills": {
@@ -1144,22 +1798,41 @@
     "The ability to defeat a level 11 enemy with your combat stats set to 20 each."
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "thieving": 40000,
+    "hitpoints": 25000
+   },
+   "boostable": [
+    "thieving"
+   ]
   },
   "Mourning's End Part II": {
    "quests": [
     "Mourning's End Part I"
    ],
    "length": "Long",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "agility": 60000
+   }
   },
   "Mudfoot's Big Adventure": {
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "lamps": [
+    {
+     "xp": 500,
+     "times": 4
+    }
+   ]
   },
   "Murder Mystery": {
    "length": "Short",
-   "points": 3
+   "points": 3,
+   "xp": {
+    "crafting": 1406
+   }
   },
   "My Arm's Big Adventure": {
    "skills": {
@@ -1175,7 +1848,14 @@
     "At least 60% favour in the Tai Bwo Wannai Cleanup minigame before starting this quest - this will be subtracted from the total favour"
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "herblore": 10000,
+    "farming": 5000
+   },
+   "boostable": [
+    "farming"
+   ]
   },
   "Nature Spirit": {
    "quests": [
@@ -1183,11 +1863,20 @@
     "The Restless Ghost"
    ],
    "length": "Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "crafting": 3000,
+    "defence": 2000,
+    "hitpoints": 2000
+   }
   },
   "Observatory Quest": {
    "length": "Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "crafting": 2250
+   },
+   "xpVaries": "875 experience in Attack, Strength, Defence or Hitpoints, or nothing, depending on the random constellation"
   },
   "Olaf's Quest": {
    "skills": {
@@ -1201,7 +1890,14 @@
     "The ability to defeat a level 100 monster"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "defence": 12000
+   },
+   "boostable": [
+    "firemaking",
+    "woodcutting"
+   ]
   },
   "One Small Favour": {
    "skills": {
@@ -1215,11 +1911,27 @@
     "Shilo Village"
    ],
    "length": "Long",
-   "points": 2
+   "points": 2,
+   "lamps": [
+    {
+     "xp": 10000,
+     "times": 2,
+     "minLevel": 30
+    }
+   ],
+   "boostable": [
+    "agility",
+    "crafting",
+    "herblore",
+    "smithing"
+   ]
   },
   "Pandemonium": {
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "sailing": 300
+   }
   },
   "Perilous Moons": {
    "skills": {
@@ -1233,29 +1945,48 @@
     "Twilight's Promise"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "slayer": 40000,
+    "fishing": 5000,
+    "hunter": 5000,
+    "runecraft": 5000
+   }
   },
   "Pirate's Treasure": {
    "fights": [
     "Able to defeat or run away from a Combat level 4 gardener."
    ],
    "length": "Very Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "cooking": 800
+   }
   },
   "Plague City": {
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "mining": 2425
+   }
   },
   "Priest in Peril": {
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "prayer": 1406
+   }
   },
   "Prince Ali Rescue": {
    "fights": [
     "The ability to get past aggressive combat level 26 jail guards."
    ],
    "length": "Short",
-   "points": 3
+   "points": 3,
+   "xp": {
+    "crafting": 500,
+    "smithing": 500
+   }
   },
   "Prying Times": {
    "skills": {
@@ -1270,11 +2001,19 @@
     "One open port task slot"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "smithing": 1000,
+    "sailing": 800
+   }
   },
   "Rag and Bone Man I": {
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "cooking": 500,
+    "prayer": 500
+   }
   },
   "Rag and Bone Man II": {
    "skills": {
@@ -1290,7 +2029,13 @@
     "The ability to kill several high-level monsters"
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "prayer": 5000
+   },
+   "boostable": [
+    "slayer"
+   ]
   },
   "Rag and Bone Man III": {
    "skills": {
@@ -1305,7 +2050,11 @@
     "A Soul's Bane"
    ],
    "length": "Medium",
-   "points": 3
+   "points": 3,
+   "xp": {
+    "prayer": 10000,
+    "slayer": 10000
+   }
   },
   "Ratcatchers": {
    "quests": [
@@ -1316,7 +2065,10 @@
     "Access to Keldagrim"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "thieving": 4500
+   }
   },
   "Recipe for Disaster": {
    "skills": {
@@ -1354,7 +2106,14 @@
     "The ability to defeat high levelled monsters, several of which have to be defeated without using Prayer"
    ],
    "length": "Very Long",
-   "points": 10
+   "points": 10,
+   "lamps": [
+    {
+     "xp": 20000,
+     "times": 1,
+     "minLevel": 50
+    }
+   ]
   },
   "Recipe for Disaster - Another Cook's Quest": {
    "skills": {
@@ -1390,7 +2149,10 @@
     "Recipe for Disaster - Another Cook's Quest",
     "Shadow of the Storm"
    ],
-   "length": "Medium"
+   "length": "Medium",
+   "xp": {
+    "cooking": 7000
+   }
   },
   "Recipe for Disaster - King Awowogei": {
    "skills": {
@@ -1404,7 +2166,14 @@
    "fights": [
     "The ability to defeat a level 84 Big Snake"
    ],
-   "length": "Long"
+   "length": "Long",
+   "xp": {
+    "agility": 10000,
+    "cooking": 10000
+   },
+   "boostable": [
+    "cooking"
+   ]
   },
   "Recipe for Disaster - Lumbridge Guide": {
    "skills": {
@@ -1419,7 +2188,14 @@
     "Recipe for Disaster - Another Cook's Quest",
     "Witch's House"
    ],
-   "length": "Short"
+   "length": "Short",
+   "xp": {
+    "cooking": 2500,
+    "magic": 2500
+   },
+   "boostable": [
+    "cooking"
+   ]
   },
   "Recipe for Disaster - Mountain Dwarf": {
    "quests": [
@@ -1429,7 +2205,11 @@
    "fights": [
     "The ability to defeat a level 13 icefiend if you don't have the ice gloves."
    ],
-   "length": "Short"
+   "length": "Short",
+   "xp": {
+    "cooking": 1000,
+    "slayer": 1000
+   }
   },
   "Recipe for Disaster - Pirate Pete": {
    "skills": {
@@ -1441,7 +2221,13 @@
    "fights": [
     "The ability to defeat 5 level 30 monsters."
    ],
-   "length": "Medium"
+   "length": "Medium",
+   "xp": {
+    "cooking": 1000,
+    "crafting": 1000,
+    "fishing": 1000,
+    "smithing": 1000
+   }
   },
   "Recipe for Disaster - Sir Amik Varze": {
    "questPoints": 107,
@@ -1460,7 +2246,11 @@
    "fights": [
     "The ability to defeat a level 227 Black dragon"
    ],
-   "length": "Medium"
+   "length": "Medium",
+   "xp": {
+    "cooking": 4000,
+    "hitpoints": 4000
+   }
   },
   "Recipe for Disaster - Skrach Uglogwee": {
    "skills": {
@@ -1471,14 +2261,28 @@
     "Big Chompy Bird Hunting",
     "Recipe for Disaster - Another Cook's Quest"
    ],
-   "length": "Medium"
+   "length": "Medium",
+   "xp": {
+    "cooking": 1500,
+    "crafting": 1500,
+    "ranged": 1500,
+    "woodcutting": 1500
+   },
+   "boostable": [
+    "cooking"
+   ]
   },
   "Recipe for Disaster - Wartface & Bentnoze": {
    "quests": [
     "Recipe for Disaster - Another Cook's Quest",
     "Goblin Diplomacy"
    ],
-   "length": "Short"
+   "length": "Short",
+   "xp": {
+    "cooking": 1000,
+    "crafting": 1000,
+    "farming": 1000
+   }
   },
   "Recruitment Drive": {
    "quests": [
@@ -1486,7 +2290,12 @@
     "Druidic Ritual"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "agility": 1000.5,
+    "herblore": 1000.5,
+    "prayer": 1000.5
+   }
   },
   "Regicide": {
    "skills": {
@@ -1500,7 +2309,13 @@
     "The ability to defeat a level 110 Tyras guard (can be safespotted)"
    ],
    "length": "Long",
-   "points": 3
+   "points": 3,
+   "xp": {
+    "agility": 13750
+   },
+   "boostable": [
+    "agility"
+   ]
   },
   "Rogue Trader": {
    "quests": [
@@ -1512,7 +2327,13 @@
   },
   "Romeo & Juliet": {
    "length": "Short",
-   "points": 5
+   "points": 5,
+   "lamps": [
+    {
+     "xp": 500,
+     "times": 1
+    }
+   ]
   },
   "Roving Elves": {
    "skills": {
@@ -1526,7 +2347,10 @@
     "The ability to defeat a level 84 enemy unarmed, with heavy restrictions"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "strength": 10000
+   }
   },
   "Royal Trouble": {
    "skills": {
@@ -1537,7 +2361,15 @@
     "Throne of Miscellania"
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "agility": 5000,
+    "hitpoints": 5000,
+    "slayer": 5000
+   },
+   "boostable": [
+    "agility"
+   ]
   },
   "Rum Deal": {
    "skills": {
@@ -1555,11 +2387,25 @@
     "The ability to kill a combat level 150 monster (can be safespotted)"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "farming": 7000,
+    "fishing": 7000,
+    "prayer": 7000
+   },
+   "boostable": [
+    "crafting",
+    "farming",
+    "fishing",
+    "prayer"
+   ]
   },
   "Rune Mysteries": {
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "runecraft": 500
+   }
   },
   "Scorpion Catcher": {
    "skills": {
@@ -1572,7 +2418,10 @@
     "The ability to run past level 172 black demons and level 64 poison spiders"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "strength": 6625
+   }
   },
   "Scrambled!": {
    "skills": {
@@ -1584,14 +2433,25 @@
     "Children of the Sun"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "construction": 5000,
+    "cooking": 5000,
+    "smithing": 5000
+   }
   },
   "Sea Slug": {
    "skills": {
     "firemaking": 30
    },
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "fishing": 7175
+   },
+   "boostable": [
+    "firemaking"
+   ]
   },
   "Secrets of the North": {
    "skills": {
@@ -1606,7 +2466,12 @@
     "Hazeel Cult"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "agility": 60000,
+    "thieving": 50000,
+    "hunter": 40000
+   }
   },
   "Shades of Mort'ton": {
    "skills": {
@@ -1625,7 +2490,14 @@
     "Must be able to survive an onslaught when rebuilding the Temple (Being surrounded by many players makes this much easier)."
    ],
    "length": "Short",
-   "points": 3
+   "points": 3,
+   "xp": {
+    "crafting": 2000,
+    "herblore": 2000
+   },
+   "boostable": [
+    "herblore"
+   ]
   },
   "Shadow of the Storm": {
    "skills": {
@@ -1639,7 +2511,16 @@
     "The ability to defeat a level 100 demon"
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "lamps": [
+    {
+     "xp": 10000,
+     "times": 1
+    }
+   ],
+   "boostable": [
+    "crafting"
+   ]
   },
   "Shadows of Custodia": {
    "skills": {
@@ -1652,22 +2533,40 @@
     "Children of the Sun"
    ],
    "length": "Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "slayer": 10000,
+    "hunter": 4000,
+    "construction": 3000,
+    "fishing": 3000
+   }
   },
   "Sheep Herder": {
    "length": "Short",
-   "points": 4
+   "points": 4,
+   "xp": {
+    "hunter": 1000
+   }
   },
   "Sheep Shearer": {
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "crafting": 150
+   }
   },
   "Shield of Arrav": {
    "other": [
     "A trustworthy friend or partner. Players can join the official chat-channel \"OSRS SOA\" to look for a partner."
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "lamps": [
+    {
+     "xp": 500,
+     "times": 1
+    }
+   ]
   },
   "Shilo Village": {
    "skills": {
@@ -1681,7 +2580,13 @@
     "Must be able to defend from many Undead ones (level 61-73) and able to defeat three monsters that are about level 90."
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "crafting": 3875
+   },
+   "boostable": [
+    "agility"
+   ]
   },
   "Sins of the Father": {
    "skills": {
@@ -1698,7 +2603,14 @@
     "A Taste of Hope"
    ],
    "length": "Long",
-   "points": 2
+   "points": 2,
+   "lamps": [
+    {
+     "xp": 15000,
+     "times": 6,
+     "minLevel": 60
+    }
+   ]
   },
   "Skippy and the Mogres": {
    "skills": {
@@ -1711,7 +2623,10 @@
     "smithing": 15
    },
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "smithing": 6000
+   }
   },
   "Song of the Elves": {
    "skills": {
@@ -1730,7 +2645,17 @@
     "Druidic Ritual"
    ],
    "length": "Very Long",
-   "points": 4
+   "points": 4,
+   "xp": {
+    "agility": 40000,
+    "construction": 40000,
+    "farming": 40000,
+    "herblore": 40000,
+    "hunter": 40000,
+    "mining": 40000,
+    "smithing": 40000,
+    "woodcutting": 40000
+   }
   },
   "Spirit of Adventure": {
    "length": "Very Short"
@@ -1746,7 +2671,18 @@
     "Ability to defeat three level 75 golems"
    ],
    "length": "Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "prayer": 8000,
+    "magic": 1000,
+    "thieving": 1000
+   },
+   "boostable": [
+    "magic",
+    "mining",
+    "ranged",
+    "thieving"
+   ]
   },
   "Swan Song": {
    "skills": {
@@ -1766,7 +2702,19 @@
     "The ability to defeat a combat level 170 monster, which is able to use Magic, Melee and can drain Prayer."
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "fishing": 50000,
+    "magic": 15000,
+    "prayer": 10000
+   },
+   "boostable": [
+    "cooking",
+    "crafting",
+    "fishing",
+    "magic",
+    "smithing"
+   ]
   },
   "Tai Bwo Wannai Trio": {
    "skills": {
@@ -1778,7 +2726,13 @@
     "Jungle Potion"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "cooking": 5000,
+    "fishing": 5000,
+    "attack": 2500,
+    "strength": 2500
+   }
   },
   "Tale of the Righteous": {
    "skills": {
@@ -1789,7 +2743,10 @@
     "Client of Kourend"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "mining": 1500
+   }
   },
   "Tears of Guthix": {
    "skills": {
@@ -1799,7 +2756,13 @@
    },
    "questPoints": 43,
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "crafting": 1000
+   },
+   "boostable": [
+    "firemaking"
+   ]
   },
   "Temple of Ikov": {
    "skills": {
@@ -1810,7 +2773,14 @@
     "The ability to defeat a level 84 enemy with Ranged"
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "ranged": 10500,
+    "fletching": 8000
+   },
+   "boostable": [
+    "thieving"
+   ]
   },
   "Temple of the Eye": {
    "skills": {
@@ -1820,7 +2790,10 @@
     "Enter the Abyss"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "runecraft": 5000
+   }
   },
   "The Ascent of Arceuus": {
    "skills": {
@@ -1830,11 +2803,19 @@
     "Client of Kourend"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "hunter": 1500,
+    "runecraft": 500
+   }
   },
   "The Birds and the Wasps": {
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "hunter": 1000,
+    "fletching": 250
+   }
   },
   "The Blood Moon Rises": {
    "skills": {
@@ -1854,7 +2835,14 @@
     "Sins of the Father"
    ],
    "length": "Very Long",
-   "points": 4
+   "points": 4,
+   "lamps": [
+    {
+     "xp": 30000,
+     "times": 6,
+     "minLevel": 70
+    }
+   ]
   },
   "The Chosen Commander": {
    "skills": {
@@ -1868,7 +2856,10 @@
   },
   "The Corsair Curse": {
    "length": "Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "firemaking": 1200
+   }
   },
   "The Curse of Arrav": {
    "skills": {
@@ -1884,7 +2875,12 @@
     "Troll Romance"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "agility": 40000,
+    "mining": 40000,
+    "thieving": 40000
+   }
   },
   "The Depths of Despair": {
    "skills": {
@@ -1897,7 +2893,10 @@
     "Ability to kill a level 36 Sand Snake"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "agility": 1500
+   }
   },
   "The Dig Site": {
    "skills": {
@@ -1906,7 +2905,15 @@
     "herblore": 10
    },
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "mining": 15300,
+    "herblore": 2000
+   },
+   "boostable": [
+    "agility",
+    "herblore"
+   ]
   },
   "The Enchanted Key": {
    "quests": [
@@ -1923,7 +2930,13 @@
     "The Grand Tree"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "magic": 12000,
+    "runecraft": 6000,
+    "woodcutting": 2500,
+    "construction": 250
+   }
   },
   "The Feud": {
    "skills": {
@@ -1933,7 +2946,10 @@
     "The ability to kill a level 70 bandit and a level 75 Menaphite (both can be safespotted)."
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "thieving": 15000
+   }
   },
   "The Final Dawn": {
    "skills": {
@@ -1946,14 +2962,29 @@
     "Perilous Moons"
    ],
    "length": "Long",
-   "points": 3
+   "points": 3,
+   "xp": {
+    "thieving": 55000,
+    "fletching": 25000,
+    "runecraft": 25000
+   },
+   "lamps": [
+    {
+     "xp": 55000,
+     "times": 1
+    }
+   ]
   },
   "The Forsaken Tower": {
    "quests": [
     "Client of Kourend"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "mining": 500,
+    "smithing": 500
+   }
   },
   "The Fractured Archive": {
    "quests": [
@@ -1977,7 +3008,12 @@
     "Heroes' Quest"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "crafting": 50000,
+    "slayer": 50000,
+    "runecraft": 30000
+   }
   },
   "The Fremennik Isles": {
    "skills": {
@@ -1990,7 +3026,21 @@
     "The ability to kill a level 122 Troll King (Damage can be reduced) and, separately, 10 rock throwing ice trolls in a multicombat area."
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "woodcutting": 10000,
+    "construction": 5000,
+    "crafting": 5000
+   },
+   "lamps": [
+    {
+     "xp": 10000,
+     "times": 2
+    }
+   ],
+   "boostable": [
+    "construction"
+   ]
   },
   "The Fremennik Trials": {
    "fights": [
@@ -1998,7 +3048,19 @@
     "Ability to defeat a fairly strong warrior without armour, weapons, or spells"
    ],
    "length": "Medium",
-   "points": 3
+   "points": 3,
+   "xp": {
+    "agility": 2812.4,
+    "attack": 2812.4,
+    "crafting": 2812.4,
+    "defence": 2812.4,
+    "fishing": 2812.4,
+    "fletching": 2812.4,
+    "hitpoints": 2812.4,
+    "strength": 2812.4,
+    "thieving": 2812.4,
+    "woodcutting": 2812.4
+   }
   },
   "The Frozen Door": {
    "skills": {
@@ -2017,14 +3079,20 @@
     "farming": 20
    },
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "farming": 10000
+   }
   },
   "The General's Shadow": {
    "quests": [
     "Curse of the Empty Lord",
     "Fight Arena"
    ],
-   "length": "Medium"
+   "length": "Medium",
+   "xp": {
+    "slayer": 2000
+   }
   },
   "The Giant Dwarf": {
    "skills": {
@@ -2034,7 +3102,20 @@
     "crafting": 12
    },
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "crafting": 2500,
+    "mining": 2500,
+    "smithing": 2500,
+    "firemaking": 1500,
+    "magic": 1500,
+    "thieving": 1500
+   },
+   "boostable": [
+    "firemaking",
+    "magic",
+    "thieving"
+   ]
   },
   "The Golem": {
    "skills": {
@@ -2042,7 +3123,14 @@
     "crafting": 20
    },
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "crafting": 1000,
+    "thieving": 1000
+   },
+   "boostable": [
+    "thieving"
+   ]
   },
   "The Grand Tree": {
    "skills": {
@@ -2052,7 +3140,15 @@
     "The ability to defeat a level 172 Black demon (safespottable for Ranged and Magic or melee using a halberd)."
    ],
    "length": "Medium",
-   "points": 5
+   "points": 5,
+   "xp": {
+    "attack": 18400,
+    "agility": 7900,
+    "magic": 2150
+   },
+   "boostable": [
+    "agility"
+   ]
   },
   "The Graveyard": {
    "skills": {
@@ -2067,7 +3163,19 @@
     "Pandemonium"
    ],
    "length": "Medium",
-   "points": 3
+   "points": 3,
+   "xp": {
+    "agility": 35000,
+    "sailing": 35000,
+    "runecraft": 15000,
+    "fletching": 10000
+   },
+   "lamps": [
+    {
+     "xp": 75000,
+     "times": 2
+    }
+   ]
   },
   "The Great Brain Robbery": {
    "skills": {
@@ -2087,7 +3195,19 @@
     "Be able to kill a level 190 monster that can disable Prayers (can be safespotted without taking damage)."
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "prayer": 6000,
+    "crafting": 3000,
+    "construction": 2000
+   },
+   "lamps": [
+    {
+     "xp": 5000,
+     "times": 1,
+     "minLevel": 30
+    }
+   ]
   },
   "The Hand in the Sand": {
    "skills": {
@@ -2095,7 +3215,11 @@
     "thieving": 17
    },
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "crafting": 9000,
+    "thieving": 1000
+   }
   },
   "The Heart of Darkness": {
    "skills": {
@@ -2108,18 +3232,36 @@
     "Twilight's Promise"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "agility": 8000,
+    "mining": 8000,
+    "slayer": 8000,
+    "thieving": 8000
+   }
   },
   "The Ides of Milk": {
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "lamps": [
+    {
+     "xp": 1000,
+     "times": 1
+    }
+   ]
   },
   "The Knight's Sword": {
    "skills": {
     "mining": 10
    },
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "smithing": 12725
+   },
+   "boostable": [
+    "mining"
+   ]
   },
   "The Lost Tribe": {
    "skills": {
@@ -2132,7 +3274,15 @@
     "Rune Mysteries"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "mining": 3000
+   },
+   "boostable": [
+    "agility",
+    "mining",
+    "thieving"
+   ]
   },
   "The Path of Glouphrie": {
    "skills": {
@@ -2148,7 +3298,13 @@
     "Tree Gnome Village"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "strength": 30000,
+    "slayer": 20000,
+    "magic": 5000,
+    "thieving": 5000
+   }
   },
   "The Queen of Thieves": {
    "skills": {
@@ -2158,7 +3314,10 @@
     "Client of Kourend"
    ],
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "thieving": 2000
+   }
   },
   "The Red Reef": {
    "skills": {
@@ -2169,14 +3328,21 @@
     "Troubled Tortugans"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "sailing": 15000,
+    "smithing": 5000
+   }
   },
   "The Restless Ghost": {
    "fights": [
     "Capable of killing or running away from a combat level 13 skeleton."
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "prayer": 1125
+   }
   },
   "The Ribbiting Tale of a Lily Pad Labour Dispute": {
    "skills": {
@@ -2186,7 +3352,10 @@
     "Children of the Sun"
    ],
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "woodcutting": 2000
+   }
   },
   "The Slug Menace": {
    "skills": {
@@ -2206,7 +3375,12 @@
     "The ability to defeat a level 62 enemy with Melee."
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "crafting": 3500,
+    "runecraft": 3500,
+    "thieving": 3500
+   }
   },
   "The Tourist Trap": {
    "skills": {
@@ -2217,7 +3391,16 @@
     "The ability to defeat a level 47 enemy"
    ],
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "lamps": [
+    {
+     "xp": 4650,
+     "times": 2
+    }
+   ],
+   "boostable": [
+    "fletching"
+   ]
   },
   "The Writing's on the Wall": {
    "skills": {
@@ -2225,7 +3408,14 @@
     "thieving": 20
    },
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "agility": 2500,
+    "thieving": 2500
+   },
+   "boostable": [
+    "agility"
+   ]
   },
   "Throne of Miscellania": {
    "quests": [
@@ -2233,28 +3423,48 @@
     "The Fremennik Trials"
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "farming": 1000,
+    "fishing": 1000,
+    "mining": 1000,
+    "woodcutting": 1000
+   }
   },
   "Tower of Life": {
    "skills": {
     "construction": 10
    },
    "length": "Medium",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "construction": 1000,
+    "crafting": 500,
+    "thieving": 500
+   }
   },
   "Tree Gnome Village": {
    "fights": [
     "The ability to defeat a level 112 Khazard warlord"
    ],
    "length": "Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "attack": 11450
+   }
   },
   "Tribal Totem": {
    "skills": {
     "thieving": 21
    },
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "thieving": 1775
+   },
+   "boostable": [
+    "thieving"
+   ]
   },
   "Troll Romance": {
    "skills": {
@@ -2267,7 +3477,11 @@
     "The ability to defeat a level 113 troll"
    ],
    "length": "Short",
-   "points": 2
+   "points": 2,
+   "xp": {
+    "agility": 8000,
+    "strength": 4000
+   }
   },
   "Troll Stronghold": {
    "skills": {
@@ -2280,7 +3494,13 @@
     "The ability to defeat a level 113 Troll General (can be safespotted)"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "agility": 2000
+   },
+   "boostable": [
+    "agility"
+   ]
   },
   "Troubled Tortugans": {
    "skills": {
@@ -2295,14 +3515,21 @@
     "Pandemonium"
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "sailing": 10000,
+    "slayer": 8000
+   }
   },
   "Twilight's Promise": {
    "quests": [
     "Children of the Sun"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "thieving": 3000
+   }
   },
   "Underground Pass": {
    "skills": {
@@ -2312,7 +3539,11 @@
     "Biohazard"
    ],
    "length": "Long",
-   "points": 5
+   "points": 5,
+   "xp": {
+    "agility": 3000,
+    "attack": 3000
+   }
   },
   "Vale Totems": {
    "skills": {
@@ -2328,7 +3559,10 @@
     "Able to defeat a combat level 34 vampyre with a very high health recovery rate."
    ],
    "length": "Very Short",
-   "points": 3
+   "points": 3,
+   "xp": {
+    "attack": 4825
+   }
   },
   "Wanted!": {
    "questPoints": 32,
@@ -2342,7 +3576,10 @@
     "The ability to defeat a level 32 Black Knight."
    ],
    "length": "Medium",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "slayer": 5000
+   }
   },
   "Watchtower": {
    "skills": {
@@ -2356,14 +3593,27 @@
     "The ability to defeat a level 68 Ogre and run past level 111 Blue dragons"
    ],
    "length": "Medium",
-   "points": 4
+   "points": 4,
+   "xp": {
+    "magic": 15250
+   },
+   "boostable": [
+    "agility",
+    "herblore",
+    "magic",
+    "mining"
+   ]
   },
   "Waterfall Quest": {
    "fights": [
     "The ability to withstand and evade attacks from level 86 Fire Giants and level 84 Moss Guardian without any equipment."
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "attack": 13750,
+    "strength": 13750
+   }
   },
   "What Lies Below": {
    "skills": {
@@ -2373,7 +3623,11 @@
     "Rune Mysteries"
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "runecraft": 8000,
+    "defence": 2000
+   }
   },
   "While Guthix Sleeps": {
    "skills": {
@@ -2403,22 +3657,41 @@
     "Ability to enter the Warriors' Guild (the sum of your Attack and Strength must be at or above 130; OR 99 Attack, OR 99 Strength)"
    ],
    "length": "Very Long",
-   "points": 5
+   "points": 5,
+   "xp": {
+    "thieving": 80000,
+    "farming": 75000,
+    "herblore": 75000,
+    "hunter": 50000
+   },
+   "xpVaries": "Slayer experience equal to 15 times your level, after speaking with Kuradal about Duradel"
   },
   "Witch's House": {
    "fights": [
     "The ability to defeat 4 monsters from level 19 to 53 without a break."
    ],
    "length": "Very Short",
-   "points": 4
+   "points": 4,
+   "xp": {
+    "hitpoints": 6325
+   }
   },
   "Witch's Potion": {
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "magic": 325
+   }
   },
   "X Marks the Spot": {
    "length": "Very Short",
-   "points": 1
+   "points": 1,
+   "lamps": [
+    {
+     "xp": 300,
+     "times": 1
+    }
+   ]
   },
   "Zogre Flesh Eaters": {
    "skills": {
@@ -2434,7 +3707,12 @@
     "You must be able to defeat a level 111 enemy."
    ],
    "length": "Short",
-   "points": 1
+   "points": 1,
+   "xp": {
+    "fletching": 2000,
+    "herblore": 2000,
+    "ranged": 2000
+   }
   }
  }
 }
