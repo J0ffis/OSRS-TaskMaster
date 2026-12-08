@@ -386,6 +386,8 @@ class UploadService
 		if (u.profileKey != null && !u.key.equals(keys.stored(u.profileKey)))
 		{
 			inFlight = false;
+			// uploading() has put "Uploading..." on the panel; this upload will never be answered.
+			panel.setStatus("Your links changed, so that upload was skipped. The next update uses the new links.", true);
 			return;
 		}
 		Request request;

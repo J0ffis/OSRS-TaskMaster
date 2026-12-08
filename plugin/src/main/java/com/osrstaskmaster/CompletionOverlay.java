@@ -8,6 +8,7 @@ import java.awt.Graphics2D;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import javax.inject.Inject;
+import javax.inject.Singleton;
 import net.runelite.api.Client;
 import net.runelite.api.Player;
 import net.runelite.api.Point;
@@ -19,7 +20,10 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 /**
  * The "X completed" pop-up: text above the player's head that rises and fades out, one at a time.
  * Drawn on the client thread, which is also where {@link #show} is called from.
+ * A singleton: the plugin registers it with RuneLite and CompletionAlerts queues pop-ups into it, so
+ * both must hold the same instance.
  */
+@Singleton
 class CompletionOverlay extends Overlay
 {
 	static final long DURATION_MS = 3_000;
