@@ -2223,7 +2223,16 @@ function caTaskGoal(t, forTier) {
 // Whole bosses or single tasks: ticking a boss ticks all its tasks, and you can open a boss to
 // tick just the ones you want. A boss with every task ticked becomes a boss goal; one with only
 // some becomes a goal per task.
-const caPick = { tier: null, maxTier: null, tasks: new Set(), open: new Set() };
+const caPick = { tier: null, maxTier: null, tasks: new Set(), open: new Set(), saved: "" };
+/** The ticks as a comparable string, to tell whether anything changed since the planner opened. */
+const caSig = () => [caPick.tier, caPick.maxTier, ...[...caPick.tasks].sort()].join("|");
+const caDirty = () => caPick.tasks.size > 0 && caSig() !== caPick.saved;
+const CA_LEAVE = "Are you sure you wish to exit? You have unsaved changes.";
+/** Close the planner, asking first if ticks would be thrown away. */
+function caClose() {
+  if (caDirty() && !confirm(CA_LEAVE)) return;
+  $("#cadlg").close();
+}
 const caIds = (b) => b.tasks.map((t) => String(t.id));
 const caPts = (t) => CA_TIER_POINTS[t.tier] ?? 1;
 /** Reward tiers not reached yet, easiest first. */
@@ -2245,6 +2254,7 @@ function caReset(tier, maxTier = tier) {
   for (const b of plan.bosses) for (const id of caIds(b)) if (bosses.has(b.monster) || single.has(id)) ids.add(id);
   caPick.tasks = ids.size ? ids : new Set(plan.suggested.flatMap((m) => caIds(plan.bosses.find((b) => b.monster === m))));
   caPick.open = new Set();
+  caPick.saved = caSig();
 }
 
 function openCaPlanner(tier = null) {
@@ -2390,8 +2400,9 @@ $("#cadlg").addEventListener("click", (e) => {
   if (act === "clear") { caPick.tasks.clear(); renderCaPlanner(); return; }
   const toggle = e.target.closest("[data-ca-open]")?.dataset.caOpen;
   if (toggle != null) {
-    const opening = !caPick.open.delete(toggle);
-    if (opening) caPick.open.add(toggle);
+    const opening = !caPick.open.has(toggle);
+    // One boss open at a time: opening another folds the rest.
+    caPick.open = opening ? new Set([toggle]) : new Set();
     renderCaPlannerKeepScroll();
     // Opening a boss starts at its top, not wherever the list happened to be scrolled.
     if (opening) {
@@ -2401,8 +2412,10 @@ $("#cadlg").addEventListener("click", (e) => {
     return;
   }
   if (act === "add") { addCaGoals(); return; }
-  if (e.target.closest("[data-close]") || e.target === e.currentTarget) e.currentTarget.close();
+  if (e.target.closest("[data-close]") || e.target === e.currentTarget) caClose();
 });
+// Escape asks too.
+$("#cadlg").addEventListener("cancel", (e) => { if (caDirty() && !confirm(CA_LEAVE)) e.preventDefault(); });
 
 $("#gtype").addEventListener("change", renderGoalFields);
 $("#goalform").addEventListener("submit", (e) => {
