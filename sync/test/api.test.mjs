@@ -60,6 +60,20 @@ test("the world an older plugin sent is never stored or served", async () => {
   }
 });
 
+test("when each Slayer task was finished is shown to the owner only", async () => {
+  const key = newKey(), { id, edit } = await ids(key);
+  const name = uniq();
+  const slayer = { tasksDone: 3, finished: [{ at: 1_700_000_000_000, name: "Abyssal demons", size: 150 }] };
+  assert.equal((await api("PUT", "/v1/profile", { key, body: { profile: profile(name, { slayer }), public: true, account: "acct-" + name } })).status, 200);
+  const visitor = (await api("GET", `/v1/profile/${id}`)).data.profile;
+  assert.equal(visitor.slayer.tasksDone, 3, "the count stays");
+  assert.equal("finished" in visitor.slayer, false, "no finish times for visitors");
+  assert.equal("finished" in (await api("GET", `/v1/public/${name}`)).data.profile.slayer, false, "nor on a public profile");
+  assert.equal("finished" in (await api("GET", `/v1/profile/${id}`, { headers: { "X-Edit-Token": "x".repeat(32) } })).data.profile.slayer, false, "a wrong token is a visitor");
+  const owner = (await api("GET", `/v1/profile/${id}`, { headers: { "X-Edit-Token": edit } })).data.profile;
+  assert.deepEqual(owner.slayer, slayer, "the owner gets the profile as uploaded");
+});
+
 test("private profiles can't be found by name", async () => {
   const key = newKey(), name = uniq();
   await api("PUT", "/v1/profile", { key, body: { profile: profile(name) } });

@@ -27,6 +27,14 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   saved as `view` with the picks) with no tiers, Shuffle, Swap, filters or goal controls. Owners
   can preview it with *See it as others do*. The owner's
   *Copy share link* (in the plugin and on the website) only ever contains the id.
+- **What visitors don't get:** `GET /v1/profile/:id` leaves out `slayer.finished` (when each Slayer
+  task was finished, which would show when a player is online) unless the request carries the
+  edit token (the owner's own page sends it). The count (`tasksDone`) stays. The last-upload time
+  stays too: "Uploaded 3 h ago" is what a share link is for.
+- **The owner's link is a secret:** it contains the edit token, so it lands in that browser's
+  history and in the browser's saved links (the website removes it from the address bar). On a
+  shared computer use *Forget* on the site; if the link was shared or left behind, *Reset my links*
+  in the plugin kills it.
 - **Reset my links** in the plugin revokes a leaked owner link: the plugin makes a new key and
   `POST /v1/profile/rotate` moves the profile, goals and picks to the id and edit token derived
   from it. Every old link (the owner's and shared ones) then returns 404. Only the holder of the

@@ -38,3 +38,7 @@ test("config: the deployed service allows the website's own address and the olde
   const dev = JSON.parse(read("package.json")).scripts.dev.match(/--var ALLOWED_ORIGINS:(\S+)/)?.[1];
   assert.ok(list(dev).includes("https://tasks.taskmasterhq.app"), "local runs allow the live address too");
 });
+
+test("config: the deployed service keeps no request logs (profile ids are in the addresses)", () => {
+  assert.match(read("wrangler.toml"), /^.observability.[^e]*enabled = false/m);
+});

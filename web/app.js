@@ -181,7 +181,9 @@ async function load(name, opts = {}) {
         ?? index.accounts.find((a) => a.id === id)?.goals ?? [];
       source = { kind: "sample" };
     } else if (link) {
-      const r = await syncApi(`/v1/profile/${encodeURIComponent(link.id)}`);
+      // The owner's token (if this browser has it) gets the whole profile; anyone else's request
+      // comes back without the times each Slayer task was finished.
+      const r = await syncApi(`/v1/profile/${encodeURIComponent(link.id)}`, link.edit ? { headers: { "X-Edit-Token": link.edit } } : undefined);
       // Back on the tab (opts.refresh) and nothing changed: the page stays exactly as it is.
       if (opts.refresh && unchangedUpload(r)) return keepUpload();
       sameUpload = opts.refresh && state.source?.id === link.id && r.updatedAt === state.source.updatedAt;
