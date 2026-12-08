@@ -10,7 +10,6 @@ import javax.inject.Inject;
 import javax.inject.Singleton;
 import javax.swing.SwingUtilities;
 import net.runelite.client.callback.ClientThread;
-import net.runelite.client.config.ConfigManager;
 import net.runelite.client.util.LinkBrowser;
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -27,16 +26,15 @@ import okhttp3.Response;
 class AccountActions
 {
 	@Inject private ClientThread clientThread;
-	@Inject private ConfigManager configManager;
 	@Inject private OkHttpClient httpClient;
 	@Inject private UploadSettings settings;
 	@Inject private UploadKeyStore keys;
 	@Inject private UploadApi api;
 	@Inject private UploadService upload;
 
-	private TaskMasterPanel panel;
+	private UploadView panel;
 
-	void bind(TaskMasterPanel panel)
+	void bind(UploadView panel)
 	{
 		this.panel = panel;
 	}
@@ -114,7 +112,7 @@ class AccountActions
 		{
 			try
 			{
-				Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(link), null);
+				copyToClipboard(link);
 				panel.setStatus("Share link copied. Anyone with it can view your suggestions, but not change your goals.", true);
 			}
 			catch (IllegalStateException ex)
@@ -123,6 +121,12 @@ class AccountActions
 				panel.setStatus("Couldn't use the clipboard, so the link wasn't copied. Try Copy share link again.", false);
 			}
 		});
+	}
+
+	/** Put text on the system clipboard; throws IllegalStateException while another program holds it (a seam for tests). */
+	void copyToClipboard(String text)
+	{
+		Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
 	}
 
 	/**
@@ -156,7 +160,7 @@ class AccountActions
 		}
 		// The key is written for this account even if the player logs out or switches account
 		// before the reply comes.
-		String profileKey = configManager.getRSProfileKey();
+		String profileKey = keys.profileKey();
 		upload.lock();
 		panel.setStatus("Resetting your links...", true);
 		httpClient.newCall(request).enqueue(new Callback()
@@ -226,7 +230,7 @@ class AccountActions
 			panel.setStatus("An upload is in progress. Try Delete uploaded data again in a moment.", false);
 			return;
 		}
-		String profileKey = configManager.getRSProfileKey();
+		String profileKey = keys.profileKey();
 		upload.lock();
 		httpClient.newCall(request).enqueue(new Callback()
 		{
@@ -250,7 +254,7 @@ class AccountActions
 					}
 					// A new key next time means old links stop working, even if uploads are switched back on.
 					settings.endTestUpload();
-					configManager.setConfiguration(TaskMasterConfig.GROUP, "autoUpload", false);
+					settings.switchOffAutoUpload();
 					keys.set(profileKey, null);
 					// Straight to the panel and the alerts: the setting may not have changed (a test
 					// run has it off already), so no ConfigChanged would do it.
@@ -283,7 +287,7 @@ class AccountActions
 		String key = settings.autoUpload() ? keys.get(false) : null;
 		if (key == null)
 		{
-			LinkBrowser.browse(site);
+			browse(site);
 			return;
 		}
 		// Everything after # stays in the browser: it's never sent to the website's host.
@@ -292,7 +296,13 @@ class AccountActions
 		{
 			link += "&focus=" + URLEncoder.encode(pickId, StandardCharsets.UTF_8).replace("+", "%20");
 		}
-		LinkBrowser.browse(link);
+		browse(link);
+	}
+
+	/** Open an address in the player's browser (a seam: tests record it instead). */
+	void browse(String url)
+	{
+		LinkBrowser.browse(url);
 	}
 
 	/**

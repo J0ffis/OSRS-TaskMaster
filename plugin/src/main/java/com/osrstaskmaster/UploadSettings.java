@@ -3,6 +3,7 @@ package com.osrstaskmaster;
 import javax.inject.Inject;
 import javax.inject.Named;
 import javax.inject.Singleton;
+import net.runelite.client.config.ConfigManager;
 
 /**
  * Where uploads go and whether they happen: the plugin settings, plus a test run's overrides.
@@ -17,6 +18,7 @@ import javax.inject.Singleton;
 class UploadSettings
 {
 	@Inject private TaskMasterConfig config;
+	@Inject private ConfigManager configManager;
 	@Inject @Named("developerMode") private boolean developerMode;
 
 	private String launchUploadServer = "";
@@ -50,6 +52,12 @@ class UploadSettings
 	boolean autoUpload()
 	{
 		return config.autoUpload() || launchUpload;
+	}
+
+	/** Switch Automatic upload off in the plugin's settings (deleting uploaded data does this). */
+	void switchOffAutoUpload()
+	{
+		configManager.setConfiguration(TaskMasterConfig.GROUP, "autoUpload", false);
 	}
 
 	/** The tester switched Automatic upload in settings, or deleted their data: their choice wins from now on. */

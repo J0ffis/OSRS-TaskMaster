@@ -1,0 +1,403 @@
+package com.osrstaskmaster;
+
+import static com.osrstaskmaster.UploadFakes.KEY;
+import static com.osrstaskmaster.UploadFakes.await;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
+
+import com.osrstaskmaster.UploadFakes.Reply;
+import com.osrstaskmaster.UploadFakes.Rig;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import net.runelite.api.GameState;
+import okhttp3.Request;
+import org.junit.Test;
+
+/**
+ * The upload state machine: when a profile goes out, what the panel says about each kind of
+ * reply, and what is held back or sent again. Runs the real UploadService with a recording panel
+ * and a pretend upload server (see UploadFakes).
+ */
+public class UploadServiceTest
+{
+	private static final Reply OK = new Reply(200, "{\"ok\":true,\"public\":false}", null);
+	private static final Reply NO_PICKS = new Reply(404, "{}", null);
+
+	/** An upload server that accepts profiles and has no suggestions saved yet. */
+	private static Rig rig()
+	{
+		Rig r = new Rig();
+		r.server.answer = req -> req.method().equals("PUT") ? OK : NO_PICKS;
+		return r;
+	}
+
+	private static int puts(Rig r)
+	{
+		int n = 0;
+		synchronized (r.server.requests)
+		{
+			for (Request q : r.server.requests)
+			{
+				if (q.method().equals("PUT"))
+				{
+					n++;
+				}
+			}
+		}
+		return n;
+	}
+
+	@Test
+	public void withUploadsOffTheProfileIsSavedAndNothingIsSent()
+	{
+		Rig r = rig();
+		r.settings.auto = false;
+		r.upload.sync(false);
+		assertTrue(r.view.last().startsWith("Profile up to date"));
+		assertEquals("saved to the profile file", 1, r.files.written.size());
+		assertTrue(r.files.written.get(0).startsWith("Tester:"));
+		assertEquals(0, r.server.count());
+		assertFalse(r.upload.busy());
+		assertEquals("judged for alerts only on the client thread", 0, r.alerts.applied.size());
+		r.clientThread.runAll();
+		assertEquals(1, r.alerts.applied.size());
+	}
+
+	@Test
+	public void anUploadCarriesTheKeyAndTheProfileAndThenFetchesTheSuggestions()
+	{
+		Rig r = rig();
+		r.upload.sync(true);
+		assertTrue("the panel says it is uploading", r.view.said("Uploading..."));
+		await(() -> r.view.said("Uploaded at"));
+		assertFalse(r.upload.busy());
+		assertTrue("private by default", r.view.last().endsWith("(private: only your link can see it)."));
+		Request put = r.server.request(0);
+		assertEquals("http://upload.test/v1/profile", put.url().toString());
+		assertEquals("Bearer " + KEY, put.header("Authorization"));
+		String body = r.server.bodies.get(0);
+		assertTrue(body, body.contains("\"name\":\"Tester\""));
+		assertTrue(body, body.contains("\"public\":false"));
+		assertFalse("no account tag for a private profile", body.contains("\"account\""));
+
+		r.clientThread.runAll();
+		await(() -> r.server.count() == 2);
+		assertEquals("GET", r.server.request(1).method());
+		assertEquals("http://upload.test/v1/picks/" + UploadKeys.deriveId(KEY), r.server.request(1).url().toString());
+		await(() -> !r.view.picksAt.isEmpty());
+		assertEquals("nothing saved yet by the website", Long.valueOf(0), r.view.picksAt.get(0));
+	}
+
+	@Test
+	public void aPublicProfileSendsTheOneWayAccountTag()
+	{
+		Rig r = new Rig(true);
+		r.server.answer = req -> req.method().equals("PUT") ? new Reply(200, "{\"ok\":true,\"public\":true}", null) : NO_PICKS;
+		r.upload.sync(false);
+		await(() -> r.view.said("Uploaded at"));
+		String body = r.server.bodies.get(0);
+		assertTrue(body, body.contains("\"public\":true"));
+		assertTrue(body, body.contains("\"account\":\"" + UploadKeys.accountTag(UploadFakes.ACCOUNT) + "\""));
+		assertFalse("never the hash itself", body.contains(String.valueOf(UploadFakes.ACCOUNT)));
+		assertTrue(r.view.last().endsWith("(public)."));
+	}
+
+	@Test
+	public void aNoteFromTheServerIsShownInPlaceOfTheUsualMessage()
+	{
+		Rig r = rig();
+		r.server.answer = req -> new Reply(200, "{\"ok\":true,\"public\":false,\"note\":\"Another account is already showing this name publicly.\"}", null);
+		r.upload.sync(false);
+		await(() -> r.view.said("Another account"));
+		assertFalse("a note is a warning, not a success", r.view.statusOk.get(r.view.statusOk.size() - 1));
+	}
+
+	@Test
+	public void anUploadTooSoonAfterTheLastIsSentAgainWhenTheServerSays()
+	{
+		Rig r = rig();
+		int[] puts = {0};
+		r.server.answer = req ->
+		{
+			if (!req.method().equals("PUT"))
+			{
+				return NO_PICKS;
+			}
+			return puts[0]++ == 0 ? new Reply(429, "{\"error\":\"too soon\"}", "7") : OK;
+		};
+		r.upload.sync(false);
+		await(() -> r.view.said("follows in 7 s"));
+		assertFalse("not stuck on Uploading", r.upload.busy());
+		r.clientThread.runAll();
+		assertEquals("one wait is scheduled", 1, r.scheduled.size());
+		assertEquals(7, r.scheduled.get(0).delay);
+		assertEquals(TimeUnit.SECONDS, r.scheduled.get(0).unit);
+
+		r.scheduled.get(0).task.run();
+		r.clientThread.runAll();
+		await(() -> puts(r) == 2);
+		await(() -> r.view.said("Uploaded at"));
+	}
+
+	@Test
+	public void aRetryAfterLoggingOutSendsTheUploadAsItWas()
+	{
+		Rig r = rig();
+		int[] puts = {0};
+		r.server.answer = req ->
+		{
+			if (!req.method().equals("PUT"))
+			{
+				return NO_PICKS;
+			}
+			return puts[0]++ == 0 ? new Reply(429, "{}", "5") : OK;
+		};
+		r.upload.sync(false);
+		await(() -> r.view.said("follows in 5 s"));
+		r.clientThread.runAll();
+		// Logged out before the wait ends: there is no new profile to take, so the old one goes.
+		r.reader.settle.gameState(GameState.LOGIN_SCREEN);
+		r.reader.snap = null;
+		r.scheduled.get(0).task.run();
+		r.clientThread.runAll();
+		await(() -> puts(r) == 2);
+		assertEquals(r.server.bodies.get(0), r.server.bodies.get(1));
+	}
+
+	@Test
+	public void aWaitingRetryIsDroppedWhenUploadsAreSwitchedOff()
+	{
+		Rig r = rig();
+		r.server.answer = req -> req.method().equals("PUT") ? new Reply(429, "{}", "5") : NO_PICKS;
+		r.upload.sync(false);
+		await(() -> r.view.said("follows in 5 s"));
+		r.clientThread.runAll();
+		r.settings.auto = false;
+		r.scheduled.get(0).task.run();
+		r.clientThread.runAll();
+		assertEquals(1, puts(r));
+	}
+
+	@Test
+	public void anUnreachableServerIsNamedAndTheProfileIsSentAgainLater()
+	{
+		Rig r = rig();
+		r.server.answer = req -> null;
+		r.upload.sync(false);
+		await(() -> r.view.said("Couldn't reach the upload server (http://upload.test)"));
+		assertFalse("the failure is shown as a problem", r.view.statusOk.get(r.view.statusOk.size() - 1));
+		assertFalse(r.upload.busy());
+
+		r.server.answer = req -> req.method().equals("PUT") ? OK : NO_PICKS;
+		r.clientThread.runAll(); // marks the profile as due again
+		r.upload.tick();
+		await(() -> puts(r) == 2);
+	}
+
+	@Test
+	public void aServerErrorIsReportedAndRetriedButARefusalIsNot()
+	{
+		Rig r = rig();
+		r.server.answer = req -> req.method().equals("PUT") ? new Reply(503, "oops", null) : NO_PICKS;
+		r.upload.sync(false);
+		await(() -> r.view.said("Upload failed: server error 503"));
+		r.clientThread.runAll();
+		r.upload.tick();
+		await(() -> puts(r) == 2);
+		await(() -> !r.upload.busy());
+
+		Rig refused = rig();
+		refused.server.answer = req -> req.method().equals("PUT")
+			? new Reply(400, "{\"error\":\"Profiles must not contain wealth data\"}", null) : NO_PICKS;
+		refused.upload.sync(false);
+		await(() -> refused.view.said("Upload failed: Profiles must not contain wealth data"));
+		refused.clientThread.runAll();
+		refused.upload.tick();
+		assertEquals("a refusal would only be refused again", 1, puts(refused));
+	}
+
+	@Test
+	public void aSecondUpdateWhileOneIsOnItsWayWaitsForTheNext()
+	{
+		Rig r = rig();
+		r.upload.lock(); // a link reset or delete is under way
+		assertTrue(r.upload.busy());
+		r.upload.sync(false);
+		assertEquals("saved, but not sent", 1, r.files.written.size());
+		assertEquals(0, r.server.count());
+
+		r.upload.unlock();
+		assertFalse(r.upload.busy());
+		r.upload.tick(); // the held update is due
+		await(() -> puts(r) == 1);
+	}
+
+	@Test
+	public void theCopyKeptForLoggingOutIsUploadedIfItsKeyStillBelongsToTheAccount()
+	{
+		Rig r = rig();
+		r.minMinutes[0] = 5;
+		r.upload.sync(false);
+		await(() -> r.view.said("Uploaded at"));
+		r.clientThread.runAll();
+		int judged = r.alerts.applied.size();
+
+		r.upload.changed();
+		r.upload.tick(); // too soon for an update: a copy is kept instead
+		assertEquals(1, puts(r));
+		r.upload.flushPending();
+		await(() -> puts(r) == 2);
+		r.clientThread.runAll();
+		assertEquals("the player has left the world: not judged for alerts", judged, r.alerts.applied.size());
+	}
+
+	@Test
+	public void theCopyKeptForLoggingOutIsNotSentUnderKeysThatWereReset()
+	{
+		Rig r = rig();
+		r.minMinutes[0] = 5;
+		r.upload.sync(false);
+		await(() -> r.view.said("Uploaded at"));
+		r.clientThread.runAll();
+		r.upload.changed();
+		r.upload.tick();
+
+		r.keys.set(UploadFakes.PROFILE_KEY, "AnotherKey_0123456789-abcdefghijklmnopqrstuvwxyz");
+		r.upload.flushPending();
+		await(() -> r.view.said("Your links changed, so that upload was skipped"));
+		assertFalse("not stuck on Uploading", r.upload.busy());
+		assertEquals("nothing went out under the old key", 1, puts(r));
+	}
+
+	@Test
+	public void nothingKeptMeansNothingToFlush()
+	{
+		Rig r = rig();
+		r.upload.flushPending();
+		assertEquals(0, r.server.count());
+		assertEquals(0, r.files.written.size());
+	}
+
+	@Test
+	public void aNewAccountsFirstProfileGoesOutOnceItsLoginHasSettled()
+	{
+		Rig r = rig();
+		r.upload.onSettled();
+		assertEquals("an old login (a hop) changes nothing", 0, r.server.count());
+
+		r.upload.newAccount();
+		r.upload.onSettled();
+		await(() -> puts(r) == 1);
+		await(() -> r.server.count() == 2); // and the website's suggestions
+		r.upload.onSettled();
+		assertEquals("only once", 2, r.server.count());
+	}
+
+	@Test
+	public void theSyncButtonUploadsOnceSettledAndOtherwiseSaysWhy()
+	{
+		Rig r = rig();
+		r.upload.syncPicks();
+		await(() -> puts(r) == 1);
+		assertTrue(r.view.said("Uploading..."));
+
+		Rig loading = rig();
+		loading.reader.settle.gameState(GameState.HOPPING);
+		loading.reader.settle.gameState(GameState.LOGGED_IN); // varbits still on their way
+		loading.upload.syncPicks();
+		assertEquals("Still loading your progress. Try again in a few seconds.", loading.view.last());
+		await(() -> loading.server.count() == 1);
+		assertEquals("only the suggestions are fetched", "GET", loading.server.request(0).method());
+	}
+
+	@Test
+	public void suggestionsAreFetchedOnlyForAnAccountWithUploadsOnAndItsKey()
+	{
+		Rig off = rig();
+		off.settings.auto = false;
+		off.upload.fetchPicks();
+		assertEquals(0, off.server.count());
+
+		Rig noKey = rig();
+		noKey.keys.current = null;
+		noKey.upload.fetchPicks();
+		assertEquals(0, noKey.server.count());
+
+		Rig changing = rig();
+		changing.upload.lock(); // the old id is on its way out: a 404 for it would empty the panel
+		changing.upload.fetchPicks();
+		assertEquals(0, changing.server.count());
+	}
+
+	@Test
+	public void suggestionsFromTheWebsiteReachThePanelAndTheAlerts()
+	{
+		Rig r = rig();
+		r.server.answer = req -> new Reply(200, "{\"picksAt\":123,\"uploadedAt\":5,\"goals\":[]}", null);
+		r.upload.fetchPicks();
+		await(() -> !r.view.picksAt.isEmpty());
+		assertEquals(Long.valueOf(123), r.view.picksAt.get(0));
+		r.clientThread.runAll();
+		assertEquals(1, r.alerts.watched);
+	}
+
+	@Test
+	public void aReplyForAStoppedPluginOrAnotherAccountIsIgnored() throws Exception
+	{
+		Rig stopped = rig();
+		stopped.server.gate = new CountDownLatch(1);
+		stopped.upload.fetchPicks();
+		await(() -> stopped.server.count() == 1);
+		stopped.upload.stop();
+		stopped.server.gate.countDown();
+		Thread.sleep(300); // the reply is handled on another thread; there is nothing to wait on when it is ignored
+		assertTrue(stopped.view.picksAt.isEmpty());
+
+		Rig other = rig();
+		other.server.gate = new CountDownLatch(1);
+		other.upload.fetchPicks();
+		await(() -> other.server.count() == 1);
+		other.keys.current = "AnotherKey_0123456789-abcdefghijklmnopqrstuvwxyz"; // a different account logged in
+		other.server.gate.countDown();
+		Thread.sleep(300);
+		assertTrue(other.view.picksAt.isEmpty());
+	}
+
+	@Test
+	public void aStoppedPluginDoesNotAskForSuggestionsAfterAnUploadReplies() throws Exception
+	{
+		Rig r = rig();
+		r.server.gate = new CountDownLatch(1);
+		r.upload.sync(false);
+		await(() -> r.server.count() == 1);
+		int before = r.upload.session();
+		r.upload.stop();
+		assertNotEquals(before, r.upload.session());
+		r.server.gate.countDown();
+		await(() -> r.view.said("Uploaded at"));
+		r.clientThread.runAll();
+		assertEquals("no suggestions request after stop", 1, r.server.count());
+	}
+
+	@Test
+	public void anInvalidServerAddressIsReportedNotThrown()
+	{
+		Rig r = rig();
+		r.settings.server = "not a url";
+		r.upload.sync(false);
+		await(() -> r.view.said("The upload server address isn't valid."));
+		assertFalse("not stuck on Uploading", r.upload.busy());
+		r.upload.fetchPicks(); // quietly nothing
+	}
+
+	@Test
+	public void forgettingUploadedStateClearsTheSuggestionsAndGoals()
+	{
+		Rig r = rig();
+		r.upload.forgetUploadedState();
+		assertEquals(1, r.alerts.forgotten);
+		assertEquals(Long.valueOf(0), r.view.picksAt.get(0));
+	}
+}

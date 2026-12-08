@@ -42,7 +42,7 @@ import net.runelite.client.ui.PluginPanel;
  * line. It holds no logic of its own; the buttons call back into {@link TaskMasterPlugin}.
  */
 @SuppressWarnings("serial") // a Swing panel: never serialized
-class TaskMasterPanel extends PluginPanel
+class TaskMasterPanel extends PluginPanel implements UploadView
 {
 	interface Actions
 	{
@@ -339,7 +339,8 @@ class TaskMasterPanel extends PluginPanel
 	}
 
 	/** New picks from the service; null means the website hasn't saved any yet. */
-	void setPicks(Picks picks, long picksAt)
+	@Override
+	public void setPicks(Picks picks, long picksAt)
 	{
 		SwingUtilities.invokeLater(() ->
 		{
@@ -795,7 +796,8 @@ class TaskMasterPanel extends PluginPanel
 	private final Set<String> goalPicks = new HashSet<>();
 
 	/** A suggestion was added to your goals (or already was one). */
-	void goalAdded(String pickId)
+	@Override
+	public void goalAdded(String pickId)
 	{
 		SwingUtilities.invokeLater(() ->
 		{
@@ -837,7 +839,8 @@ class TaskMasterPanel extends PluginPanel
 	 * on, and Delete my uploaded data while it's on or this account has uploaded before
 	 * ({@code hasKey}), so it's never offered to players who don't use uploads.
 	 */
-	void setUploadEnabled(boolean on, boolean hasKey)
+	@Override
+	public void setUploadEnabled(boolean on, boolean hasKey)
 	{
 		SwingUtilities.invokeLater(() ->
 		{
@@ -855,7 +858,8 @@ class TaskMasterPanel extends PluginPanel
 		});
 	}
 
-	void setStatus(String text, boolean ok)
+	@Override
+	public void setStatus(String text, boolean ok)
 	{
 		SwingUtilities.invokeLater(() ->
 		{
