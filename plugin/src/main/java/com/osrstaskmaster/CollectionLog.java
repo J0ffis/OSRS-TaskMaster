@@ -1,9 +1,12 @@
 package com.osrstaskmaster;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import lombok.extern.slf4j.Slf4j;
@@ -49,7 +52,7 @@ class CollectionLog
 	private String clogRetryTitle;
 	private Map<String, ProgressStore.Page> clogLayoutCache;
 	/** Item names by id: the profile is built often and the log has about 1,700 slots. */
-	private final Map<Integer, String> itemNames = new java.util.HashMap<>();
+	private final Map<Integer, String> itemNames = new HashMap<>();
 
 	/** Forget the page waiting for a second look (the plugin is stopping). */
 	void reset()
@@ -285,9 +288,9 @@ class CollectionLog
 		// The collection log search sometimes reports an owned item under a variant id (e.g. a
 		// Dossier as 30805 while the page lists 30803). Owned ids that aren't on any page are
 		// matched to page slots by name instead.
-		java.util.Set<Integer> layoutIds = new java.util.HashSet<>();
+		Set<Integer> layoutIds = new HashSet<>();
 		layout.values().forEach(pg -> layoutIds.addAll(pg.items));
-		Map<String, Integer> unmatchedByName = new java.util.HashMap<>();
+		Map<String, Integer> unmatchedByName = new HashMap<>();
 		store.clogItems.forEach((id, qty) ->
 		{
 			if (qty > 0 && !layoutIds.contains(id))
