@@ -61,13 +61,19 @@ class CollectionLog
 		itemNames.clear();
 	}
 
+	/** The game's record for an item (a seam: tests give names without RuneLite's item manager). */
+	ItemComposition composition(int id)
+	{
+		return itemManager.getItemComposition(id);
+	}
+
 	/** An item's name, or null when the game has none for it. */
 	private String itemName(int id)
 	{
 		String name = itemNames.get(id);
 		if (name == null)
 		{
-			ItemComposition c = itemManager.getItemComposition(id);
+			ItemComposition c = composition(id);
 			name = c == null ? null : c.getName();
 			if (name != null)
 			{

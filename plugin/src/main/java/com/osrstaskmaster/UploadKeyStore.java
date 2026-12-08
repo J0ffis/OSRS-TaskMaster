@@ -19,6 +19,12 @@ class UploadKeyStore
 
 	@Inject private ConfigManager configManager;
 
+	/** The RuneLite profile key of the logged-in account (where its upload key lives), or null. */
+	String profileKey()
+	{
+		return configManager.getRSProfileKey();
+	}
+
 	/** A new random key. */
 	static String newKey()
 	{

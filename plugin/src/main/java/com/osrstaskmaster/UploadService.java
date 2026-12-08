@@ -15,7 +15,6 @@ import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.client.callback.ClientThread;
-import net.runelite.client.config.ConfigManager;
 import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.OkHttpClient;
@@ -38,7 +37,6 @@ class UploadService
 {
 	@Inject private Client client;
 	@Inject private ClientThread clientThread;
-	@Inject private ConfigManager configManager;
 	@Inject private OkHttpClient httpClient;
 	@Inject private Gson gson;
 	@Inject private ScheduledExecutorService executor;
@@ -50,7 +48,7 @@ class UploadService
 	@Inject private ProfileFiles files;
 	@Inject private CompletionAlerts alerts;
 
-	private TaskMasterPanel panel;
+	private UploadView panel;
 
 	/** Something changed since the last update: a profile is due (client thread). */
 	private boolean dirty;
@@ -79,7 +77,7 @@ class UploadService
 	/** A link reset or a delete is on its way: the current id is about to stop working. */
 	private volatile boolean linksChanging;
 
-	void bind(TaskMasterPanel panel)
+	void bind(UploadView panel)
 	{
 		this.panel = panel;
 	}
@@ -256,7 +254,7 @@ class UploadService
 		}
 		else
 		{
-			u = new Upload(keys.get(true), configManager.getRSProfileKey(), client.getAccountHash(), config.publicProfile(), snap);
+			u = new Upload(keys.get(true), keys.profileKey(), client.getAccountHash(), config.publicProfile(), snap);
 		}
 		// The panel drops suggestions this profile shows finished, without waiting for the website.
 		publish(snap, u, manual, true);
@@ -272,7 +270,7 @@ class UploadService
 		}
 		pendingAt = System.currentTimeMillis();
 		// The key is read now: once logged out, the account's own settings may not be readable.
-		pending = new Pending(snap, settings.autoUpload() ? keys.get(true) : null, configManager.getRSProfileKey(), client.getAccountHash());
+		pending = new Pending(snap, settings.autoUpload() ? keys.get(true) : null, keys.profileKey(), client.getAccountHash());
 	}
 
 	/**
