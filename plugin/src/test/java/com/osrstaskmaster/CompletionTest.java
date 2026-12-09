@@ -52,6 +52,7 @@ public class CompletionTest
 		assertEquals("goal:g3", CompletionKeys.watchKey(goal("{\"id\":\"g3\",\"type\":\"pet\",\"pet\":\"Pet snakeling\"}")));
 		assertEquals("goal:g4", CompletionKeys.watchKey(goal("{\"id\":\"g4\",\"type\":\"item\",\"item\":\"Abyssal whip\"}")));
 		assertEquals("goal:g5", CompletionKeys.watchKey(goal("{\"id\":\"g5\",\"type\":\"family\",\"family\":\"note\"}")));
+		assertEquals("goal:g6", CompletionKeys.watchKey(goal("{\"id\":\"g6\",\"type\":\"supply\",\"item\":\"Shark\",\"qty\":100,\"mode\":\"maintain\"}")));
 		assertEquals("a goal with a key keeps it", "quest:X", CompletionKeys.watchKey(goal("{\"id\":\"g1\",\"type\":\"quest\",\"quest\":\"X\"}")));
 		assertNull("no id, nothing to judge it by", CompletionKeys.watchKey(goal("{\"type\":\"pet\",\"pet\":\"Baby mole\"}")));
 		assertNull(CompletionKeys.watchKey(goal("{\"id\":\"g9\",\"type\":\"custom\",\"text\":\"Buy a house\"}")));

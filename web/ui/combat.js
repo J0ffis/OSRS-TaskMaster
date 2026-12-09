@@ -1,7 +1,7 @@
 // Combat achievements: task cards, the boss filter and the planner.
 
 import { isGeneralCa, caTierPlan, goalProgress, goalTitle, itemIndex } from "../recommender.js";
-import { CA_TIER_POINTS, CA_TIERS } from "../knowledge-base.js";
+import { CA_TIER_POINTS, CA_TIERS, SUPPLY_ITEMS } from "../knowledge-base.js";
 import { store } from "../storage.js";
 import { addressFor } from "../address.js";
 import { $, esc } from "./dom.js";
@@ -10,7 +10,7 @@ import { SAMPLE, state } from "./state.js";
 import { isReadOnly } from "./data.js";
 import { TIER_LABEL, renderReach } from "./suggestions.js";
 import {
-  addGoalFrom, newGoalId, parseAmount, renderGoalFields, renderGoals, toggleItemGoal,
+  addGoalFrom, newGoalId, parseAmount, renderGoalFields, renderGoals, supplyGoal, toggleItemGoal,
 } from "./goals.js";
 import { saveGoals } from "./publish.js";
 import { openPlanner, saveRoute } from "./route.js";
@@ -261,6 +261,8 @@ $("#cadlg").addEventListener("click", (e) => {
 $("#cadlg").addEventListener("cancel", (e) => { if (caDirty() && !confirm(CA_LEAVE)) e.preventDefault(); });
 
 $("#gtype").addEventListener("change", renderGoalFields);
+// Picking another supply category re-lists its items.
+$("#gfields").addEventListener("change", (e) => { if (e.target.name === "cat") renderGoalFields(); });
 $("#goalform").addEventListener("submit", (e) => {
   e.preventDefault();
   if (isReadOnly()) return;
@@ -278,6 +280,11 @@ $("#goalform").addEventListener("submit", (e) => {
   else if (type === "ca") g.tier = f.get("tier");
   else if (type === "clog") { if (!f.get("page")) return; g.page = f.get("page"); }
   else if (type === "pet") { if (!f.get("pet")) return; g.pet = f.get("pet"); }
+  else if (type === "supply") {
+    const item = f.get("item"), qty = Math.round(+f.get("qty"));
+    if (!SUPPLY_ITEMS[item] || !(qty >= 1 && qty <= 1e6)) return;
+    Object.assign(g, supplyGoal(item, qty, f.get("mode") === "obtain" ? "obtain" : "maintain"), { id: g.id });
+  }
   else if (type === "item") {
     const raw = String(f.get("item") || "").trim();
     if (!raw) return;

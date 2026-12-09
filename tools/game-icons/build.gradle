@@ -40,3 +40,9 @@ application {
 tasks.register('printClasspath') {
     doLast { configurations.runtimeClasspath.each { println it } }
 }
+
+// Writes every item name in the game cache (see DumpItemNames); run by scripts\Update-SupplyItems.ps1.
+tasks.register('dumpItemNames', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.osrstaskmaster.icons.DumpItemNames'
+}

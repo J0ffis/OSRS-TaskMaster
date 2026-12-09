@@ -196,4 +196,29 @@ public class LiveProgressTest
 		assertEquals("150M", LiveProgress.fmt(150_000_000));
 		assertEquals("1.5B", LiveProgress.fmt(1_500_000_000L));
 	}
+
+	@Test
+	public void supplyGoalsAreJudgedFromTheBankCountsAndOnlyWhenThereAreSome()
+	{
+		List<Map<String, Object>> goals = new Gson().fromJson("["
+			+ "{\"id\":\"keep\",\"type\":\"supply\",\"item\":\"Shark\",\"qty\":100,\"mode\":\"maintain\"},"
+			+ "{\"id\":\"more\",\"type\":\"supply\",\"item\":\"Magic logs\",\"qty\":12,\"mode\":\"obtain\",\"base\":5},"
+			+ "{\"id\":\"wait\",\"type\":\"supply\",\"item\":\"Shark\",\"qty\":1,\"mode\":\"obtain\"},"
+			+ "{\"id\":\"hand\",\"type\":\"supply\",\"item\":\"Shark\",\"qty\":1,\"mode\":\"maintain\",\"done\":true}]",
+			new TypeToken<List<Map<String, Object>>>() { }.getType());
+		JsonObject with = new JsonParser().parse("{\"supplies\":{\"asOf\":1,\"counts\":{\"Shark\":130,\"Magic logs\":16}}}").getAsJsonObject();
+		LiveProgress some = new LiveProgress(with, goals);
+		assertTrue("130 >= 100", some.isDone("goal:keep"));
+		assertFalse("16 - 5 = 11 of 12", some.isDone("goal:more"));
+		assertFalse("no baseline yet: waits for the next bank visit", some.isDone("goal:wait"));
+		assertTrue(some.judgedInGame("goal:keep"));
+		JsonObject lower = new JsonParser().parse("{\"supplies\":{\"asOf\":1,\"counts\":{\"Magic logs\":17}}}").getAsJsonObject();
+		LiveProgress after = new LiveProgress(lower, goals);
+		assertFalse("not in the counts: none held", after.isDone("goal:keep"));
+		assertTrue("17 - 5 = 12", after.isDone("goal:more"));
+		LiveProgress none = new LiveProgress(new JsonParser().parse("{}").getAsJsonObject(), goals);
+		assertFalse("no counts: the website's tick decides, not the game", none.judgedInGame("goal:keep"));
+		assertTrue("a ticked goal reads as done", none.isDone("goal:hand"));
+		assertFalse(none.isDone("goal:keep"));
+	}
 }

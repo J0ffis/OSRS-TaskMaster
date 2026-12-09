@@ -11,12 +11,14 @@ import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.StatChanged;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.ScriptPreFired;
 import net.runelite.api.events.VarbitChanged;
+import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
@@ -39,7 +41,9 @@ import net.runelite.client.util.Text;
  * seen at certain moments (collection log items, kill counts from chat; kept in
  * {@link ProgressStore}), and hands it to the player: copied to the clipboard, saved to
  * {@code .runelite/plugin-data/TaskMaster/<name>.json} and, only if the player switches on Automatic
- * upload, sent to the upload service (sync/). Never reads the bank, inventory or equipment.
+ * upload, sent to the upload service (sync/). Never reads inventory or equipment; reads the bank only
+ * when it is opened and only after the player opts in to Automatic upload and the bank option (see
+ * {@link SupplyTracker}).
  */
 @Slf4j
 @PluginDescriptor(
@@ -72,6 +76,7 @@ public class TaskMasterPlugin extends Plugin
 	@Inject private ProfileFiles files;
 	@Inject private PanelIcons icons;
 	@Inject private CompletionOverlay completionOverlay;
+	@Inject private SupplyTracker supplies;
 
 	private final SlayerTaskWatch slayerWatch = new SlayerTaskWatch();
 	/** Your pace per boss and Slayer task (totals in ProgressStore). */
@@ -254,7 +259,18 @@ public class TaskMasterPlugin extends Plugin
 		upload.onSettled();
 	}
 
-	// Bank, inventory and equipment are deliberately never read: no wealth data leaves the client.
+	// Inventory and equipment are never read. The bank is read only when it is opened, and only once the
+	// player has switched on "Include certain bank data within uploads" and Automatic upload: then only
+	// the counts of the named supply items (SupplyItems) are kept. See SupplyTracker.
+
+	@Subscribe
+	public void onItemContainerChanged(ItemContainerChanged e)
+	{
+		if (e.getContainerId() == InventoryID.BANK && reader.settle.settled() && supplies.onContainer(e.getContainerId(), e.getItemContainer()))
+		{
+			upload.changed();
+		}
+	}
 
 	// ---- Collection log -----------------------------------------------------------------
 
@@ -409,7 +425,7 @@ public class TaskMasterPlugin extends Plugin
 		{
 			return;
 		}
-		if ("autoUpload".equals(e.getKey()) || "publicProfile".equals(e.getKey()))
+		if ("autoUpload".equals(e.getKey()) || "publicProfile".equals(e.getKey()) || "includeBankData".equals(e.getKey()))
 		{
 			if ("autoUpload".equals(e.getKey()))
 			{
@@ -417,6 +433,11 @@ public class TaskMasterPlugin extends Plugin
 				settings.endTestUpload();
 			}
 			accountActions.showUploadMode();
+			// Either bank option switched off: forget the counts, and upload now (if on) so the server copy goes too.
+			if (!supplies.active())
+			{
+				supplies.clear();
+			}
 			// Upload straight away so the website reflects the change.
 			if (settings.autoUpload())
 			{

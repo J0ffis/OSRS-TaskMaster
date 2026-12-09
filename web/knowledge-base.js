@@ -522,6 +522,107 @@ export const IRON_SUPPLIES = {
     "Wilderness": { hard: { "Adamantite bar": 2 } },
   },
 };
+// ---- Supply goals (item 4C) -------------------------------------------------------------
+// Every item a player can ask TaskMaster to track from their bank, once they opt in ("Include
+// certain bank data within uploads" in the plugin, which needs Automatic upload). Only the
+// counts of these named items are ever read or sent; nothing else from the bank, no totals, no
+// value. The plugin has the same names baked in (SupplyItems.java, made by
+// scripts\Update-SupplyItems.ps1, which also checks each name is a real item in the game cache);
+// tests/supply-items.test.mjs fails if the two differ.
+// Names were read from the game cache on 2026-12-08. The potion secondaries are the names on the
+// OSRS Wiki's "Herblore secondaries" page (read 2026-12-08); the rest are the usual training
+// and combat items. Elkhorn, Pillar and Umbral coral are listed with the herbs at the owner's request.
+// Potions: the bank holds each dose count as its own item ("Prayer potion(3)"), so a potion is
+// listed once by its family name and counted in doses (4 per full potion).
+const names = (...list) => list;
+const SUPPLY_LISTS = {
+  "Food": names(
+    "Shrimps", "Sardine", "Herring", "Mackerel", "Anchovies", "Trout", "Cod", "Pike", "Salmon", "Tuna",
+    "Lobster", "Bass", "Swordfish", "Monkfish", "Cooked karambwan", "Shark", "Sea turtle", "Manta ray",
+    "Anglerfish", "Dark crab", "Cooked slimy eel", "Cooked sweetcorn", "Curry", "Potato with cheese",
+    "Tuna potato", "Mushroom potato", "Plain pizza", "Meat pizza", "Anchovy pizza", "Pineapple pizza",
+    "Chocolate cake", "Redberry pie", "Meat pie", "Apple pie", "Garden pie", "Fish pie", "Admiral pie",
+    "Wild pie", "Summer pie", "Jug of wine",
+  ),
+  "Potions": names(
+    "Attack potion", "Strength potion", "Defence potion", "Magic potion", "Ranging potion", "Combat potion",
+    "Super attack", "Super strength", "Super defence", "Super combat potion", "Super ranging", "Super magic potion",
+    "Divine super combat potion", "Divine ranging potion", "Divine magic potion", "Divine super attack potion",
+    "Divine super strength potion", "Divine super defence potion", "Divine bastion potion", "Divine battlemage potion",
+    "Bastion potion", "Battlemage potion", "Restore potion", "Super restore", "Prayer potion",
+    "Prayer regeneration potion", "Stamina potion", "Energy potion", "Super energy", "Antipoison", "Superantipoison",
+    "Antidote+", "Antidote++", "Anti-venom", "Anti-venom+", "Antifire potion", "Super antifire potion",
+    "Extended antifire", "Extended super antifire", "Extended anti-venom+", "Extended stamina potion",
+    "Saradomin brew", "Zamorak brew", "Sanfew serum", "Forgotten brew", "Ancient brew", "Armadyl brew",
+    "Guthix balance", "Fishing potion", "Super fishing potion", "Hunter potion", "Compost potion",
+    "Menaphite remedy", "Surge potion", "Absorption", "Overload", "Goading potion",
+  ),
+  "Potion secondaries": names(
+    "Eye of newt", "Unicorn horn dust", "Limpwurt root", "Volcanic ash", "Red spiders' eggs", "Chocolate dust",
+    "White berries", "Toad's legs", "Goat horn dust", "Snape grass", "Mort myre fungus", "Kebbit teeth dust",
+    "Dragon scale dust", "Nail beast nails", "Yew roots", "Wine of Zamorak", "Potato cactus", "Jangerberries",
+    "Magic roots", "Crushed nest", "Poison ivy berries", "Nihil dust", "Ashes", "Silver dust", "Pharmakos berries",
+    "Amylase crystal", "Lava scale shard", "Crystal dust", "Zulrah's scales", "Crushed superior dragon bones",
+    "Marlin scales",
+  ),
+  "Ammo": names(
+    "Bronze arrow", "Iron arrow", "Steel arrow", "Mithril arrow", "Adamant arrow", "Rune arrow", "Amethyst arrow", "Dragon arrow",
+    "Broad arrows", "Bronze bolts", "Iron bolts", "Steel bolts", "Mithril bolts", "Adamant bolts", "Runite bolts",
+    "Broad bolts", "Amethyst broad bolts", "Dragon bolts", "Opal dragon bolts (e)", "Jade dragon bolts (e)",
+    "Pearl dragon bolts (e)", "Topaz dragon bolts (e)", "Sapphire dragon bolts (e)", "Emerald dragon bolts (e)",
+    "Ruby dragon bolts (e)", "Diamond dragon bolts (e)", "Dragonstone dragon bolts (e)", "Onyx dragon bolts (e)",
+    "Bronze dart", "Iron dart", "Steel dart", "Mithril dart", "Adamant dart", "Rune dart", "Dragon dart",
+    "Bronze javelin", "Iron javelin", "Steel javelin", "Mithril javelin", "Adamant javelin", "Rune javelin", "Dragon javelin",
+    "Bronze knife", "Iron knife", "Steel knife", "Mithril knife", "Adamant knife", "Rune knife", "Dragon knife",
+    "Bronze thrownaxe", "Iron thrownaxe", "Steel thrownaxe", "Mithril thrownaxe", "Adamant thrownaxe", "Rune thrownaxe", "Dragon thrownaxe",
+    "Chinchompa", "Red chinchompa", "Black chinchompa",
+  ),
+  "Herbs": names(
+    "Guam leaf", "Marrentill", "Tarromin", "Harralander", "Ranarr weed", "Toadflax", "Irit leaf", "Avantoe", "Kwuarm",
+    "Huasca", "Snapdragon", "Cadantine", "Lantadyme", "Dwarf weed", "Torstol",
+    "Grimy guam leaf", "Grimy marrentill", "Grimy tarromin", "Grimy harralander", "Grimy ranarr weed", "Grimy toadflax",
+    "Grimy irit leaf", "Grimy avantoe", "Grimy kwuarm", "Grimy huasca", "Grimy snapdragon", "Grimy cadantine",
+    "Grimy lantadyme", "Grimy dwarf weed", "Grimy torstol",
+    "Elkhorn coral", "Pillar coral", "Umbral coral",
+  ),
+  "Ores": names(
+    "Copper ore", "Tin ore", "Iron ore", "Silver ore", "Coal", "Gold ore", "Mithril ore", "Adamantite ore", "Runite ore",
+    "Blurite ore", "Lovakite ore",
+  ),
+  "Bars": names(
+    "Bronze bar", "Iron bar", "Steel bar", "Silver bar", "Gold bar", "Mithril bar", "Adamantite bar", "Runite bar",
+    "Blurite bar", "Lovakite bar",
+  ),
+  "Gems": names(
+    "Uncut opal", "Uncut jade", "Uncut red topaz", "Uncut sapphire", "Uncut emerald", "Uncut ruby", "Uncut diamond",
+    "Uncut dragonstone", "Uncut onyx", "Uncut zenyte", "Opal", "Jade", "Red topaz", "Sapphire", "Emerald", "Ruby",
+    "Diamond", "Dragonstone", "Onyx", "Zenyte",
+  ),
+  "Planks": names("Plank", "Oak plank", "Teak plank", "Mahogany plank"),
+  "Logs": names(
+    "Logs", "Oak logs", "Willow logs", "Teak logs", "Maple logs", "Arctic pine logs", "Mahogany logs", "Yew logs",
+    "Magic logs", "Redwood logs",
+  ),
+};
+/** The categories, in the order the picker shows them. "Quest items" holds IRON_ITEMS names no other category has. */
+export const SUPPLY_CATEGORIES = [...Object.keys(SUPPLY_LISTS), "Quest items"];
+/**
+ * Every trackable item: { name: { category, doses? } }. `doses: true` marks a potion family: the
+ * bank's "(4)" to "(1)" items all count towards it, in doses. IRON_ITEMS names that no list above
+ * has (quest-only items such as "Agility potion(4)") are "Quest items" and counted by exact name.
+ * `charges: true` marks an item held with 1 to 5 charges, each counting as one item.
+ */
+export const SUPPLY_ITEMS = (() => {
+  const out = {};
+  for (const [category, list] of Object.entries(SUPPLY_LISTS)) {
+    for (const name of list) out[name] = category === "Potions" ? { category, doses: true } : { category };
+  }
+  for (const name of Object.keys(IRON_ITEMS)) out[name] ??= { category: "Quest items" };
+  // The pendant is held with 1 to 5 charges: any of them counts as one (`charges`), not as doses.
+  out["Digsite pendant"] = { category: "Quest items", charges: true };
+  return out;
+})();
+
 // Group Ironman: team content is a natural fit for the group. Applied to collection log pages
 // on the Raids tab and to the team bosses below (and their combat achievements).
 export const GROUP_CONTENT_BOOST = 5;

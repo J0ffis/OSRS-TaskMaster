@@ -229,6 +229,11 @@ final class LiveProgress
 				Boolean inLog = item == null ? null : ownedOrNull(item);
 				return inLog != null ? inLog : Boolean.TRUE.equals(g.get("done"));
 			}
+			if ("supply".equals(type))
+			{
+				Boolean met = supplyMet(g);
+				return met != null ? met : Boolean.TRUE.equals(g.get("done"));
+			}
 			if ("caboss".equals(type))
 			{
 				int max = CA_TIERS.indexOf(String.valueOf(g.get("tier")));
@@ -271,11 +276,48 @@ final class LiveProgress
 			return true;
 		}
 		Map<String, Object> g = goalsById.get(key.substring("goal:".length()));
+		if (g != null && "supply".equals(g.get("type")))
+		{
+			// Only judged from the bank counts, which exist only with the bank option and Automatic upload on.
+			return supplyHeld(g) != null;
+		}
 		if (g == null || !"item".equals(g.get("type")))
 		{
 			return true;
 		}
 		return g.get("item") instanceof String && ownedOrNull((String) g.get("item")) != null;
+	}
+
+	/**
+	 * How many of a supply goal's item the last bank visit saw (0 when it isn't in the counts), or null
+	 * when the profile has no bank counts (the options are off): then the goal is ticked off by hand.
+	 */
+	private Integer supplyHeld(Map<String, Object> g)
+	{
+		JsonObject counts = PickProgress.obj(PickProgress.obj(profile, "supplies"), "counts");
+		if (counts == null || !(g.get("item") instanceof String))
+		{
+			return null;
+		}
+		JsonElement n = counts.get((String) g.get("item"));
+		return n != null && n.isJsonPrimitive() ? n.getAsInt() : 0;
+	}
+
+	/** A supply goal judged from the counts: "maintain" holds at least qty now; "obtain" has gained qty over its baseline. Null without counts. */
+	private Boolean supplyMet(Map<String, Object> g)
+	{
+		Integer held = supplyHeld(g);
+		if (held == null || !(g.get("qty") instanceof Number))
+		{
+			return null;
+		}
+		int qty = ((Number) g.get("qty")).intValue();
+		if ("maintain".equals(g.get("mode")))
+		{
+			return held >= qty;
+		}
+		// A gather goal counts from its baseline; with none yet it waits for the next bank visit.
+		return g.get("base") instanceof Number ? Boolean.valueOf(held - ((Number) g.get("base")).intValue() >= qty) : Boolean.FALSE;
 	}
 
 	// ---- Up-to-date rows --------------------------------------------------------------------

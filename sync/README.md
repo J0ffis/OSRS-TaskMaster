@@ -40,6 +40,12 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   from it. Every old link (the owner's and shared ones) then returns 404. Only the holder of the
   current key can do this, and the plugin pauses uploads meanwhile so the old id can't be
   recreated.
+- **Supply counts (opt in).** A profile may carry `supplies: { asOf, counts: { item: n } }` (the plugin's
+  "Include certain bank data within uploads"). The service keeps only plain whole counts (names up to
+  60 characters, at most 400 items). They are owner-only: `forVisitors` removes them from share links and
+  public profiles, as it does `slayer.finished`. They go with the profile on delete, and the plugin
+  uploads straight away when the option is switched off so the stored copy is replaced. Goals of type
+  `supply` are saved like any other goal.
 - **Delete my uploaded data** in the plugin deletes the row, switches uploads off and retires
   the key, so old links stop working.
 

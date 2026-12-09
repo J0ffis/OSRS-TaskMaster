@@ -9,6 +9,15 @@ import { $, cap, esc } from "./dom.js";
 import { wikiPage } from "./cards.js";
 import { isReadOnly, keyOf } from "./data.js";
 import { schedulePicks } from "./publish.js";
+import { SUPPLY_ITEMS } from "../knowledge-base.js";
+
+/** The Keep / Gather buttons next to a quest or diary supply item (owner pages only). */
+export function supplyGoalHTML(item, qty) {
+  if (isReadOnly() || !SUPPLY_ITEMS[item]) return "";
+  const q = Math.max(1, +qty || 1);
+  return ` <span class="supplygoal"><button type="button" class="link small" data-supplygoal="${esc(item)}" data-qty="${q}" data-mode="maintain" title="Add a goal: keep ${q} in your bank">Keep goal</button>` +
+    `<button type="button" class="link small" data-supplygoal="${esc(item)}" data-qty="${q}" data-mode="obtain" title="Add a goal: gather ${q} more">Gather goal</button></span>`;
+}
 
 // Goals left out of the plan (unticked) while the planner is open.
 const planOff = new Set();
@@ -48,7 +57,7 @@ function supplyHTML(i) {
   const lv = [...Object.entries(i.skills ?? {}).map(([k, l]) => `${cap(k)} ${l}`), ...(i.quests ?? [])]
     .map((x) => (i.missing?.includes(x) ? `<b title="You don't have this yet">${esc(x)}</b>` : `${esc(x)} ✓`));
   const name = i.qty > 1 ? `${i.qty} × ${i.item}` : i.item;
-  return `<li><a href="${esc(wikiPage(i.item))}" target="_blank" rel="noopener noreferrer" title="Open ${esc(i.item)} on the OSRS Wiki">${esc(name)}</a>${i.shop ? `<span class="shopstar" title="${esc(`Also sold in shops: ${i.shop}`)}">*</span>` : ""}: ${esc(i.how ?? "make or gather it")}${lv.length ? ` (${lv.join(", ")})` : ""}${i.alt ? `, or ${esc(i.alt)}` : ""}</li>`;
+  return `<li><a href="${esc(wikiPage(i.item))}" target="_blank" rel="noopener noreferrer" title="Open ${esc(i.item)} on the OSRS Wiki">${esc(name)}</a>${i.shop ? `<span class="shopstar" title="${esc(`Also sold in shops: ${i.shop}`)}">*</span>` : ""}: ${esc(i.how ?? "make or gather it")}${lv.length ? ` (${lv.join(", ")})` : ""}${i.alt ? `, or ${esc(i.alt)}` : ""}${i.held > 0 && i.held < i.qty ? ` <span class="muted">(you hold ${i.held}, as of last bank visit)</span>` : ""}${supplyGoalHTML(i.item, i.qty)}</li>`;
 }
 
 /** "About 3–5 hours for the 2 training steps with a time; 7 steps without a time estimate". */

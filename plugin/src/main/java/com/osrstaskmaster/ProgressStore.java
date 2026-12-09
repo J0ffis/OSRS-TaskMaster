@@ -44,6 +44,13 @@ public class ProgressStore
 	public Map<String, KillPace.Entry> bossPace = new LinkedHashMap<>();
 	/** Your pace per Slayer task, under the task's name. */
 	public Map<String, KillPace.Entry> slayerPace = new LinkedHashMap<>();
+	/**
+	 * Counts of the allowlisted supply items (SupplyItems) as of the last bank visit, kept only while
+	 * "Include certain bank data within uploads" and Automatic upload are both on (SupplyTracker).
+	 */
+	public Map<String, Integer> supplyCounts = new LinkedHashMap<>();
+	/** When the bank was last read for {@link #supplyCounts}, epoch millis; 0 when nothing is kept. */
+	public long supplyAt;
 
 	public static class FinishedTask
 	{
@@ -97,6 +104,8 @@ public class ProgressStore
 		List<FinishedTask> slayerFinished;
 		Map<String, KillPace.Entry> bossPace;
 		Map<String, KillPace.Entry> slayerPace;
+		Map<String, Integer> supplyCounts;
+		long supplyAt;
 	}
 
 	/** Saved progress read back, or null when it can't be read (damaged, or a format this version doesn't know). */
@@ -123,6 +132,8 @@ public class ProgressStore
 		slayerFinished = new ArrayList<>();
 		bossPace = new LinkedHashMap<>();
 		slayerPace = new LinkedHashMap<>();
+		supplyCounts = new LinkedHashMap<>();
+		supplyAt = 0;
 
 		String json = configManager.getRSProfileConfiguration(TaskMasterConfig.GROUP, KEY);
 		if (json == null || json.isEmpty())
@@ -146,6 +157,7 @@ public class ProgressStore
 		if (s.slayerFinished != null) slayerFinished = s.slayerFinished;
 		if (s.bossPace != null) bossPace = s.bossPace;
 		if (s.slayerPace != null) slayerPace = s.slayerPace;
+		if (s.supplyCounts != null && s.supplyAt > 0) { supplyCounts = s.supplyCounts; supplyAt = s.supplyAt; }
 		// Re-save so any fields from older versions (e.g. wealth) are dropped.
 		save();
 	}
@@ -161,6 +173,8 @@ public class ProgressStore
 		s.slayerFinished = slayerFinished;
 		s.bossPace = bossPace;
 		s.slayerPace = slayerPace;
+		s.supplyCounts = supplyCounts;
+		s.supplyAt = supplyAt;
 		configManager.setRSProfileConfiguration(TaskMasterConfig.GROUP, KEY, gson.toJson(s));
 	}
 }

@@ -137,6 +137,11 @@ async function upload(request, env) {
   // Older plugin versions also sent the world the player was on. Nothing uses it, and it would show
   // where they are to anyone with their link, so it is never stored.
   if (profile.player && typeof profile.player === "object") delete profile.player.world;
+  // Supply counts (opt-in bank data): only a small { asOf, counts } of plain item counts is kept.
+  if ("supplies" in profile) {
+    const s = cleanSupplies(profile.supplies);
+    if (s) profile.supplies = s; else delete profile.supplies;
+  }
   const profileJson = JSON.stringify(profile);
   if (profileJson.length > MAX_PROFILE_BYTES) throw new HttpError(413, "Profile is too large");
 
@@ -408,7 +413,7 @@ function cleanPick(p, tier) {
 
 // The goal a pick would make (what the website's "Make it a goal" builds), for the panel's
 // "Make it a goal". Only the website's goal kinds, small, and without an id (added when used).
-const GOAL_TYPES = ["skill", "xp", "pet", "item", "quest", "diary", "family", "clog", "catask", "cabundle", "ca"];
+const GOAL_TYPES = ["skill", "xp", "pet", "item", "quest", "diary", "family", "clog", "catask", "cabundle", "ca", "supply"];
 function cleanGoal(g) {
   if (!g || typeof g !== "object" || Array.isArray(g) || !GOAL_TYPES.includes(g.type)) return null;
   const { id, ...rest } = g;
@@ -428,9 +433,27 @@ async function readPicks(env, id) {
   return json({ picks, picksAt: row.picks_at ?? null, uploadedAt: row.updated_at, goals: JSON.parse(row.goals || "[]") }, 200);
 }
 
-/** Parts of a profile only its owner is shown: when each Slayer task was finished. */
+/**
+ * The opt-in bank data ("Include certain bank data within uploads"): { asOf, counts: { item: n } }
+ * with plain names and whole counts only, at most MAX_SUPPLY_ITEMS of them. Anything else is
+ * dropped; null when nothing usable is left.
+ */
+const MAX_SUPPLY_ITEMS = 400;
+function cleanSupplies(s) {
+  if (!s || typeof s !== "object" || Array.isArray(s) || !s.counts || typeof s.counts !== "object" || Array.isArray(s.counts)) return null;
+  const counts = {};
+  for (const [name, n] of Object.entries(s.counts)) {
+    if (Object.keys(counts).length >= MAX_SUPPLY_ITEMS) break;
+    if (name.length >= 1 && name.length <= 60 && Number.isInteger(n) && n > 0) counts[name] = n;
+  }
+  const asOf = Number.isInteger(s.asOf) && s.asOf > 0 ? s.asOf : null;
+  return asOf ? { asOf, counts } : null;
+}
+
+/** Parts of a profile only its owner is shown: when each Slayer task was finished, and the supply counts. */
 function forVisitors(profileJson) {
   const profile = JSON.parse(profileJson);
+  delete profile.supplies;
   if (profile?.slayer && typeof profile.slayer === "object") delete profile.slayer.finished;
   return JSON.stringify(profile);
 }

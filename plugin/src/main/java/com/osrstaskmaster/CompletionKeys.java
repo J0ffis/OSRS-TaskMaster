@@ -67,7 +67,7 @@ final class CompletionKeys
 		}
 		Object type = g.get("type");
 		Object id = g.get("id");
-		boolean judged = "pet".equals(type) || "item".equals(type) || "family".equals(type);
+		boolean judged = "pet".equals(type) || "item".equals(type) || "family".equals(type) || "supply".equals(type);
 		return judged && id instanceof String && !((String) id).isEmpty() ? "goal:" + id : null;
 	}
 

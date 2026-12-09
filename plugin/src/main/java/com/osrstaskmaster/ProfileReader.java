@@ -23,6 +23,7 @@ class ProfileReader
 	@Inject private SnapshotCollector collector;
 	@Inject private CollectionLog collectionLog;
 	@Inject private ProgressStore store;
+	@Inject private SupplyTracker supplies;
 
 	/**
 	 * The profile, or null when it can't be read: not logged in, or the login's varbits aren't all
@@ -40,6 +41,12 @@ class ProfileReader
 		// A copy, because the profile becomes JSON off the client thread while chat messages keep
 		// changing the store's map. Everything else in the profile is built fresh for it.
 		snapshot.put("killCounts", new LinkedHashMap<>(store.killCounts));
+		// Only with "Include certain bank data within uploads" and Automatic upload both on, and after a bank visit.
+		Map<String, Object> supplySection = supplies.section();
+		if (supplySection != null)
+		{
+			snapshot.put("supplies", supplySection);
+		}
 		if (log.isDebugEnabled())
 		{
 			log.debug("OSRS TaskMaster: profile read in {} ms", (System.nanoTime() - started) / 1_000_000);
