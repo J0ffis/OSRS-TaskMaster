@@ -62,7 +62,11 @@ class SupplyTracker
 			// Only the name is looked at, and only to match it against the allowlist.
 			slots.add(new SupplyReader.Stack(item.getQuantity() > 0 ? itemManager.getItemComposition(item.getId()).getName() : null, item.getQuantity()));
 		}
-		return record(SupplyReader.read(slots, potionStore()), System.currentTimeMillis());
+		List<SupplyReader.Stack> potionStore = potionStore();
+		Map<String, Integer> counts = SupplyReader.read(slots, potionStore);
+		// Sizes only, never names or counts of items.
+		log.debug("OSRS TaskMaster: read the bank: {} supply items counted, {} potions in potion storage", counts.size(), potionStore.size());
+		return record(counts, System.currentTimeMillis());
 	}
 
 	/**

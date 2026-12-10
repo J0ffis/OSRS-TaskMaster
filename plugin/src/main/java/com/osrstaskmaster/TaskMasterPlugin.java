@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.ItemContainer;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.ItemContainerChanged;
@@ -60,6 +61,8 @@ public class TaskMasterPlugin extends Plugin
 
 	@Inject private Client client;
 	@Inject private ClientThread clientThread;
+	/** The bank was opened before the login settled: read it once it has. Client thread. */
+	private boolean bankPending;
 	@Inject private ClientToolbar clientToolbar;
 	@Inject private ItemManager itemManager;
 	@Inject private SnapshotCollector collector;
@@ -256,6 +259,16 @@ public class TaskMasterPlugin extends Plugin
 	{
 		// From now on a higher task count is a finished task.
 		baselineSlayer();
+		// The bank came in before the login settled (the potion storage's varbits weren't in yet): read it now.
+		if (bankPending)
+		{
+			bankPending = false;
+			ItemContainer bank = client.getItemContainer(InventoryID.BANK);
+			if (bank != null && supplies.onContainer(InventoryID.BANK, bank))
+			{
+				upload.changed();
+			}
+		}
 		upload.onSettled();
 	}
 
@@ -266,7 +279,20 @@ public class TaskMasterPlugin extends Plugin
 	@Subscribe
 	public void onItemContainerChanged(ItemContainerChanged e)
 	{
-		if (e.getContainerId() == InventoryID.BANK && reader.settle.settled() && supplies.onContainer(e.getContainerId(), e.getItemContainer()))
+		if (e.getContainerId() != InventoryID.BANK)
+		{
+			return;
+		}
+		// Only whether the bank counts are on and the login has settled: nothing from the bank itself.
+		log.debug("OSRS TaskMaster: bank container changed (settled={}, bank counts on={})", reader.settle.settled(), supplies.active());
+		if (!reader.settle.settled())
+		{
+			// Too early (the login's varbits, which hold the potion storage, are still coming in):
+			// read the bank as soon as the login settles instead of losing this visit.
+			bankPending = true;
+			return;
+		}
+		if (supplies.onContainer(e.getContainerId(), e.getItemContainer()))
 		{
 			upload.changed();
 		}
