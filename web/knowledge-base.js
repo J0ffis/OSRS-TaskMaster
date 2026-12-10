@@ -543,6 +543,10 @@ const SUPPLY_LISTS = {
     "Tuna potato", "Mushroom potato", "Plain pizza", "Meat pizza", "Anchovy pizza", "Pineapple pizza",
     "Chocolate cake", "Redberry pie", "Meat pie", "Apple pie", "Garden pie", "Fish pie", "Admiral pie",
     "Wild pie", "Summer pie", "Jug of wine",
+    // Deep-sea trawling catches, and other everyday food (names checked in the game cache 2026-12-10).
+    "Haddock", "Yellowfin", "Halibut", "Bluefin", "Marlin", "Cave eel", "Lava eel", "Rainbow fish",
+    "Cooked chicken", "Cooked meat", "Bread", "Cake", "Chocolate bomb", "Baked potato", "Potato with butter",
+    "Egg potato", "Chilli potato",
   ),
   "Potions": names(
     "Attack potion", "Strength potion", "Defence potion", "Magic potion", "Ranging potion", "Combat potion",
