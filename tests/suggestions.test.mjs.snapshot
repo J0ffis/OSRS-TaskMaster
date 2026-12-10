@@ -48,7 +48,7 @@ Long      clog      50  Get Magma mutagen  | From the Zulrah collection log page
 Long      clog      50  Get Jar of Swamp  | From the Zulrah collection log page (Bosses tab).
 Long      clog      47  Complete the Kalphite Queen log  | 4/6 slots. Missing: Kq head, Dragon pickaxe.
 Long      clog      45  Complete the Wintertodt log  | 7/10 slots. Missing: Tome of Fire (empty), Pyromancer hood, Pyromancer robe.
-Long      goals     45  Goal: Dragon Slayer II  | Currently not started.
+Long      goals     45  Goal: Dragon Slayer II  | Currently not started. Needs 62 Crafting (you: 61), 70 Smithing (you: 68), Dream Mentor, A Tail of Two Cats and 2 more.
 Long      combat    40  Finish every Hard task at Grotesque Guardians  | Tasks: “Don't Look at the Eclipse”, “Prison Break”, “Granite Footwork” and 1 more
 Long      combat    40  Finish every Hard task at Royal Titans  | Tasks: “Perfect Royal Titans”, “Royal Titan Speed-Runner”, “Titan Killer” and 1 more
 
@@ -80,7 +80,6 @@ A Kingdom Divided
 Wilderness Easy diary
 Western Provinces Medium diary  | missing: Eagles' Peak
 Kourend & Kebos Hard diary  | missing: 70 smithing, Dream Mentor
-Varrock Hard diary  | missing: 66 hunter, Enlightened Journey
 Secrets of the North  | missing: Making Friends with My Arm, Hazeel Cult
 Desert Medium diary  | missing: Eagles' Peak, Enakhra's Lament
 Fremennik Medium diary  | missing: Between a Rock..., Eagles' Peak
@@ -199,7 +198,6 @@ A Kingdom Divided
 Wilderness Easy diary
 Western Provinces Medium diary  | missing: Eagles' Peak
 Kourend & Kebos Hard diary  | missing: 70 smithing, Dream Mentor
-Varrock Hard diary  | missing: 66 hunter, Enlightened Journey
 Secrets of the North  | missing: Making Friends with My Arm, Hazeel Cult
 Desert Medium diary  | missing: Eagles' Peak, Enakhra's Lament
 Fremennik Medium diary  | missing: Between a Rock..., Eagles' Peak
@@ -253,7 +251,7 @@ Quick     clog      32  Get Guild hunter headwear  | From the Hunter Guild colle
 Quick     clog      32  Get Guild hunter top  | From the Hunter Guild collection log page (Other tab).
 
 == Medium: top 15 of 276
-Medium    goals     60  Goal: Dragon Slayer II  | Currently in progress.
+Medium    goals     60  Goal: Dragon Slayer II  | Currently in progress. You meet its level and quest requirements.
 Medium    quests    53  Finish A Porcine of Interest  | Pick up where you left off: you meet its level and quest requirements.
 Medium    quests    53  Finish Recipe for Disaster - Wartface & Bentnoze  | Pick up where you left off: you meet its level and quest requirements.
 Medium    quests    53  Finish The Ides of Milk  | Pick up where you left off: you meet its level and quest requirements.
@@ -358,7 +356,7 @@ Quick     combat    35  I'd Rather Be Illiterate  | Deranged Archaeologist: Kill
 Quick     combat    35  Giant Mole Champion  | Giant Mole: Kill the Giant mole 25 times.
 
 == Medium: top 15 of 284
-Medium    goals     60  Goal: Recipe for Disaster  | Currently in progress.
+Medium    goals     60  Goal: Recipe for Disaster  | Currently in progress. You meet its level and quest requirements.
 Medium    quests    53  Finish Getting Ahead  | Pick up where you left off: you meet its level and quest requirements.
 Medium    quests    53  Finish Mage Arena II  | Pick up where you left off: you meet its level and quest requirements.
 Medium    quests    53  Finish My Arm's Big Adventure  | Pick up where you left off: you meet its level and quest requirements.
@@ -421,11 +419,11 @@ Sins of the Father
 Wilderness Easy diary
 Lumbridge & Draynor Hard diary  | missing: Recipe for Disaster
 Kourend & Kebos Hard diary  | missing: Dream Mentor
-Varrock Hard diary  | missing: Enlightened Journey
-Song of the Elves  | missing: 70 hunter, Mourning's End Part II
 Secrets of the North  | missing: Making Friends with My Arm
+Varrock Hard diary  | missing: 69 hunter, Enlightened Journey
 Dragon Slayer II  | missing: Dream Mentor, Barbarian Training
 Falador Hard diary  | missing: Grim Tales, The Slug Menace
+Desert Hard diary  | missing: Dream Mentor, Eagles' Peak
 
 == Hidden until unlocked
 Abyssal Sire: 85 Slayer (14)
@@ -481,7 +479,7 @@ Medium    diaries   69  Morytania Medium diary  | 1 of 4 tiers done. Open the di
 Medium    levels    62  Train Construction to 60  | 50 → 60: 165K XP to go.
 Medium    clog      62  Complete the Wintertodt log  | 8/10 slots. Missing: Dragon axe (plus the pet).
 Medium    diaries   61  Western Provinces Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
-Medium    goals     60  Goal: Recipe for Disaster  | Currently in progress.
+Medium    goals     60  Goal: Recipe for Disaster  | Currently in progress. You meet its level and quest requirements.
 Medium    diaries   57  Desert Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
 Medium    diaries   57  Fremennik Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
 Medium    levels    55  Train Mining to 68  | 60 → 68: 331K XP to go. About 4–5 hours.
@@ -621,7 +619,7 @@ Long      diaries   59  Kourend & Kebos Hard diary  | 2 of 4 tiers done. Open th
 Long      clog      52  Complete the Barrows Chests log  | 21/25 slots. Missing: Guthan's platebody, Ahrim's robeskirt, Guthan's warspear, Torag's hammers.
 Long      clog      49  Reach Steel collection log rank  | 376/500 logged items for the Steel staff of collection. 124 more to go.
 Long      clog      48  Complete the Wintertodt log  | 6/10 slots. Missing: Pyromancer garb, Pyromancer robe, Warm gloves (plus the pet).
-Long      goals     45  Goal: Dragon Slayer II  | Currently not started.
+Long      goals     45  Goal: Dragon Slayer II  | Currently not started. Needs 62 Crafting (you: 61), 70 Smithing (you: 68), Dream Mentor, A Tail of Two Cats and 2 more.
 Long      clog      42  Get Guthan's platebody  | From the Barrows Chests collection log page (Bosses tab).
 Long      clog      42  Get Ahrim's robeskirt  | From the Barrows Chests collection log page (Bosses tab).
 Long      clog      42  Get Guthan's warspear  | From the Barrows Chests collection log page (Bosses tab).
@@ -660,7 +658,6 @@ A Kingdom Divided
 Wilderness Easy diary
 Western Provinces Medium diary  | missing: Eagles' Peak
 Kourend & Kebos Hard diary  | missing: 70 smithing, Dream Mentor
-Varrock Hard diary  | missing: 66 hunter, Enlightened Journey
 Secrets of the North  | missing: Making Friends with My Arm, Hazeel Cult
 Desert Medium diary  | missing: Eagles' Peak, Enakhra's Lament
 Fremennik Medium diary  | missing: Between a Rock..., Eagles' Peak

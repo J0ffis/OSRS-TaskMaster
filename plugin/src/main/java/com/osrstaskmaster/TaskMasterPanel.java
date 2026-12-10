@@ -72,13 +72,13 @@ class TaskMasterPanel extends PluginPanel implements UploadView
 		JButton site = new JButton("Open website");
 		site.addActionListener(e -> actions.openWebsite());
 		JButton copy = new JButton("Copy my profile");
-		copy.setToolTipText("Updates your profile and copies it, ready to paste on the website");
+		copy.setToolTipText(PanelStyle.tip("Updates your profile and copies it, ready to paste on the website"));
 		copy.addActionListener(e -> actions.copyProfile());
 
 		uploadButtons.setBackground(ColorScheme.DARK_GRAY_COLOR);
 		// No Upload now button: Sync (under Your next grinds) uploads straight away too.
 		JButton share = new JButton("Copy share link");
-		share.setToolTipText("A view-only link to your suggestions, for friends");
+		share.setToolTipText(PanelStyle.tip("A view-only link to your suggestions, for friends"));
 		share.addActionListener(e -> actions.copyShareLink());
 		uploadButtons.add(share);
 
@@ -99,9 +99,9 @@ class TaskMasterPanel extends PluginPanel implements UploadView
 		help.setBorder(BorderFactory.createEmptyBorder(12, 0, 8, 0));
 
 		JButton folder = new JButton("Save profile as...");
-		folder.setToolTipText("Save a copy of your profile as a file, to load on the website");
+		folder.setToolTipText(PanelStyle.tip("Save a copy of your profile as a file, to load on the website"));
 		folder.addActionListener(e -> actions.saveProfileAs());
-		deleteButton.setToolTipText("Delete your profile and goals from the OSRS TaskMaster server and turn Automatic upload off");
+		deleteButton.setToolTipText(PanelStyle.tip("Deletes your profile and goals from the server and turns Automatic upload off"));
 		deleteButton.addActionListener(e ->
 		{
 			int answer = JOptionPane.showConfirmDialog(this,
@@ -114,7 +114,7 @@ class TaskMasterPanel extends PluginPanel implements UploadView
 				actions.deleteUploaded();
 			}
 		});
-		resetButton.setToolTipText("Give your profile new links. Use this if your own link (the one Open website uses) was shared by mistake");
+		resetButton.setToolTipText(PanelStyle.tip("New links for your profile. Use if your link was shared by mistake"));
 		resetButton.addActionListener(e ->
 		{
 			int answer = JOptionPane.showConfirmDialog(this,

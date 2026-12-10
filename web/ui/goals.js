@@ -1,14 +1,15 @@
 // Goals: making them from cards, the list, the add-a-goal form, item goals.
 
 import {
-  analyse, goalTitle, profileIssues, goalProgress, caTierPlan, itemIndex, completions, petInfo, fmt,
+  analyse, goalTitle, profileIssues, goalProgress, caTierPlan, itemIndex, completions, petInfo, fmt, supplyHeld, fixSupplyBases,
 } from "../recommender.js";
-import { SKILLS, DIARIES, CA_TIERS } from "../knowledge-base.js";
+import { SKILLS, DIARIES, CA_TIERS, SUPPLY_ITEMS, SUPPLY_CATEGORIES } from "../knowledge-base.js";
 import { state } from "./state.js";
 import { saveGoals } from "./publish.js";
 import { renderReach } from "./suggestions.js";
 import { cardIcon, renderCards, wikiLink } from "./cards.js";
 import { isReadOnly } from "./data.js";
+import { suggestionFor, suggestionsHTML } from "./typeahead.js";
 import { $, byPageName, cap, esc, pageLabel } from "./dom.js";
 import { openGoals, renderPlan, renderRoute } from "./route.js";
 import { renderTabs } from "./account.js";
@@ -63,7 +64,8 @@ const GOAL_CATEGORY = { quest: "quests", diary: "diaries", ca: "combat", catask:
  */
 function dropDoneGoals() {
   if (isReadOnly() || !state.goals.length || profileIssues(state.raw ?? state.snap).length) return false;
-  const keep = state.goals.filter((g) => !goalProgress(g, state.snap).done);
+  // A "keep N in your bank" goal is a standing target (ongoing): it stays while it is met.
+  const keep = state.goals.filter((g) => { const p = goalProgress(g, state.snap); return !p.done || p.ongoing; });
   if (keep.length === state.goals.length) return false;
   state.goals = keep;
   saveGoals();
@@ -73,6 +75,8 @@ function dropDoneGoals() {
 export function renderGoals() {
   const el = $("#goals");
   const ro = isReadOnly();
+  // "Gather N more" goals take their starting count from the first bank counts they see (owner only).
+  if (!ro && !profileIssues(state.raw ?? state.snap).length && fixSupplyBases(state.goals, state.snap)) saveGoals();
   if (dropDoneGoals()) { renderReach(); renderCards(true); }
   $("#goalform").hidden = ro;
   // The planner only reads goals (so view-only pages can use it too).
@@ -161,6 +165,7 @@ export function renderGoalTypes() {
     ["clog", "Collection log page", !done.clog],
     ["pet", "Pet", petInfo(s).pets.some((p) => !p.owned)],
     ["item", "Item", true],
+    ["supply", "Supplies (bank)", true],
     ["custom", "Custom", true],
   ].filter(([, , ok]) => ok);
   const sel = $("#gtype");
@@ -168,6 +173,19 @@ export function renderGoalTypes() {
   sel.innerHTML = types.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
   if (types.some(([v]) => v === prev)) sel.value = prev;
   renderGoalFields();
+}
+
+/**
+ * A text field that suggests as you type (typeahead.js: the best few matches, only once you type), for long lists: typing "B" shows Bass, Bluefin...
+ * `options` are [label, key?]: the label is what is typed and shown, the key what the goal stores.
+ */
+const typeahead = (name, label, options, placeholder) =>
+  `<input name="${name}" class="grow" list="gl-${name}" placeholder="${esc(placeholder)}" maxlength="80" autocomplete="off" aria-label="${label}" required>
+   ${suggestionsHTML(`gl-${name}`, options)}`;
+
+/** What was typed into a typeahead field, matched (ignoring case) to one of its suggestions: { label, key }, or null. */
+export function typeaheadValue(name, typed) {
+  return suggestionFor(`gl-${name}`, typed);
 }
 
 export function renderGoalFields() {
@@ -183,25 +201,37 @@ export function renderGoalFields() {
             <input name="xp" placeholder="e.g. 50m" aria-label="Target XP" required style="width:96px">`;
   } else if (t === "quest") {
     const qs = (s.quests ?? []).filter((q) => q.state !== "FINISHED").map((q) => q.name).sort();
-    html = `<select name="quest" class="grow" aria-label="Quest">${opts(qs)}</select>`;
+    html = typeahead("quest", "Quest", qs.map((q) => [q]), "Type a quest, e.g. Dragon Slayer II");
   } else if (t === "diary") {
     html = `<select name="region" aria-label="Region">${opts(Object.keys(s.diaries ?? DIARIES))}</select>
             <select name="tier" aria-label="Tier">${opts(["easy", "medium", "hard", "elite"])}</select>`;
   } else if (t === "ca") {
-    html = `<select name="tier" aria-label="Tier">${opts(CA_TIERS)}</select>`;
+    // Only the reward tiers not reached yet: a goal for one you already have would be done at once.
+    const ca = s.combatAchievements ?? {};
+    const left = CA_TIERS.filter((x) => !(ca.thresholds?.[x] > 0 && (ca.points ?? 0) >= ca.thresholds[x]));
+    html = `<select name="tier" aria-label="Tier">${opts(left)}</select>`;
   } else if (t === "clog") {
     const pages = Object.keys(s.collectionLog?.pages ?? {}).sort(byPageName);
-    html = pages.length ? `<select name="page" class="grow" aria-label="Page">${pages.map((v) => `<option value="${esc(v)}">${esc(pageLabel(v))}</option>`).join("")}</select>`
+    html = pages.length ? typeahead("page", "Page", pages.map((v) => [pageLabel(v), v]), "Type a page, e.g. Zulrah")
       : `<span class="muted small grow">Browse collection log pages in-game first.</span>`;
   } else if (t === "pet") {
     const missing = petInfo(s).pets.filter((p) => !p.owned).map((p) => p.name).sort();
-    html = `<select name="pet" class="grow" aria-label="Pet">${opts(missing)}</select>`;
+    html = typeahead("pet", "Pet", missing.map((p) => [p]), "Type a pet, e.g. Tumeken's guardian");
   } else if (t === "item") {
     // Suggest collection log items you don't have yet; any other item name works too (ticked off by hand).
     const pets = petInfo(s).ids;
     const missing = [...itemIndex(s).values()].filter((i) => !i.owned && !pets.has(i.id)).map((i) => i.name).sort();
     html = `<input name="item" class="grow" list="itemlist" placeholder="Item name, e.g. Dragon warhammer" maxlength="60" aria-label="Item" required>
-            <datalist id="itemlist">${missing.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>`;
+            ${suggestionsHTML("itemlist", missing)}`;
+  } else if (t === "supply") {
+    // "All" suggests every supply item; a category narrows the suggestions to it.
+    const cat = $("#gfields [name=cat]")?.value || "All";
+    const names = Object.keys(SUPPLY_ITEMS).filter((n) => cat === "All" || SUPPLY_ITEMS[n].category === cat).sort();
+    const note = s.supplies ? "" : `<span class="muted small grow">Without bank counts (the plugin's bank option and Automatic upload) you tick it off yourself.</span>`;
+    html = `<select name="cat" aria-label="Category">${["All", ...SUPPLY_CATEGORIES].map((c) => `<option${c === cat ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>
+            ${typeahead("item", "Item", names.map((n) => [n]), "Type an item, e.g. Bass")}
+            <input name="qty" type="number" min="1" max="1000000" value="100" aria-label="Amount (doses for potions)" title="Amount (potions count in doses)" style="width:84px">
+            <select name="mode" aria-label="Kind of goal"><option value="maintain">Keep at least</option><option value="obtain">Gather more</option></select>${note}`;
   } else {
     html = `<input name="text" class="grow" placeholder="e.g. Get a Fire cape" maxlength="80" aria-label="Goal" required>`;
   }
@@ -213,6 +243,34 @@ export const parseAmount = (v) => {
   if (!m) return null;
   return Math.round(parseFloat(m[1]) * { "": 1, k: 1e3, m: 1e6, b: 1e9 }[m[2]]);
 };
+
+/**
+ * A supply goal: "maintain" (keep qty in the bank) or "obtain" (qty more than now). The starting
+ * count of an "obtain" goal is the latest bank count, or null (set at the next bank visit) without one.
+ */
+export function supplyGoal(item, qty, mode) {
+  const g = { id: newGoalId(), type: "supply", item, qty, mode };
+  if (mode === "obtain") g.base = supplyHeld(state.snap, item);
+  if (supplyHeld(state.snap, item) == null) g.done = false;
+  return g;
+}
+
+/** Add a supply goal (unless the same one exists) and redraw. */
+export function addSupplyGoal(item, qty, mode) {
+  if (isReadOnly() || !SUPPLY_ITEMS[item]) return;
+  const goal = supplyGoal(item, qty, mode);
+  if (hasGoal(goal)) return;
+  state.goals.push(goal);
+  saveGoals();
+  renderGoals();
+  renderReach();
+  renderCards(true);
+}
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-supplygoal]");
+  if (b) addSupplyGoal(b.dataset.supplygoal, +b.dataset.qty, b.dataset.mode);
+});
 
 /** The "Goal" button on a missing collection log item: adds "Obtain X" to the goals; pressed again, removes it. */
 export function itemGoalHTML(name) {

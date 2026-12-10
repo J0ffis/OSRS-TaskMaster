@@ -12,14 +12,112 @@ import { wikiGo, wikiPage } from "./cards.js";
 import { isMissing, missingWhy } from "./summary.js";
 import { caBossKey, caBossOptions, caTaskCard } from "./combat.js";
 import { isReadOnly } from "./data.js";
+import { suggestionsHTML } from "./typeahead.js";
 
 const TABS = { skills: "Skills", quests: "Quests", diaries: "Diaries", combat: "Combat", clog: "Collection log", pets: "Pets" };
+
+/**
+ * A field that filters a tab's list as you type, and suggests names (typeahead.js: the best few, once you type). Only the list under
+ * it is redrawn (see the input listener below), so the field keeps focus and its suggestions stay open.
+ */
+function filterBar(kind, label, placeholder, options) {
+  return `<div class="tfbar"><label>${esc(label)} <input type="search" class="tfinput" data-tabfilter="${kind}" list="tf-${kind}" placeholder="${esc(placeholder)}" value="${esc(state.tabFilter[kind])}" autocomplete="off" aria-label="${esc(placeholder)}"></label>
+    ${suggestionsHTML(`tf-${kind}`, options)}</div>`;
+}
+const norm = (t) => String(t ?? "").trim().toLowerCase();
 
 export function renderTabs() {
   $("#tabs").innerHTML = Object.entries(TABS).map(([k, l]) =>
     `<button type="button" role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${l}</button>`).join("");
   $("#tabbody").innerHTML = TAB_RENDER[state.tab](state.snap);
 }
+
+/** The Quests tab's list, narrowed to what was typed. */
+function questList(s) {
+  const f = norm(state.tabFilter.quests);
+  const order = { IN_PROGRESS: 0, NOT_STARTED: 1, FINISHED: 2 };
+  const shown = picks().quest;
+  const all = [...(s.quests ?? [])].sort((a, b) => order[a.state] - order[b.state] || a.name.localeCompare(b.name));
+  const qs = f ? all.filter((q) => norm(q.name).includes(f)) : all;
+  if (!qs.length) return all.length ? `<p class="note">No quest matches “${esc(state.tabFilter.quests.trim())}”.</p>` : "";
+  // Marking by hand: every quest the last sync didn't show as finished gets a toggle.
+  const mark = (q) => {
+    if (!canMark() || (q.state === "FINISHED" && !q.manual)) return "";
+    return `<button type="button" class="markmini" data-mark="quests" data-key="${esc(q.name)}" aria-pressed="${!!q.manual}" title="${q.manual ? "Undo your mark" : "Mark as finished until your next sync"}">${q.manual ? "Undo" : "Mark done"}</button>`;
+  };
+  return `<table class="list"><tbody>${qs.map((q) => `<tr><td><a class="plainlink" href="${esc(wikiPage(q.name))}" target="_blank" rel="noopener noreferrer" title="Open ${esc(q.name)} on the OSRS Wiki">${esc(q.name)}</a></td><td class="num">${starHTML("quest", q.name, shown)}${mark(q)}<span class="pill ${q.state === "FINISHED" ? "ok" : q.state === "IN_PROGRESS" ? "mid" : ""}">${esc(q.manual ? "finished (marked)" : q.state.replace("_", " ").toLowerCase())}</span></td></tr>`).join("")}</tbody></table>`;
+}
+
+/**
+ * The Combat tab's tasks by tier, for the bosses whose name contains what was typed (every boss when
+ * empty), optionally only what's left: unfinished first, each linking to its wiki entry. One tier
+ * open at a time, like the collection log pages.
+ */
+function caLists(s) {
+  const tasks = s.combatAchievements?.tasks ?? [];
+  if (!tasks.length) return "";
+  const f = norm(state.tabFilter.boss);
+  const bosses = caBossOptions(tasks);
+  const hit = bosses.filter((b) => !f || norm(b.label).includes(f));
+  const keys = new Set(hit.map((b) => b.value));
+  const inBoss = (x) => keys.has(caBossKey(x));
+  const shown = tasks.filter((x) => inBoss(x) && (!state.caHideDone || !x.done));
+  const lists = CA_TIERS.map((t) => {
+    const list = shown.filter((x) => x.tier === t).sort((x, y) => Number(!!x.done) - Number(!!y.done) || String(x.monster).localeCompare(String(y.monster)) || x.name.localeCompare(y.name));
+    if (!list.length) return "";
+    // The count is for the bosses picked (finished tasks included), however many are hidden.
+    const ofTier = tasks.filter((x) => x.tier === t && inBoss(x));
+    const done = ofTier.filter((x) => x.done).length;
+    const key = `ca:${t}`;
+    return `
+      <details class="clogpage" name="clogpage" data-page="${esc(key)}" ${state.clogOpen === key ? "open" : ""}>
+        <summary><span>${iconImg(spriteUrl(`ca-${t.toLowerCase()}`), { cls: "gicon tiny" })}${t} tasks</span>
+          <span class="pill ${done === ofTier.length ? "ok" : ""}">${done}/${ofTier.length}</span></summary>
+        <ul class="clogitems catasks">${list.map((x) => caTaskCard(x)).join("")}</ul>
+      </details>`;
+  }).join("");
+  if (lists) return `<div class="clogpages">${lists}</div>`;
+  if (!hit.length) return `<p class="note">No boss matches “${esc(state.tabFilter.boss.trim())}”.</p>`;
+  return `<p class="note">${hit.length < bosses.length ? `No ${state.caHideDone ? "unfinished " : ""}tasks at ${esc(hit.length === 1 ? hit[0].label : "those bosses")}.` : "Every task is done. ✓"}</p>`;
+}
+
+/**
+ * The collection log's pages (bosses and the rest), narrowed to what was typed: a page whose name
+ * matches shows all its items, a page with matching items shows just those (and says which).
+ */
+function clogPages(s) {
+  const log = s.collectionLog ?? {};
+  const f = norm(state.tabFilter.clog);
+  const pages = Object.entries(log.pages ?? {}).map(([n, p]) => ({
+    n, got: p.items.filter((i) => i.quantity > 0).length, total: p.items.length, tab: p.tab, items: p.items,
+  })).sort((a, b) => byPageName(a.n, b.n));
+  if (!pages.length) return `<p class="note">No pages recorded yet. Open the collection log in-game and click Search, then sync.</p>`;
+  const rows = pages.map((p) => {
+    if (!f || norm(pageLabel(p.n)).includes(f) || norm(p.n).includes(f)) return { p, items: p.items, via: null };
+    const hit = p.items.filter((i) => norm(i.name).includes(f));
+    return hit.length ? { p, items: hit, via: hit } : null;
+  }).filter(Boolean);
+  if (!rows.length) return `<p class="note">No boss, page or item matches “${esc(state.tabFilter.clog.trim())}”.</p>`;
+  const shown = picks().item;
+  return `<div class="clogpages">${rows.map(({ p, items, via }) => `
+    <details class="clogpage" name="clogpage" data-page="${esc(p.n)}" ${state.clogOpen === p.n || (f && rows.length === 1) ? "open" : ""}>
+      <summary><span>${esc(pageLabel(p.n))} <span class="muted small">${esc(p.tab)}</span>${via ? ` <span class="muted small">· ${esc(via.slice(0, 2).map((i) => i.name).join(", "))}${via.length > 2 ? ` and ${via.length - 2} more` : ""}</span>` : ""}</span>
+        <span class="pill ${p.got === p.total ? "ok" : ""}">${p.got}/${p.total}</span></summary>
+      <ul class="clogitems">${items.map((i) => i.quantity > 0
+        ? `<li class="have"><span>${iconImg(itemUrl(i.id), { cls: "gicon tiny item" })}${esc(i.name)}</span><span class="q">${starHTML("item", i.name, shown)}${i.quantity > 1 ? `×${i.quantity.toLocaleString()}` : "✓"}</span></li>`
+        : `<li class="need"><span>${iconImg(itemUrl(i.id), { cls: "gicon tiny item" })}${esc(i.name)}</span><span class="q">${itemGoalHTML(i.name)}not obtained</span></li>`).join("")}</ul>
+    </details>`).join("")}</div>`;
+}
+
+// Typing in a find field redraws only the list under it, so the field keeps focus and its suggestions open.
+const LISTS = { quests: questList, boss: caLists, clog: clogPages };
+document.addEventListener("input", (e) => {
+  const f = e.target.closest?.("[data-tabfilter]");
+  if (!f || !LISTS[f.dataset.tabfilter]) return;
+  state.tabFilter[f.dataset.tabfilter] = f.value;
+  const box = $("#tabbody .tflist");
+  if (box) box.innerHTML = LISTS[f.dataset.tabfilter](state.snap);
+});
 
 const TAB_RENDER = {
   skills(s) {
@@ -31,16 +129,10 @@ const TAB_RENDER = {
     }).join("")}</div>`;
   },
   quests(s) {
-    const order = { IN_PROGRESS: 0, NOT_STARTED: 1, FINISHED: 2 };
-    const shown = picks().quest;
-    const qs = [...(s.quests ?? [])].sort((a, b) => order[a.state] - order[b.state] || a.name.localeCompare(b.name));
-    // Marking by hand: every quest the last sync didn't show as finished gets a toggle.
-    const mark = (q) => {
-      if (!canMark() || (q.state === "FINISHED" && !q.manual)) return "";
-      return `<button type="button" class="markmini" data-mark="quests" data-key="${esc(q.name)}" aria-pressed="${!!q.manual}" title="${q.manual ? "Undo your mark" : "Mark as finished until your next sync"}">${q.manual ? "Undo" : "Mark done"}</button>`;
-    };
+    const names = (s.quests ?? []).map((q) => q.name).sort((a, b) => a.localeCompare(b));
     return `${canMark() ? `<p class="note manualnote">Marking by hand: tick off quests you've finished since your last sync.</p>` : ""}
-      <table class="list"><tbody>${qs.map((q) => `<tr><td><a class="plainlink" href="${esc(wikiPage(q.name))}" target="_blank" rel="noopener noreferrer" title="Open ${esc(q.name)} on the OSRS Wiki">${esc(q.name)}</a></td><td class="num">${starHTML("quest", q.name, shown)}${mark(q)}<span class="pill ${q.state === "FINISHED" ? "ok" : q.state === "IN_PROGRESS" ? "mid" : ""}">${esc(q.manual ? "finished (marked)" : q.state.replace("_", " ").toLowerCase())}</span></td></tr>`).join("")}</tbody></table>`;
+      ${names.length ? filterBar("quests", "Find", "Type a quest name", names) : ""}
+      <div class="tflist">${questList(s)}</div>`;
   },
   diaries(s) {
     // One column per tier; each square links to that tier on the wiki. A region counts as started
@@ -75,62 +167,30 @@ const TAB_RENDER = {
       const b = a.caByTier[t];
       return `<tr><td>${iconImg(spriteUrl(`ca-${t.toLowerCase()}`), { cls: "gicon tiny" })}${tierLink(t)}</td><td class="num">${b.total ? `${b.done}/${b.total}` : "—"}</td><td class="num">${ca.thresholds?.[t] ?? "—"}</td></tr>`;
     }).join("");
-    // Every task, by tier: unfinished first, each linking to its wiki entry. One tier open at a
-    // time, like the collection log pages.
+    // The tasks, by tier, are under the boss field (caLists): one boss at a time, typed.
     const tasks = ca.tasks ?? [];
-    // One boss at a time, and optionally only what's left. A boss that's no longer in the profile
-    // (a different profile was loaded) falls back to every boss.
-    const bosses = caBossOptions(tasks);
-    const boss = bosses.some((b) => b.value === state.caBoss) ? state.caBoss : "";
-    const shown = tasks.filter((x) => (!boss || caBossKey(x) === boss) && (!state.caHideDone || !x.done));
-    const lists = CA_TIERS.map((t) => {
-      const list = shown.filter((x) => x.tier === t).sort((x, y) => Number(!!x.done) - Number(!!y.done) || String(x.monster).localeCompare(String(y.monster)) || x.name.localeCompare(y.name));
-      if (!list.length) return "";
-      // The count is for the boss picked (finished tasks included), however many are hidden.
-      const ofTier = tasks.filter((x) => x.tier === t && (!boss || caBossKey(x) === boss));
-      const done = ofTier.filter((x) => x.done).length;
-      const key = `ca:${t}`;
-      return `
-        <details class="clogpage" name="clogpage" data-page="${esc(key)}" ${state.clogOpen === key ? "open" : ""}>
-          <summary><span>${iconImg(spriteUrl(`ca-${t.toLowerCase()}`), { cls: "gicon tiny" })}${t} tasks</span>
-            <span class="pill ${done === ofTier.length ? "ok" : ""}">${done}/${ofTier.length}</span></summary>
-          <ul class="clogitems catasks">${list.map((x) => caTaskCard(x)).join("")}</ul>
-        </details>`;
-    }).join("");
     const filters = tasks.length ? `
       <div class="cafilters">
-        <label>Boss <select data-ca-filter="boss"><option value="">All bosses</option>${bosses.map((b) => `<option value="${esc(b.value)}" ${b.value === boss ? "selected" : ""}>${esc(b.label)}</option>`).join("")}</select></label>
+        ${filterBar("boss", "Boss", "All bosses: type to filter", caBossOptions(tasks).map((b) => b.label))}
         <label class="check"><input type="checkbox" data-ca-filter="hide" ${state.caHideDone ? "checked" : ""}> Hide completed tasks</label>
       </div>` : "";
-    const empty = tasks.length && !lists
-      ? `<p class="note">${boss ? `No ${state.caHideDone ? "unfinished " : ""}tasks at ${esc(bosses.find((b) => b.value === boss).label)}.` : "Every task is done. ✓"}</p>` : "";
     return `<table class="list"><thead><tr><th>Tier</th><th class="num">Tasks</th><th class="num">Points needed</th></tr></thead><tbody>${rows}</tbody></table>
       <p class="note">${ca.points ?? 0} points · current reward tier: ${esc(a.caRank)}${a.caNext ? ` · ${a.caNext.gap} to ${a.caNext.tier}` : ""}${a.caNext && tasks.length && !isReadOnly() ? `<button id="cabtn" type="button" class="btn tiny" data-ca-plan>Plan a tier</button>` : ""}</p>
-      ${filters}${empty}
-      ${lists ? `<div class="clogpages">${lists}</div>` : ""}`;
+      ${filters}
+      <div class="tflist">${caLists(s)}</div>`;
   },
   clog(s) {
     const log = s.collectionLog ?? {};
     const cats = Object.entries(log.categories ?? {}).map(([c, v]) => `<tr><td>${esc(c)}</td><td class="num">${v.obtained}/${v.total}</td></tr>`).join("");
-    // Pages A–Z; each expands to its item list. Only one page is open at a time.
-    const pages = Object.entries(log.pages ?? {}).map(([n, p]) => {
-      const got = p.items.filter((i) => i.quantity > 0).length;
-      return { n, got, total: p.items.length, tab: p.tab, items: p.items };
-    }).sort((a, b) => byPageName(a.n, b.n));
-    const shown = picks().item;
     const rk = clogRank(s);
     const rankLine = log.total ? `<p class="note">${rk.current ? `Rank: <b>${esc(rk.current.name)}</b>. ` : "No rank yet. "}${rk.next
       ? `${rk.next.items - log.obtained} more logged items for ${esc(rk.next.name)} (${rk.next.items}).` : "Top rank reached."}</p>` : "";
+    // Suggestions: every page (boss) name and every item in the log.
+    const pages = Object.entries(log.pages ?? {});
+    const names = [...new Set([...pages.map(([n]) => pageLabel(n)), ...pages.flatMap(([, p]) => p.items.map((i) => i.name))])].sort((a, b) => a.localeCompare(b));
     return `${rankLine}<table class="list"><thead><tr><th>Tab</th><th class="num">Slots</th></tr></thead><tbody>${cats}</tbody></table>
-      ${pages.length ? `<div class="clogpages">${pages.map((p) => `
-        <details class="clogpage" name="clogpage" data-page="${esc(p.n)}" ${state.clogOpen === p.n ? "open" : ""}>
-          <summary><span>${esc(pageLabel(p.n))} <span class="muted small">${esc(p.tab)}</span></span>
-            <span class="pill ${p.got === p.total ? "ok" : ""}">${p.got}/${p.total}</span></summary>
-          <ul class="clogitems">${p.items.map((i) => i.quantity > 0
-            ? `<li class="have"><span>${iconImg(itemUrl(i.id), { cls: "gicon tiny item" })}${esc(i.name)}</span><span class="q">${starHTML("item", i.name, shown)}${i.quantity > 1 ? `×${i.quantity.toLocaleString()}` : "✓"}</span></li>`
-            : `<li class="need"><span>${iconImg(itemUrl(i.id), { cls: "gicon tiny item" })}${esc(i.name)}</span><span class="q">${itemGoalHTML(i.name)}not obtained</span></li>`).join("")}</ul>
-        </details>`).join("")}</div>`
-      : `<p class="note">No pages recorded yet. Open the collection log in-game and click Search, then sync.</p>`}`;
+      ${pages.length ? filterBar("clog", "Find", "A boss, page or item", names) : ""}
+      <div class="tflist">${clogPages(s)}</div>`;
   },
   pets(s) {
     const { pets, owned } = petInfo(s);

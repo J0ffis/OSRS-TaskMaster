@@ -2,7 +2,8 @@
 
 OSRS TaskMaster suggests what to grind next, based on your levels, quests, diaries, combat
 achievements, collection log and pets. It uses a RuneLite plugin that reads your own game client;
-it never reads your bank, inventory or gear.
+it never reads your inventory or gear, and your bank only if you switch on the optional "Include certain
+bank data within uploads" (needs Automatic upload; off by default).
 
 **You'll need:** a Windows PC, about 1 GB of free space, and 10–15 minutes the first time.
 

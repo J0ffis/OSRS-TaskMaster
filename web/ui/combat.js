@@ -1,7 +1,7 @@
 // Combat achievements: task cards, the boss filter and the planner.
 
 import { isGeneralCa, caTierPlan, goalProgress, goalTitle, itemIndex } from "../recommender.js";
-import { CA_TIER_POINTS, CA_TIERS } from "../knowledge-base.js";
+import { CA_TIER_POINTS, CA_TIERS, SUPPLY_ITEMS } from "../knowledge-base.js";
 import { store } from "../storage.js";
 import { addressFor } from "../address.js";
 import { $, esc } from "./dom.js";
@@ -10,7 +10,7 @@ import { SAMPLE, state } from "./state.js";
 import { isReadOnly } from "./data.js";
 import { TIER_LABEL, renderReach } from "./suggestions.js";
 import {
-  addGoalFrom, newGoalId, parseAmount, renderGoalFields, renderGoals, toggleItemGoal,
+  addGoalFrom, newGoalId, parseAmount, renderGoalFields, renderGoals, supplyGoal, toggleItemGoal, typeaheadValue,
 } from "./goals.js";
 import { saveGoals } from "./publish.js";
 import { openPlanner, saveRoute } from "./route.js";
@@ -261,6 +261,8 @@ $("#cadlg").addEventListener("click", (e) => {
 $("#cadlg").addEventListener("cancel", (e) => { if (caDirty() && !confirm(CA_LEAVE)) e.preventDefault(); });
 
 $("#gtype").addEventListener("change", renderGoalFields);
+// Picking another supply category re-lists its suggestions.
+$("#gfields").addEventListener("change", (e) => { if (e.target.name === "cat") renderGoalFields(); });
 $("#goalform").addEventListener("submit", (e) => {
   e.preventDefault();
   if (isReadOnly()) return;
@@ -273,11 +275,17 @@ $("#goalform").addEventListener("submit", (e) => {
     if (!n || n > 200e6) return alert("Try an XP target like 50m (200m max).");
     Object.assign(g, { skill: f.get("skill"), xp: n });
   }
-  else if (type === "quest") g.quest = f.get("quest");
+  else if (type === "quest") { const q = typeaheadValue("quest", f.get("quest")); if (!q) return alert("Pick a quest from the suggestions."); g.quest = q.key; }
   else if (type === "diary") Object.assign(g, { region: f.get("region"), tier: f.get("tier") });
   else if (type === "ca") g.tier = f.get("tier");
-  else if (type === "clog") { if (!f.get("page")) return; g.page = f.get("page"); }
-  else if (type === "pet") { if (!f.get("pet")) return; g.pet = f.get("pet"); }
+  else if (type === "clog") { const p = typeaheadValue("page", f.get("page")); if (!p) return alert("Pick a page from the suggestions."); g.page = p.key; }
+  else if (type === "pet") { const p = typeaheadValue("pet", f.get("pet")); if (!p) return alert("Pick a pet from the suggestions."); g.pet = p.key; }
+  else if (type === "supply") {
+    const item = typeaheadValue("item", f.get("item"))?.key, qty = Math.round(+f.get("qty"));
+    if (!SUPPLY_ITEMS[item]) return alert("Pick an item from the suggestions.");
+    if (!(qty >= 1 && qty <= 1e6)) return;
+    Object.assign(g, supplyGoal(item, qty, f.get("mode") === "obtain" ? "obtain" : "maintain"), { id: g.id });
+  }
   else if (type === "item") {
     const raw = String(f.get("item") || "").trim();
     if (!raw) return;
@@ -341,16 +349,13 @@ $("#tabbody").addEventListener("toggle", (e) => {
   }
 }, true);
 
-// Combat tab filters: one boss, and hiding finished tasks. Viewing only, so they work on shared pages too.
+// Combat tab: hiding finished tasks (the boss field is a typed filter, see account.js). Viewing only, so it works on shared pages too.
 $("#tabbody").addEventListener("change", (e) => {
   const f = e.target.closest?.("[data-ca-filter]");
   if (!f) return;
   const which = f.dataset.caFilter;
-  if (which === "boss") state.caBoss = f.value;
-  else {
-    state.caHideDone = f.checked;
-    store.set("tm.caHideDone", f.checked ? "1" : "0");
-  }
+  state.caHideDone = f.checked;
+  store.set("tm.caHideDone", f.checked ? "1" : "0");
   renderTabs();
   $(`#tabbody [data-ca-filter="${which}"]`)?.focus();
 });

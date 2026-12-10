@@ -89,7 +89,7 @@ class PicksSection extends JPanel
 		title.setForeground(Color.WHITE);
 		// Refresh: show the next suggestions in this tier (no network). Sync: upload now and fetch
 		// the website's latest list, dropping anything finished in game.
-		nextButton.setToolTipText("Show different suggestions from this tier");
+		nextButton.setToolTipText(PanelStyle.tip("Show different suggestions from this tier"));
 		nextButton.setMargin(new Insets(1, 6, 1, 6));
 		nextButton.addActionListener(e ->
 		{
@@ -98,7 +98,7 @@ class PicksSection extends JPanel
 			render();
 		});
 		JButton sync = new JButton("Sync");
-		sync.setToolTipText("Upload your progress now and fetch the website's latest list. Finished tasks drop off.");
+		sync.setToolTipText(PanelStyle.tip("Uploads your progress now and fetches the website's list. Finished tasks drop off."));
 		sync.setMargin(new Insets(1, 6, 1, 6));
 		sync.addActionListener(e -> actions.syncPicks());
 		JPanel buttons = new JPanel(new GridLayout(1, 2, 4, 0));
@@ -108,7 +108,7 @@ class PicksSection extends JPanel
 		head.add(title, BorderLayout.NORTH);
 		head.add(buttons, BorderLayout.CENTER);
 
-		tierBox.setToolTipText("Which tier of suggestions to show");
+		tierBox.setToolTipText(PanelStyle.tip("Which tier of suggestions to show"));
 		tierBox.addActionListener(e -> render());
 
 		list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
@@ -417,7 +417,7 @@ class PicksSection extends JPanel
 		goal.setEnabled(p.goal != null && !isGoal);
 		if (p.goal == null)
 		{
-			goal.setToolTipText("This kind of suggestion can't be a goal");
+			goal.setToolTipText(PanelStyle.tip("This kind of suggestion can't be a goal"));
 		}
 		goal.addActionListener(e -> actions.makeGoal(p));
 		JMenuItem open = new JMenuItem("Open on the website");

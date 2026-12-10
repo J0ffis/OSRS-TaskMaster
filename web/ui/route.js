@@ -1,7 +1,7 @@
 // The route planner and the pinned route.
 
 import {
-  goalProgress, hoursRangeText, accountKind, goalTitle, planRoute, isGeneralCa,
+  goalProgress, hoursRangeText, accountKind, goalTitle, planRoute, isGeneralCa, shopNote,
 } from "../recommender.js";
 import { store } from "../storage.js";
 import { state, storeName } from "./state.js";
@@ -9,6 +9,15 @@ import { $, cap, esc } from "./dom.js";
 import { wikiPage } from "./cards.js";
 import { isReadOnly, keyOf } from "./data.js";
 import { schedulePicks } from "./publish.js";
+import { SUPPLY_ITEMS } from "../knowledge-base.js";
+
+/** The Keep / Gather buttons next to a quest or diary supply item (owner pages only). */
+export function supplyGoalHTML(item, qty) {
+  if (isReadOnly() || !SUPPLY_ITEMS[item]) return "";
+  const q = Math.max(1, +qty || 1);
+  return ` <span class="supplygoal"><button type="button" class="link small" data-supplygoal="${esc(item)}" data-qty="${q}" data-mode="maintain" title="Add a goal: keep ${q} in your bank">Keep goal</button>` +
+    `<button type="button" class="link small" data-supplygoal="${esc(item)}" data-qty="${q}" data-mode="obtain" title="Add a goal: gather ${q} more">Gather goal</button></span>`;
+}
 
 // Goals left out of the plan (unticked) while the planner is open.
 const planOff = new Set();
@@ -30,7 +39,8 @@ function stepHTML(s, { showFor = true } = {}) {
   const neededText = needed.length && !needed.every((n) => s.forGoals.includes(n)) ? `Needed for ${needed.join(", ")}` : "";
   const forText = showFor && !(s.completes.length && s.forGoals.length === 1) && !(neededText && s.forGoals.every((g) => needed.includes(g))) ? `For: ${s.forGoals.join(", ")}` : "";
   // Ironman supply steps list their items (with what's still missing) instead of the one-line note.
-  const items = s.items?.length ? `<ul class="pitems">${s.items.map(supplyHTML).join("")}</ul>` : "";
+  const shops = shopNote(s.items);
+  const items = s.items?.length ? `<ul class="pitems">${s.items.map(supplyHTML).join("")}</ul>${shops ? `<span class="pf">${esc(shops)}</span>` : ""}` : "";
   // A training step for an Ironman's items: "Needed for Runite bar for Song of the Elves" already
   // says what its note says (the note is for the RuneLite panel, which doesn't show `neededBy`).
   const note = items ? "Ironman: you can't buy these, so make or gather them before you start"
@@ -47,7 +57,7 @@ function supplyHTML(i) {
   const lv = [...Object.entries(i.skills ?? {}).map(([k, l]) => `${cap(k)} ${l}`), ...(i.quests ?? [])]
     .map((x) => (i.missing?.includes(x) ? `<b title="You don't have this yet">${esc(x)}</b>` : `${esc(x)} ✓`));
   const name = i.qty > 1 ? `${i.qty} × ${i.item}` : i.item;
-  return `<li><a href="${esc(wikiPage(i.item))}" target="_blank" rel="noopener noreferrer" title="Open ${esc(i.item)} on the OSRS Wiki">${esc(name)}</a>: ${esc(i.how ?? "make or gather it")}${lv.length ? ` (${lv.join(", ")})` : ""}${i.alt ? `, or ${esc(i.alt)}` : ""}</li>`;
+  return `<li><a href="${esc(wikiPage(i.item))}" target="_blank" rel="noopener noreferrer" title="Open ${esc(i.item)} on the OSRS Wiki">${esc(name)}</a>${i.shop ? `<span class="shopstar" title="${esc(`Also sold in shops: ${i.shop}`)}">*</span>` : ""}: ${esc(i.how ?? "make or gather it")}${lv.length ? ` (${lv.join(", ")})` : ""}${i.alt ? `, or ${esc(i.alt)}` : ""}${i.held > 0 && i.held < i.qty ? ` <span class="muted">(you hold ${i.held}, as of last bank visit)</span>` : ""}${supplyGoalHTML(i.item, i.qty)}</li>`;
 }
 
 /** "About 3–5 hours for the 2 training steps with a time; 7 steps without a time estimate". */
@@ -65,7 +75,7 @@ function planNotes(plan) {
     ${plan.unknown.length ? `<p class="plannote">Not in our requirement tables, so their own requirements aren't included (check the wiki): ${esc(plan.unknown.join(", "))}.</p>` : ""}
     ${plan.unordered?.length ? `<p class="plannote">Left out because our requirement tables have them waiting for each other, so they can't be put in order (check the wiki): ${esc(plan.unordered.join(", "))}.</p>` : ""}
     ${plan.skipped.length ? `<p class="plannote">Custom goals aren't planned: ${esc(plan.skipped.join(", "))}.</p>` : ""}
-    <p class="plannote">Quest requirements are from the OSRS Wiki, down every prerequisite chain. Times use the wiki training guides' XP rates and assume you start each skill where you are now. Boosts, quest XP rewards and items you already own aren't counted.${accountKind(state.snap).iron ? " As an Ironman, quest and diary items you can't buy are steps of their own (only the quests and diary tiers we've checked so far)." : ""}</p>`;
+    <p class="plannote">Quest requirements are from the OSRS Wiki, down every prerequisite chain. Times use the wiki training guides' XP rates and assume you start each skill where you are now. Fixed XP from quests earlier on the route (OSRS Wiki) is taken off the training; quest lamps, where you choose the skill, are listed but not counted. A requirement the wiki says a boost can meet is planned at the boosted level for accounts that aren't Ironmen (the step says so); items you already own aren't counted.${accountKind(state.snap).iron ? " As an Ironman, quest and diary items you can't buy are steps of their own (only the quests and diary tiers we've checked so far)." : ""}</p>`;
 }
 
 export function renderPlan() {

@@ -23,7 +23,7 @@ import {
   SLAYER_KILLS_PER_HOUR, SLAYER_DEFAULT_KILLS_PER_HOUR, SLAYER_EFFORT_MINUTES,
   MINUTES_PER_ATTEMPT, TAB_MINUTES, EFFORT_HOURS, EFFORT_FALLBACK_HOURS, CLOG_RANKS, SOURCE_RULES, ITEM_EFFORT,
   QUEST_PREREQS, DIARY_REQS, IRON_PRIORITIES, GROUP_CONTENT_BOOST, TEAM_PAGES, XP_RATES,
-  SKILL_UNLOCK_QUESTS, KC_PAGE_NAMES, KC_CA_NAMES, IRON_ITEMS, IRON_SUPPLIES,
+  SKILL_UNLOCK_QUESTS, KC_PAGE_NAMES, KC_CA_NAMES, IRON_ITEMS, IRON_SUPPLIES, SUPPLY_ITEMS,
 } from "./knowledge-base.js";
 
 // Item names are matched without caring about capitalisation.
@@ -40,9 +40,22 @@ export function setDropRates(data) {
 
 // ---- Quest requirements -----------------------------------------------------------------
 let QUEST_REQS = {};
+let BOOSTS = {};
 /** Load the wiki snapshot (web/data/quest-reqs.json) once at startup. */
 export function setQuestReqs(data) {
   QUEST_REQS = data?.quests ?? {};
+  BOOSTS = data?.boosts ?? {};
+}
+
+/**
+ * A temporary boost the planner may point the player at for `skill`: { item, amount } (OSRS Wiki,
+ * "Temporary skill boost"; web/data/quest-reqs.json `boosts`), or null. Ironmen get none: how they
+ * would make the pie or potion isn't checked. A quest requirement can only use it where the wiki
+ * marks that requirement boostable (`questRequirements(...).boostable`).
+ */
+export function skillBoost(skill, snap) {
+  if (accountKind(snap).iron) return null;
+  return BOOSTS[skill] ?? null;
 }
 
 /**
@@ -55,7 +68,7 @@ export function questRequirements(name) {
   if (w) {
     const skills = { ...(w.skills ?? {}) };
     if (w.combat) skills.combat = w.combat;
-    return { skills, quests: w.quests ?? [], questPoints: w.questPoints ?? 0, other: w.other ?? [], warriorsGuild: !!w.warriorsGuild, known: true };
+    return { skills, quests: w.quests ?? [], questPoints: w.questPoints ?? 0, other: w.other ?? [], warriorsGuild: !!w.warriorsGuild, boostable: w.boostable ?? [], known: true };
   }
   const known = !!(QUESTS[name] || QUEST_PREREQS[name]);
   return { skills: { ...(QUESTS[name]?.reqs ?? {}) }, quests: QUEST_PREREQS[name]?.quests ?? [], questPoints: QUEST_PREREQS[name]?.questPoints ?? 0, other: [], known };
@@ -398,7 +411,7 @@ function levelCandidates(snap, a) {
  */
 function questReqList(snap, a, name) {
   const req = questRequirements(name);
-  return { known: req.known, reqs: requirementList(snap, a, { ...req, quests: req.quests.filter((q) => !q.startsWith(`${name} - `)) }) };
+  return { known: req.known, reqs: requirementList(snap, a, { ...req, quests: req.quests.filter((q) => !q.startsWith(`${name} - `)) }, req.boostable) };
 }
 
 /** "62 Sailing (you: 50)", "Combat level 85 (you: 80)", "175 quest points (you: 150)", "Dream Mentor (started)". */
@@ -1389,9 +1402,68 @@ export function goalProgress(goal, snap) {
       if (!it) return { progress: goal.done ? 1 : 0, done: !!goal.done, label: goal.done ? "obtained" : "tick when obtained", manual: true };
       return { progress: it.owned ? 1 : 0, done: it.owned, label: it.owned ? "in your collection log" : `from ${it.page}` };
     }
+    case "supply": return supplyProgress(goal, snap);
     default:
       return { progress: goal.done ? 1 : 0, done: !!goal.done, label: goal.done ? "done" : "manual" };
   }
+}
+
+// ---- Supply goals (item 4C) -------------------------------------------------------------
+// The plugin's opt-in bank counts arrive as snap.supplies = { asOf, counts: { item: n } } (owner only,
+// never on a share link): the allowlisted SUPPLY_ITEMS as of the last bank visit, potions in doses.
+
+/** "40 doses of Prayer potion" for potion families, "120 Shark" for everything else. */
+export function supplyAmount(item, qty) {
+  return SUPPLY_ITEMS[item]?.doses ? `${fmt(qty)} doses of ${item}` : `${fmt(qty)} ${item}`;
+}
+
+/** How many of `item` the last bank visit saw (0 if none), or null without a supplies section. */
+export function supplyHeld(snap, item) {
+  const c = snap?.supplies?.counts;
+  return c && typeof c === "object" ? (Number.isFinite(c[item]) ? c[item] : 0) : null;
+}
+
+/** "as of last bank visit" with when, e.g. "as of last bank visit, 3 days ago". */
+export function supplyAsOf(snap) {
+  const at = snap?.supplies?.asOf;
+  if (!(at > 0)) return "as of last bank visit";
+  const mins = Math.max(0, Math.round((Date.now() - at) / 60000));
+  const ago = mins < 2 ? "just now" : mins < 120 ? `${mins} min ago` : mins < 2880 ? `${Math.round(mins / 60)} h ago` : `${Math.round(mins / 1440)} days ago`;
+  return `as of last bank visit, ${ago}`;
+}
+
+/**
+ * A supply goal: "maintain" = the bank holds at least qty now (it stays in the list: it is a standing
+ * target); "obtain" = qty more than the count when the goal was made (`base`; null until the first
+ * count after the next bank visit, then fixed by fixSupplyBases). Without counts (copy and paste, or
+ * the options off) it is ticked by hand.
+ */
+function supplyProgress(goal, snap) {
+  const held = supplyHeld(snap, goal.item);
+  if (held == null) return { progress: goal.done ? 1 : 0, done: !!goal.done, label: "tick when done", manual: true };
+  const asOf = supplyAsOf(snap);
+  if (goal.mode === "maintain") {
+    return { progress: Math.min(1, held / goal.qty), done: held >= goal.qty, ongoing: true, label: `${fmt(held)}/${fmt(goal.qty)}${SUPPLY_ITEMS[goal.item]?.doses ? " doses" : ""}, ${asOf}` };
+  }
+  if (!Number.isInteger(goal.base)) return { progress: 0, done: !!goal.done, label: `counting from your next bank visit (${fmt(held)} now, ${asOf})` };
+  const got = Math.max(0, held - goal.base);
+  return { progress: Math.min(1, got / goal.qty), done: !!goal.done || got >= goal.qty, label: `${fmt(Math.min(got, goal.qty))}/${fmt(goal.qty)} more${SUPPLY_ITEMS[goal.item]?.doses ? " doses" : ""} (${fmt(held)} held, ${asOf})` };
+}
+
+/**
+ * Fixes the "obtain" baselines of the goals in `goals` against the profile: pending ones (base null)
+ * take the current count once there is one. A baseline is only ever set once: counts that are
+ * missing for a moment (the plugin restarting, a profile without them) must not wipe it, or the
+ * next count would become the new starting point and the goal could never finish. True if any changed.
+ */
+export function fixSupplyBases(goals, snap) {
+  let changed = false;
+  for (const g of goals) {
+    if (g.type !== "supply" || g.mode === "maintain" || g.done) continue;
+    const held = supplyHeld(snap, g.item);
+    if (held != null && !Number.isInteger(g.base)) { g.base = held; changed = true; }
+  }
+  return changed;
 }
 
 export function goalTitle(g) {
@@ -1404,6 +1476,7 @@ export function goalTitle(g) {
     case "clog": return `${g.page} collection log`;
     case "pet": return g.pet;
     case "item": return `Obtain ${g.item}`;
+    case "supply": return g.mode === "maintain" ? `Keep ${supplyAmount(g.item, g.qty)} in your bank` : `Gather ${fmt(g.qty)} more ${SUPPLY_ITEMS[g.item]?.doses ? "doses of " : ""}${g.item}`;
     case "family": return `${g.title ?? `Get any missing ${g.family} piece`} (${g.page})`;
     case "catask": return g.name;
     case "cabundle": return `Finish every ${g.tier} task at ${g.monster}`;
@@ -1506,6 +1579,7 @@ function goalCandidates(snap, goals, others = []) {
     const p = goalProgress(g, snap);
     if (p.done) continue;
     let detail = `Currently ${p.label}.`;
+    const why = ["You set this goal on your profile"];
     const effort = goalEffort(g, snap, a, byId, byItem);
     if (g.type === "item") {
       const it = items.get(String(g.item).toLowerCase());
@@ -1514,10 +1588,19 @@ function goalCandidates(snap, goals, others = []) {
       detail = `Any one of: ${g.items.slice(0, 4).join(", ")}${g.items.length > 4 ? "…" : ""}`;
     } else if (g.type === "catask") {
       detail = byId.get(`ca:${g.task}`)?.detail ?? `${g.tier} combat achievement.`;
+    } else if (g.type === "quest") {
+      // What it still needs, as on the quest's own suggestion card.
+      const started = (snap.quests ?? []).find((q) => q.name === g.quest)?.state === "IN_PROGRESS";
+      const { known, reqs } = questReqList(snap, a, g.quest);
+      const missing = reqs.filter((r) => !r.met);
+      detail += missing.length ? ` ${started ? "To finish it you still need" : "Needs"} ${andList(missing.map(needText), 4)}.`
+        : known ? " You meet its level and quest requirements." : " Its requirements aren't in our tables: check the wiki before you start.";
+      const note = QUESTS[g.quest]?.why;
+      if (note) why.push(note);
     }
     out.push({
       id: `goal:${g.id}`, category: "goals", title: `Goal: ${goalTitle(g)}`,
-      detail, why: ["You set this goal on your profile"],
+      detail, why,
       progress: p.progress, effort, base: 45 + p.progress * 30,
       meta: { goalId: g.id }, goal: g,
       // Goals are never hidden by the Wilderness toggle, but still carry the warning.
@@ -1678,7 +1761,31 @@ export function warriorsGuildEntry(a, xpOf) {
   return { met: false, have, gap: Math.min(130 - have, 99 - Math.max(at, st)), targets };
 }
 
-function requirementList(snap, a, req) {
+/**
+ * An Ironman's supplies (ironSupplies / ironDiarySupplies) as extra requirements: the skill levels
+ * and quests their usual way needs (IRON_ITEMS), merged into `req` (the higher level wins). Returns
+ * { req, why } where `why` maps a requirement key to the items it is for, for the label.
+ */
+function withSupplyReqs(req, supplies) {
+  const why = {};
+  const skills = { ...(req.skills ?? {}) };
+  const quests = [...(req.quests ?? [])];
+  for (const s of supplies) {
+    if (s.shop) continue; // buyable: no need to make it
+    if (s.held != null && s.held >= s.qty) continue; // already in the bank (opt-in supply counts)
+    for (const [k, l] of Object.entries(s.skills)) {
+      skills[k] = Math.max(skills[k] ?? 0, l);
+      (why[k] ??= []).push(s.item.toLowerCase());
+    }
+    for (const q of s.quests) {
+      if (!quests.includes(q)) quests.push(q);
+      (why[q] ??= []).push(s.item.toLowerCase());
+    }
+  }
+  return { req: { ...req, skills, quests }, why };
+}
+
+function requirementList(snap, a, req, boostable = []) {
   const out = [];
   const skills = { ...(req.skills ?? {}) };
   const qpNeed = req.questPoints ?? skills.questPoints;
@@ -1690,6 +1797,12 @@ function requirementList(snap, a, req) {
       continue;
     }
     const have = a.lvl(k);
+    // The wiki says a boost can meet this one: counted as met, and the card says how.
+    const boost = have < need && boostable.includes(k) ? skillBoost(k, snap) : null;
+    if (boost && have + boost.amount >= need) {
+      out.push({ kind: "skill", key: k, label: `${need} ${cap(k)} (with a ${boost.item}, +${boost.amount})`, need, have, met: true, gap: 0, boosted: boost });
+      continue;
+    }
     out.push({ kind: "skill", key: k, label: `${need} ${cap(k)}`, need, have, met: have >= need, gap: Math.max(0, need - have) });
   }
   if (req.warriorsGuild) {
@@ -1722,13 +1835,22 @@ function requirementList(snap, a, req) {
  */
 export function withinReach(snap, { prev = null, marks = null, now = Date.now(), max = 10 } = {}) {
   const a = analyse(snap);
+  const iron = accountKind(snap).iron;
+  // Ironman: the levels and quests behind the items they must make themselves count as requirements.
+  const requirements = (req, supplies, boostable = []) => {
+    const { req: merged, why } = iron ? withSupplyReqs(req, supplies) : { req, why: {} };
+    return requirementList(snap, a, merged, boostable).map((r) => {
+      const items = why[r.key];
+      return items && r.kind !== "combat" ? { ...r, label: `${r.label} (for your ${items.join(" and ")})`, supply: items } : r;
+    });
+  };
   const markedRecently = (bucket, key) => {
     const at = marks?.[bucket]?.[key];
     return !!at && now - at < REACH_RECENT_MS;
   };
   // What just happened that this requirement is now met because of, if anything.
   const triggerFor = (r) => {
-    if (!r.met || r.unknown) return null;
+    if (!r.met || r.unknown || r.boosted) return null;
     if (r.kind === "skill" && prev?.skills?.[r.key] != null && prev.skills[r.key] < r.need) return `You just reached ${r.need} ${cap(r.key)}`;
     if (r.kind === "quest") {
       if (markedRecently("quests", r.key)) return `You marked ${r.key} as done`;
@@ -1765,7 +1887,7 @@ export function withinReach(snap, { prev = null, marks = null, now = Date.now(),
       id: `reach:quest:${name}`, kind: "quest", category: "quests", title: name,
       why: info.why, weight: info.weight, inProgress: st === "IN_PROGRESS",
       // A quest's own parts (Recipe for Disaster's subquests) are doing the quest, not a requirement.
-      reqs: requirementList(snap, a, { ...req, quests: req.quests.filter((q) => !q.startsWith(`${name} - `)) }),
+      reqs: requirements({ ...req, quests: req.quests.filter((q) => !q.startsWith(`${name} - `)) }, ironSupplies(name, snap), req.boostable),
       effort: "Medium", meta: { quest: name },
     });
   }
@@ -1785,7 +1907,7 @@ export function withinReach(snap, { prev = null, marks = null, now = Date.now(),
     consider({
       id: `reach:diary:${region}:${next}`, kind: "diary", category: "diaries", title: `${region} ${cap(next)} diary`,
       why: info ? `${info.reward} ${idx + 1}: ${info.highlight}` : null, weight: info?.weight,
-      reqs: requirementList(snap, a, req), extraTriggers,
+      reqs: requirements(req, ironDiarySupplies(region, next, snap)), extraTriggers,
       effort: DIARY_TIER_EFFORT[next], meta: { region, tier: next },
     });
   }
@@ -2095,16 +2217,29 @@ function supplyList(items, snap) {
       ...Object.entries(i.skills ?? {}).filter(([k, l]) => !a || a.lvl(k) < l).map(([k, l]) => `${cap(k)} ${l}`),
       ...(i.quests ?? []).filter((x) => !a?.done(x)),
     ];
-    return { item, qty, how: i.how ?? null, alt: i.alt ?? null, skills: i.skills ?? {}, quests: i.quests ?? [], missing };
+    // A shop that sells it and that the profile has the quests for (none without a profile).
+    const shop = a ? (i.shops ?? []).find((x) => x.quests.every((q) => a.done(q))) : null;
+    const held = supplyHeld(snap, item);
+    return { item, qty, held, how: i.how ?? null, alt: i.alt ?? null, shop: shop ? `${shop.name} (${shop.price})` : null, skills: i.skills ?? {}, quests: i.quests ?? [], missing };
   });
 }
 /** "12 × Magic logs", or just "Unfired bowl" for one. */
 const supplyText = (s) => (s.qty > 1 ? `${s.qty} × ${s.item}` : s.item);
+/** The item's name, with an asterisk when a shop also sells it ("silver sickle*"). */
+const starred = (s, text) => (s.shop ? `${text}*` : text);
+/** "*Also sold in shops (Silver sickle: ...)", for the items a shop sells; "" when none. */
+export const shopNote = (items) => {
+  const shops = (items ?? []).filter((s) => s.shop).map((s) => `${s.item}: ${s.shop}`);
+  return shops.length ? `*Also sold in shops (${shops.join("; ")})` : "";
+};
 /** "12 × Magic logs: cut magic trees (Woodcutting 75), or Nature implings (Hunter 58) ...". */
 function supplyLine(s) {
   const lv = [...Object.entries(s.skills).map(([k, l]) => `${cap(k)} ${l}`), ...s.quests].join(", ");
-  return `${supplyText(s)}: ${s.how ?? "make or gather it"}${lv ? ` (${lv})` : ""}${s.alt ? `, or ${s.alt}` : ""}`;
+  const hold = s.held > 0 && s.held < s.qty ? ` [you hold ${s.held}, as of last bank visit]` : "";
+  return `${starred(s, supplyText(s))}${hold}: ${s.how ?? "make or gather it"}${lv ? ` (${lv})` : ""}${s.alt ? `, or ${s.alt}` : ""}`;
 }
+/** Already in the bank (opt-in supply counts): nothing to make or gather. */
+const heldAlready = (s) => s.held != null && s.held >= s.qty;
 
 /**
  * Ironman priorities (IRON_PRIORITIES) and Group Ironman team content (GROUP_CONTENT_BOOST):
@@ -2120,11 +2255,13 @@ function applyAccountType(list, snap) {
     const sup = c.category === "quests" && m.quest ? ironSupplies(m.quest, snap)
       : c.category === "diaries" && m.region && m.tier ? ironDiarySupplies(m.region, m.tier, snap) : [];
     if (!sup.length) continue;
-    const short = sup.filter((s) => s.missing.length);
+    // Items the last bank visit already saw in full (opt-in counts) are no longer something to make.
+    if (sup.every(heldAlready)) { c.why.push("Ironman: the supplies are in your bank (as of last bank visit)"); continue; }
+    const short = sup.filter((s) => s.missing.length && !heldAlready(s));
     // A late reason: it's a heads-up, not why the quest is worth doing.
     c.why.push(short.length
-      ? `Ironman: you'll make your own ${short.map((s) => `${s.item.toLowerCase()} (${s.missing.join(", ")})`).join(" and ")}`
-      : `Ironman: bring your own ${sup.map((s) => supplyText(s).toLowerCase()).join(", ")}`);
+      ? `Ironman: you'll make your own ${short.map((s) => `${starred(s, s.item.toLowerCase())} (${s.missing.join(", ")})`).join(" and ")}`
+      : `Ironman: bring your own ${sup.map((s) => starred(s, supplyText(s).toLowerCase())).join(", ")}`);
   }
   const pages = snap.collectionLog?.pages ?? {};
   // Cards show the first three reasons: put this one first, after a "Moves your goal" line.
@@ -2282,6 +2419,55 @@ const questLength = (q) => QUEST_REQS[q]?.length ?? null;
 const questPointsOf = (q) => QUEST_REQS[q]?.points ?? 0;
 
 /**
+ * What a quest gives in experience, from the wiki's "Quest experience rewards" page
+ * (web/data/quest-reqs.json): { xp: { skill: amount }, lamps: [{ xp, times, minLevel? }], varies }.
+ * `xp` is fixed XP in a named skill. `lamps` are rewards the player points at a skill of their own
+ * choosing, so they're shown but never counted towards one. `varies` is words only (level-based or
+ * random rewards). Null when the quest gives none, or the snapshot doesn't have it.
+ */
+export function questRewards(q) {
+  const w = QUEST_REQS[q];
+  if (!w || (!w.xp && !w.lamps && !w.xpVaries)) return null;
+  return { xp: w.xp ?? {}, lamps: w.lamps ?? [], varies: w.xpVaries ?? null };
+}
+
+/** "Gives 18,650 Defence XP and 18,650 Strength XP. Lamps: 2 × 500 XP (any skill above 30)." */
+const exactXp = (n) => Math.round(n).toLocaleString("en-US");
+export function questRewardText(q) {
+  const r = questRewards(q);
+  if (!r) return "";
+  const fixed = Object.entries(r.xp).map(([k, v]) => `${exactXp(v)} ${cap(k)} XP`);
+  const lamps = r.lamps.map((l) => `${l.times > 1 ? `${l.times} × ` : ""}${exactXp(l.xp)} XP${l.minLevel ? ` (any skill above ${l.minLevel})` : " (any skill)"}`);
+  const parts = [];
+  if (fixed.length) parts.push(`Gives ${fixed.length > 1 ? `${fixed.slice(0, -1).join(", ")} and ${fixed[fixed.length - 1]}` : fixed[0]}.`);
+  if (lamps.length) parts.push(`Lamps (you choose the skill): ${lamps.join(" and ")}.`);
+  if (r.varies) parts.push(`${r.varies.replace(/^./, (c) => c.toUpperCase())}.`);
+  return parts.join(" ");
+}
+
+/**
+ * What finishing a quest gives and opens up, for a card's "Rewards & unlocks": { points, length,
+ * rewards (questRewardText), opensQuests (quests that list it as a requirement), opensContent
+ * (bosses and areas CONTENT_REQS gates behind it), unlocksSkills }. All from the OSRS Wiki snapshot
+ * (web/data/quest-reqs.json) and the hand tables; null when there is nothing to show.
+ */
+export function questDetails(name) {
+  const w = QUEST_REQS[name];
+  const opensQuests = Object.entries(QUEST_REQS).filter(([n, r]) => n !== name && r.quests?.includes(name)).map(([n]) => n).sort();
+  // CONTENT_REQS.match is a pattern like /^(Duke Sucellus|The Leviathan)$/: plain names only.
+  const opensContent = CONTENT_REQS.filter((c) => c.quests?.includes(name)).flatMap((c) => {
+    const names = c.match.source.replace(/^\^\(?/, "").replace(/\)?\$$/, "").split("|");
+    return names.every((n) => /^[A-Za-z' -]+$/.test(n)) ? names : [];
+  });
+  const unlocksSkills = Object.entries(SKILL_UNLOCK_QUESTS).filter(([, q]) => q === name).map(([k]) => cap(k));
+  const out = {
+    points: w?.points ?? null, length: w?.length ?? null, rewards: questRewardText(name),
+    opensQuests, opensContent, unlocksSkills,
+  };
+  return out.points || out.length || out.rewards || opensQuests.length || opensContent.length || unlocksSkills.length ? out : null;
+}
+
+/**
  * planRoute(snap, goals) -> { steps, done, skipped, unknown, unchecked, unordered, total }
  *   steps:   [{ key, kind: "skill"|"quest"|"qp"|"combat"|"goal"|"iron", title, forGoals: [title],
  *              shared, completes: [title], neededBy: [name], hours: {low, high}|null, note, iron,
@@ -2344,6 +2530,15 @@ export function planRoute(snap, goals = []) {
         continue;
       }
       if (k === "questPoints") { addQp(n, lvl); continue; }
+      // A requirement the wiki says a boost can meet needs that much less training.
+      const boost = req?.boostable?.includes(k) && a.lvl(k) < lvl ? skillBoost(k, snap) : null;
+      if (boost) {
+        const low = Math.max(1, lvl - boost.amount);
+        (n.boostNotes ??= []).push(`${lvl} ${cap(k)} can be reached with a ${boost.item} (+${boost.amount})`);
+        const s = low > a.lvl(k) ? skillNode(k, xpForLevel(low), `Train ${cap(k)} to ${low} (${lvl} with a boost)`) : null;
+        if (s) need(n, s);
+        continue;
+      }
       const s = levelNode(k, lvl);
       if (s) need(n, s);
     }
@@ -2385,11 +2580,13 @@ export function planRoute(snap, goals = []) {
   // the quest itself doesn't ask for them ("Train Woodcutting to 75" for Desert Treasure I's logs).
   // `qn` is the quest's (or diary tier goal's) node and `q` the name the steps use for it; diary
   // tiers pass their own `sup` (ironDiarySupplies) and key (`iron:diary:<region>:<tier>`).
-  const addSupplies = (qn, q, seen, sup = ironSupplies(q, snap), key = `iron:quest:${q}`) => {
+  const addSupplies = (qn, q, seen, supAll = ironSupplies(q, snap), key = `iron:quest:${q}`) => {
+    // What the bank already holds (opt-in counts) isn't a step: it shortens or removes this one.
+    const sup = supAll.filter((s) => !heldAlready(s));
     if (!sup.length) return;
     const g = node(key, {
       kind: "iron", iron: true, items: sup, title: `Get your own supplies for ${q}`,
-      note: `Ironman: ${sup.map(supplyLine).join("; ")}.`,
+      note: `Ironman: ${sup.map(supplyLine).join("; ")}.${shopNote(sup) ? ` ${shopNote(sup)}.` : ""}`,
     });
     need(qn, g);
     for (const s of sup) {
@@ -2499,11 +2696,38 @@ export function planRoute(snap, goals = []) {
   // A skill's targets are trained in order: each one after the one below it.
   const bySkill = {};
   for (const n of nodes.values()) if (n.kind === "skill") (bySkill[n.skill] ??= []).push(n);
+  // Everything a step waits for, directly or not.
+  const before = (k) => { const out = new Set(), walk = (x) => { for (const d of [...(nodes.get(x)?.deps ?? []), ...(nodes.get(x)?.after ?? [])]) if (!out.has(d)) { out.add(d); walk(d); } }; walk(k); return out; };
   for (const list of Object.values(bySkill)) {
     list.sort((x, y) => x.targetXp - y.targetXp);
+    list.forEach((n, i) => { if (i) n.deps.add(list[i - 1].key); });
+  }
+  // A quest on the route that gives fixed XP in a skill is done before that skill's training when
+  // it can be (not when it needs that training itself), so its XP counts towards the target.
+  for (const [skill, list] of Object.entries(bySkill)) {
+    for (const q of nodes.values()) {
+      if (q.kind !== "quest" || !q.quest || !(questRewards(q.quest)?.xp[skill] > 0)) continue;
+      const first = list.find((n) => !before(q.key).has(n.key));
+      // Only an ordering: the quest doesn't become something the training is *for*.
+      if (first) (first.after ??= new Set()).add(q.key);
+    }
+  }
+  for (const list of Object.values(bySkill)) {
     list.forEach((n, i) => {
-      const from = i ? list[i - 1].targetXp : xpOf(n.skill);
-      if (i) n.deps.add(list[i - 1].key);
+      // Quests this step waits for are done before it, so their fixed XP in this skill is already
+      // gained. A quest an earlier step in the chain waited for was counted there.
+      const earlier = i ? before(list[i - 1].key) : new Set();
+      const gives = [...before(n.key)].filter((k) => !earlier.has(k)).map((k) => nodes.get(k))
+        .filter((x) => x?.kind === "quest" && x.quest && questRewards(x.quest)?.xp[n.skill] > 0);
+      const bonus = gives.reduce((t, x) => t + questRewards(x.quest).xp[n.skill], 0);
+      const base = i ? list[i - 1].targetXp : xpOf(n.skill);
+      const from = Math.min(n.targetXp, base + bonus);
+      if (bonus) {
+        const names = gives.map((x) => x.quest).join(", ");
+        n.xpNote = from >= n.targetXp
+          ? `Covered by the XP from ${names} earlier on this route.`
+          : `${exactXp(bonus)} XP of this comes from ${names} earlier on this route.`;
+      }
       n.hours = levelHours(n.skill, from, n.targetXp);
       n.cost = n.hours ? (n.hours.low + n.hours.high) / 2 : PLAN_ORDER_COST.levelUnknown * Math.max(1, levelOf(n.targetXp) - levelOf(from));
     });
@@ -2529,7 +2753,7 @@ export function planRoute(snap, goals = []) {
   let unordered = [];
   const remaining = (g) => [...g.keys].reduce((s, k) => s + (left.has(k) ? nodes.get(k).cost : 0), 0);
   while (left.size) {
-    const ready = [...left].map((k) => nodes.get(k)).filter((n) => [...n.deps].every((d) => !left.has(d)));
+    const ready = [...left].map((k) => nodes.get(k)).filter((n) => [...n.deps, ...(n.after ?? [])].every((d) => !left.has(d)));
     if (!ready.length) {
       // A loop in the requirement tables: every step left waits for another one of them. They
       // can't be put in order, so they're named for the page instead of silently left out.
@@ -2548,7 +2772,7 @@ export function planRoute(snap, goals = []) {
     steps.push({
       key: n.key, kind: n.kind, title: n.title, forGoals: n.forGoals, shared: n.forGoals.length > 1,
       completes: n.completes, neededBy: [...n.neededBy], hours: n.hours ?? null,
-      note: [n.note, ironNote].filter(Boolean).join(" ") || null,
+      note: [n.note, ironNote, n.xpNote, n.boostNotes?.length ? `With a boost: ${n.boostNotes.join("; ")} (OSRS Wiki).` : "", n.quest ? questRewardText(n.quest) : ""].filter(Boolean).join(" ") || null,
       iron: !!n.iron || ironOnly, ...(n.items ? { items: n.items } : {}),
     });
   }

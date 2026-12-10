@@ -31,8 +31,9 @@ public interface TaskMasterConfig extends Config
 	@ConfigItem(
 		keyName = "autoSync",
 		name = "Keep profile up to date",
-		description = "Refresh your profile on login and whenever your progress changes"
-			+ " (and upload it, if Automatic upload is on).",
+		description = "Refresh your profile on login and when your<br>"
+			+ "progress changes. Uploads it too if Automatic<br>"
+			+ "upload is on.",
 		position = 2
 	)
 	default boolean autoSync()
@@ -44,7 +45,7 @@ public interface TaskMasterConfig extends Config
 	@ConfigItem(
 		keyName = "minMinutesBetweenSyncs",
 		name = "Min minutes between updates",
-		description = "Automatic updates never happen more often than this.",
+		description = "Updates happen at most this often.",
 		position = 3
 	)
 	default int minMinutesBetweenSyncs()
@@ -57,8 +58,9 @@ public interface TaskMasterConfig extends Config
 	@ConfigItem(
 		keyName = "completionChat",
 		name = "Chat message when done",
-		description = "Say in the chat box when you finish a Slayer task, one of your goals or a suggestion"
-			+ " from the panel (goals and suggestions need Automatic upload).",
+		description = "Chat message when you finish a Slayer task, goal<br>"
+			+ "or suggestion. Goals and suggestions need<br>"
+			+ "Automatic upload.",
 		position = 4
 	)
 	default boolean completionChat()
@@ -69,9 +71,10 @@ public interface TaskMasterConfig extends Config
 	@ConfigItem(
 		keyName = "completionPopup",
 		name = "Pop-up when done",
-		description = "Show \"... completed!\" above your character when you finish a Slayer task, combat task,"
-			+ " quest, diary, clue or level, get a collection log slot, or finish a goal or suggestion from the panel"
-			+ " (goals and suggestions need Automatic upload).",
+		description = "Pop-up over your character when you finish a<br>"
+			+ "task, quest, diary, clue, level, collection log<br>"
+			+ "slot, goal or suggestion. Goals and suggestions<br>"
+			+ "need Automatic upload.",
 		position = 5
 	)
 	default boolean completionPopup()
@@ -83,9 +86,8 @@ public interface TaskMasterConfig extends Config
 	@ConfigSection(
 		name = UPLOAD_LIVE ? "Automatic upload" : "Automatic upload (not live yet)",
 		description = UPLOAD_LIVE
-			? "Optional: keep your profile on the OSRS TaskMaster server so the website is always up to date."
-			: "The OSRS TaskMaster upload server isn't running yet, so leave this off and use Copy my profile."
-				+ " To try Automatic upload, start TaskMaster with Local-TaskMaster Testing.bat instead (see TESTER-GUIDE.md).",
+			? "Optional: keep the website up to date<br>with your profile."
+			: "Not live yet: use Copy my profile, or<br>Local-TaskMaster Testing.bat to try it.",
 		position = 10,
 		closedByDefault = !UPLOAD_LIVE
 	)
@@ -94,10 +96,13 @@ public interface TaskMasterConfig extends Config
 	@ConfigItem(
 		keyName = "autoUpload",
 		name = "Automatic upload",
-		description = "Upload your profile to the OSRS TaskMaster server, so the website always shows your latest"
-			+ " progress without copying and pasting. This sends your levels, quests, diaries, combat achievements,"
-			+ " collection log, kill counts, Slayer tasks and kill pace (never your bank or gear). Off unless you switch it on."
-			+ (UPLOAD_LIVE ? "" : " Not live yet: to try it, use Local-TaskMaster Testing.bat, which doesn't need this setting."),
+		description = "Uploads your levels, quests, diaries, combat<br>"
+			+ "tasks, collection log, kill counts, Slayer tasks<br>"
+			+ "and kill pace to the TaskMaster server so the<br>"
+			+ "website stays up to date. Never your gear. Bank<br>"
+			+ "only if you enable the option below. Off by<br>"
+			+ "default."
+			+ (UPLOAD_LIVE ? "" : "<br>Not live yet: use Local-TaskMaster Testing.bat."),
 		section = uploadSection,
 		position = 11
 	)
@@ -107,16 +112,32 @@ public interface TaskMasterConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "publicProfile",
-		name = "Show my profile publicly",
-		description = "Let anyone look up your suggestions by your name on the website."
-			+ " Off: only people you give your link to can see it."
-			+ " Names aren't verified: the first account to claim a name keeps it, and a public page"
-			+ " says it is uploaded by a player and unverified. Needs Automatic upload."
-			+ " Switching it off hides your name, but anyone who already opened your page keeps their"
-			+ " view-only link: use Reset my links to stop that.",
+		keyName = "includeBankData",
+		name = "Include certain bank data within uploads",
+		description = "Needs Automatic upload. When you open your bank,<br>"
+			+ "uploads counts of supply items only (food,<br>"
+			+ "potions (incl. potion storage), ammo, herbs, ores,<br>"
+			+ "bars, gems, planks, logs, secondaries, quest items)<br>"
+			+ "for supply goals. Nothing else is read: no other<br>"
+			+ "items, totals or value. Only you can see them.<br>"
+			+ "Turning this off deletes them.",
 		section = uploadSection,
 		position = 12
+	)
+	default boolean includeBankData()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "publicProfile",
+		name = "Show my profile publicly",
+		description = "Lets anyone look you up by name on the website.<br>"
+			+ "Off: only people with your link can see it.<br>"
+			+ "Names aren't verified. Needs Automatic upload.<br>"
+			+ "Reset my links revokes links already shared.",
+		section = uploadSection,
+		position = 13
 	)
 	default boolean publicProfile()
 	{

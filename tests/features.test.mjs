@@ -812,3 +812,155 @@ test("collection log rank: current and next rank come from the logged-items coun
   assert.equal(at(1550).current.name, "Gilded");
   assert.equal(at(1550).next, null);
 });
+
+test("Within reach counts an Ironman's supplies: the levels behind items they must make themselves", async () => {
+  const { withinReach } = await import("../web/recommender.js");
+  const varrockHard = (snap) => withinReach(snap, { now: 1 }).find((e) => e.title === "Varrock Hard diary");
+  const sample = () => JSON.parse(readFileSync(new URL("../web/samples/iron.json", import.meta.url), "utf8"));
+  const iron = (hunter) => { const s = sample(); s.skills.hunter = { level: hunter, xp: 0 }; return s; };
+  // Dashing kebbit fur (Varrock hard) needs Hunter 69; the diary itself only asks 66.
+  const main = iron(63); main.player.accountType = "Normal";
+  assert.ok(varrockHard(main), "a main 3 levels short is within reach");
+  assert.equal(varrockHard(iron(63)), undefined, "an Ironman 6 short of the fur's level is not");
+  const near = varrockHard(iron(66));
+  assert.ok(near);
+  assert.deepEqual(near.missing.filter((r) => r.kind === "skill").map((r) => [r.label, r.need, r.supply]),
+    [["69 Hunter (for your dashing kebbit fur)", 69, ["dashing kebbit fur"]]]);
+  assert.equal(varrockHard(iron(69)).missing.some((r) => r.kind === "skill"), false);
+});
+
+test("Ironman supplies read from the wiki on 2026-12-08 are listed with their levels", async () => {
+  const { ironSupplies, ironDiarySupplies } = await import("../web/recommender.js");
+  const row = (list) => list.map((s) => [s.item, s.qty, s.skills, s.quests]);
+  assert.deepEqual(row(ironSupplies("Shilo Village")), [["Bronze wire", 1, { smithing: 4 }, []]]);
+  assert.deepEqual(row(ironSupplies("Tai Bwo Wannai Trio")), [["Agility potion(4)", 1, { herblore: 34 }, []]]);
+  assert.deepEqual(row(ironDiarySupplies("Morytania", "elite")), [["Magic pyre logs", 1, { woodcutting: 75 }, ["Shades of Mort'ton"]]]);
+  assert.ok(ironDiarySupplies("Varrock", "medium").some((s) => s.item === "Digsite pendant" && s.skills.magic === 49));
+});
+
+test("Ironman supplies a shop also sells are starred, but only once the player can reach that shop", async () => {
+  const { ironSupplies, planRoute, shopNote, withinReach } = await import("../web/recommender.js");
+  let snap = ironAccount();
+  snap.skills.crafting = { level: 10, xp: 1154 };
+  const state = (name, st) => { const q = snap.quests.find((x) => x.name === name); if (q) q.state = st; else snap.quests.push({ name, state: st }); };
+  // Castle Drakan and Meiyerditch come long after Nature Spirit: nothing is starred or offered yet.
+  assert.equal(ironSupplies("Nature Spirit", snap)[0].shop, null);
+  assert.equal(shopNote(ironSupplies("Nature Spirit", snap)), "");
+  assert.equal(ironSupplies("Nature Spirit")[0].shop, null, "without a profile nothing is offered");
+  let step = planRoute(snap, [{ id: "q", type: "quest", quest: "Nature Spirit" }]).steps.find((s) => s.key === "iron:quest:Nature Spirit");
+  assert.match(step.note, /^Ironman: Silver sickle: /);
+  assert.ok(!step.note.includes("*"));
+  assert.ok(withinReach(snap, { now: 1 }).find((e) => e.title === "Nature Spirit")?.missing.some((r) => r.supply) ?? true);
+  // After Sins of the Father, Ivan's Supplies sells it.
+  state("Sins of the Father", "FINISHED");
+  snap = structuredClone(snap); // the page re-reads a changed profile; analysis is cached per object
+  assert.equal(ironSupplies("Nature Spirit", snap)[0].shop, "Ivan's Supplies, Meiyerditch (175 coins)");
+  assert.match(shopNote(ironSupplies("Nature Spirit", snap)), /^\*Also sold in shops \(Silver sickle: Ivan's Supplies/);
+  step = planRoute(snap, [{ id: "q", type: "quest", quest: "Nature Spirit" }]).steps.find((s) => s.key === "iron:quest:Nature Spirit");
+  assert.match(step.note, /^Ironman: Silver sickle\*: /);
+  assert.ok(step.note.includes("*Also sold in shops"));
+  const entry = withinReach(snap, { now: 1 }).find((e) => e.title === "Nature Spirit");
+  if (entry) assert.ok(!entry.missing.some((r) => r.supply));
+  // The holy symbol's only shop refuses Ironmen, so it's never starred.
+  assert.equal(ironSupplies("Animal Magnetism", snap).find((s) => s.item === "Holy symbol").shop, null);
+});
+
+// ---- Quest experience in the planner ----------------------------------------------------------
+
+test("planner: a quest's fixed XP counts towards a training step, and lamps and varying XP don't", async () => {
+  const { planRoute, setQuestReqs, questRewards, questRewardText } = await import("../web/recommender.js");
+  setQuestReqs(JSON.parse(readFileSync(new URL("../web/data/quest-reqs.json", import.meta.url), "utf8")));
+  const smithing = { id: "s", type: "skill", skill: "smithing", level: 60 };
+  const knights = { id: "k", type: "quest", quest: "The Knight's Sword" };
+  const xp = questRewards("The Knight's Sword").xp.smithing;
+  assert.equal(xp, 12725);
+  const withoutQuest = planRoute(freshAccount(), [smithing]);
+  const withQuest = planRoute(freshAccount(), [smithing, knights]);
+  const at = (plan, key) => plan.steps.findIndex((s) => s.key === key);
+  const train = (plan) => plan.steps.find((s) => s.key.startsWith("skill:smithing:"));
+  assert.ok(at(withQuest, "quest:The Knight's Sword") < at(withQuest, train(withQuest).key), "the quest comes before the training it gives XP for");
+  assert.ok(train(withQuest).hours.high < train(withoutQuest).hours.high, "less training is left");
+  assert.match(train(withQuest).note, /^12,725 XP of this comes from The Knight's Sword earlier on this route\./);
+  assert.equal(train(withoutQuest).note, null, "nothing is claimed without the quest");
+  assert.match(withQuest.steps[at(withQuest, "quest:The Knight's Sword")].note, /Gives 12,725 Smithing XP\./);
+  // The quest isn't something the training is for: it doesn't gain the training goal's name.
+  assert.deepEqual(withQuest.steps[at(withQuest, "quest:The Knight's Sword")].forGoals, ["The Knight's Sword"]);
+
+  // Lamps are shown, never counted: Client of Kourend's 2 x 500 XP lamps leave every skill step alone.
+  assert.equal(questRewards("Client of Kourend").xp.crafting, undefined);
+  assert.match(questRewardText("Client of Kourend"), /Lamps \(you choose the skill\): 2 × 500 XP \(any skill\)\./);
+  // Words-only rewards are shown too.
+  assert.match(questRewardText("While Guthix Sleeps"), /15 times your level/);
+  assert.equal(questRewardText("Cook's Assistant"), "Gives 300 Cooking XP.");
+});
+
+test("planner: a quest the training itself is needed for doesn't count towards it", async () => {
+  const { planRoute, setQuestReqs } = await import("../web/recommender.js");
+  setQuestReqs(JSON.parse(readFileSync(new URL("../web/data/quest-reqs.json", import.meta.url), "utf8")));
+  // Dragon Slayer II needs 70 Smithing; its own Smithing XP can't be there before it.
+  const plan = planRoute(freshAccount(), [{ id: "q", type: "quest", quest: "Dragon Slayer II" }]);
+  const keys = plan.steps.map((s) => s.key);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.ok(keys.indexOf("quest:Dragon Slayer II") > keys.findIndex((k) => k.startsWith("skill:smithing:")));
+  assert.deepEqual(plan.unordered, []);
+});
+
+// ---- Boosts (OSRS Wiki: "Temporary skill boost", and the Boostable column of the quest requirements) ----
+
+test("boosts: the wiki's flat boosts are stored, and an Ironman gets none", async () => {
+  const { setQuestReqs, skillBoost } = await import("../web/recommender.js");
+  setQuestReqs(JSON.parse(readFileSync(new URL("../web/data/quest-reqs.json", import.meta.url), "utf8")));
+  assert.deepEqual(skillBoost("agility", mainAccount()), { item: "Summer pie", amount: 5 });
+  assert.equal(skillBoost("agility", ironAccount()), null);
+  assert.equal(skillBoost("mining", mainAccount()), null, "no boost is offered where none was picked");
+});
+
+test("boosts: Within reach counts a boostable level as met, and says how", async () => {
+  const { setQuestReqs, withinReach, xpForLevel } = await import("../web/recommender.js");
+  setQuestReqs(JSON.parse(readFileSync(new URL("../web/data/quest-reqs.json", import.meta.url), "utf8")));
+  const horror = (snap) => withinReach(snap, { now: 1, max: 100 }).find((e) => e.title === "Horror from the Deep");
+  const at = (level) => { const s = mainAccount(); s.skills.agility = { level, xp: xpForLevel(level) }; return s; };
+  // The wiki marks Horror from the Deep's Agility 35 boostable; a Summer pie is +5.
+  const boosted = horror(at(31));
+  assert.ok(boosted, "31 Agility + 5 reaches 35");
+  assert.ok(!boosted.missing.some((r) => r.key === "agility"));
+  assert.ok(boosted.reqs.some((r) => r.key === "agility" && r.boosted && r.label === "35 Agility (with a Summer pie, +5)"));
+  assert.ok(!boosted.triggers.some((t) => /reached 35 Agility/.test(t)), "a boosted level isn't 'just reached'");
+  const short = horror(at(29));
+  assert.ok(!short || short.missing.some((r) => r.key === "agility"), "29 + 5 is still short");
+  const iron = ironAccount(); iron.skills.agility = { level: 31, xp: xpForLevel(31) };
+  const ironEntry = horror(iron);
+  assert.ok(!ironEntry || ironEntry.missing.some((r) => r.key === "agility"), "an Ironman's own level has to be met");
+});
+
+test("boosts: the planner trains up to the boosted level, and says a boost is needed", async () => {
+  const { planRoute, setQuestReqs } = await import("../web/recommender.js");
+  setQuestReqs(JSON.parse(readFileSync(new URL("../web/data/quest-reqs.json", import.meta.url), "utf8")));
+  const goal = [{ id: "q", type: "quest", quest: "Horror from the Deep" }];
+  const agilityStep = (plan) => plan.steps.find((s) => s.key.startsWith("skill:agility:"));
+  const at = (snap) => { snap.skills.agility = { level: 20, xp: 4470 }; return snap; };
+  const main = planRoute(at(mainAccount()), goal);
+  assert.equal(agilityStep(main).title, "Train Agility to 30 (35 with a boost)");
+  assert.match(main.steps.find((s) => s.key === "quest:Horror from the Deep").note, /With a boost: 35 Agility can be reached with a Summer pie \(\+5\) \(OSRS Wiki\)\./);
+  const iron = planRoute(at(ironAccount()), goal);
+  assert.equal(agilityStep(iron).title, "Train Agility to 35");
+  assert.ok(!/With a boost/.test(iron.steps.find((s) => s.key === "quest:Horror from the Deep").note ?? ""));
+});
+
+test("quest cards: a quest goal says what it still needs, and a quest knows what it gives and opens", async () => {
+  const { candidates, setQuestReqs, questDetails } = await import("../web/recommender.js");
+  setQuestReqs(JSON.parse(readFileSync(new URL("../web/data/quest-reqs.json", import.meta.url), "utf8")));
+  const snap = freshAccount();
+  const goal = { id: "g", type: "quest", quest: "Dragon Slayer II" };
+  const card = candidates(snap, [goal]).find((c) => c.id === "goal:g");
+  assert.ok(card, "the quest goal has a card");
+  assert.match(card.detail, /^Currently .*\. Needs /, "its detail lists what is missing, not only 'not started'");
+  assert.ok(card.why.length >= 1);
+  // What a quest gives and opens: from the wiki data and the hand tables.
+  const regicide = questDetails("Regicide");
+  assert.ok(regicide.opensContent.includes("Zulrah"), "Regicide opens Zulrah (CONTENT_REQS)");
+  assert.ok(questDetails("Fairytale II - Cure a Queen").rewards.includes("Herblore"));
+  assert.ok(questDetails("Druidic Ritual").unlocksSkills.includes("Herblore"));
+  assert.ok(questDetails("Dragon Slayer I").opensQuests.length > 0, "quests that need it");
+  assert.equal(questDetails("No such quest"), null);
+});

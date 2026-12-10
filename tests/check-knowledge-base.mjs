@@ -211,6 +211,12 @@ for (const [item, i] of Object.entries(KB.IRON_ITEMS ?? {})) {
   needSkills(where, i.skills);
   for (const l of Object.values(i.skills ?? {})) if (!(Number.isInteger(l) && l >= 1 && l <= 99)) err(where, `level ${l} should be 1-99.`);
   for (const q of i.quests ?? []) needQuest(where, q);
+  // A shop is only offered once its quests are done, so it must name them (an empty list would mean "always").
+  for (const sh of i.shops ?? []) {
+    if (!sh.name || !sh.price) err(where, "a shop needs a name and a price.");
+    if (!sh.quests?.length) err(where, `shop "${sh.name}" needs the quests that unlock it (from its wiki page).`);
+    for (const q of sh.quests ?? []) needQuest(where, q);
+  }
 }
 const usedIronItems = new Set();
 const needSupplies = (where, items) => {
@@ -233,6 +239,17 @@ for (const [region, tiers] of Object.entries(KB.IRON_SUPPLIES?.diaries ?? {})) {
 }
 for (const item of Object.keys(KB.IRON_ITEMS ?? {})) {
   if (!usedIronItems.has(item)) warn("IRON_ITEMS", `"${item}" isn't used by any quest or diary in IRON_SUPPLIES.`);
+}
+
+// Supply goals: every IRON_ITEMS name is trackable, and names are plain item names (a potion is its
+// family name, counted in doses). The names themselves are checked against the game cache by
+// scripts/Update-SupplyItems.ps1; the plugin's copy by tests/supply-items.test.mjs.
+for (const item of Object.keys(KB.IRON_ITEMS ?? {})) {
+  if (!KB.SUPPLY_ITEMS?.[item]) err("SUPPLY_ITEMS", `"${item}" (in IRON_ITEMS) isn't in SUPPLY_ITEMS.`);
+}
+for (const [item, i] of Object.entries(KB.SUPPLY_ITEMS ?? {})) {
+  if (!KB.SUPPLY_CATEGORIES?.includes(i.category)) err(`SUPPLY_ITEMS "${item}"`, `category "${i.category}" isn't in SUPPLY_CATEGORIES.`);
+  if (i.doses && /\(\d\)$/.test(item)) err(`SUPPLY_ITEMS "${item}"`, "a potion family is listed with its (4) dose suffix; list the family name.");
 }
 
 // ---- XP rates ---------------------------------------------------------------------------------

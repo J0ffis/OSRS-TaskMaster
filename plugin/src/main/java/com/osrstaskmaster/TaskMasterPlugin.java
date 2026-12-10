@@ -9,14 +9,17 @@ import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.ItemContainer;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.StatChanged;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.ScriptPreFired;
 import net.runelite.api.events.VarbitChanged;
+import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
@@ -39,7 +42,9 @@ import net.runelite.client.util.Text;
  * seen at certain moments (collection log items, kill counts from chat; kept in
  * {@link ProgressStore}), and hands it to the player: copied to the clipboard, saved to
  * {@code .runelite/plugin-data/TaskMaster/<name>.json} and, only if the player switches on Automatic
- * upload, sent to the upload service (sync/). Never reads the bank, inventory or equipment.
+ * upload, sent to the upload service (sync/). Never reads inventory or equipment; reads the bank only
+ * when it is opened and only after the player opts in to Automatic upload and the bank option (see
+ * {@link SupplyTracker}).
  */
 @Slf4j
 @PluginDescriptor(
@@ -56,6 +61,8 @@ public class TaskMasterPlugin extends Plugin
 
 	@Inject private Client client;
 	@Inject private ClientThread clientThread;
+	/** The bank was opened before the login settled: read it once it has. Client thread. */
+	private boolean bankPending;
 	@Inject private ClientToolbar clientToolbar;
 	@Inject private ItemManager itemManager;
 	@Inject private SnapshotCollector collector;
@@ -72,6 +79,7 @@ public class TaskMasterPlugin extends Plugin
 	@Inject private ProfileFiles files;
 	@Inject private PanelIcons icons;
 	@Inject private CompletionOverlay completionOverlay;
+	@Inject private SupplyTracker supplies;
 
 	private final SlayerTaskWatch slayerWatch = new SlayerTaskWatch();
 	/** Your pace per boss and Slayer task (totals in ProgressStore). */
@@ -251,10 +259,44 @@ public class TaskMasterPlugin extends Plugin
 	{
 		// From now on a higher task count is a finished task.
 		baselineSlayer();
+		// The bank came in before the login settled (the potion storage's varbits weren't in yet): read it now.
+		if (bankPending)
+		{
+			bankPending = false;
+			ItemContainer bank = client.getItemContainer(InventoryID.BANK);
+			if (bank != null && supplies.onContainer(InventoryID.BANK, bank))
+			{
+				upload.changed();
+			}
+		}
 		upload.onSettled();
 	}
 
-	// Bank, inventory and equipment are deliberately never read: no wealth data leaves the client.
+	// Inventory and equipment are never read. The bank is read only when it is opened, and only once the
+	// player has switched on "Include certain bank data within uploads" and Automatic upload: then only
+	// the counts of the named supply items (SupplyItems) are kept. See SupplyTracker.
+
+	@Subscribe
+	public void onItemContainerChanged(ItemContainerChanged e)
+	{
+		if (e.getContainerId() != InventoryID.BANK)
+		{
+			return;
+		}
+		// Only whether the bank counts are on and the login has settled: nothing from the bank itself.
+		log.debug("OSRS TaskMaster: bank container changed (settled={}, bank counts on={})", reader.settle.settled(), supplies.active());
+		if (!reader.settle.settled())
+		{
+			// Too early (the login's varbits, which hold the potion storage, are still coming in):
+			// read the bank as soon as the login settles instead of losing this visit.
+			bankPending = true;
+			return;
+		}
+		if (supplies.onContainer(e.getContainerId(), e.getItemContainer()))
+		{
+			upload.changed();
+		}
+	}
 
 	// ---- Collection log -----------------------------------------------------------------
 
@@ -409,7 +451,7 @@ public class TaskMasterPlugin extends Plugin
 		{
 			return;
 		}
-		if ("autoUpload".equals(e.getKey()) || "publicProfile".equals(e.getKey()))
+		if ("autoUpload".equals(e.getKey()) || "publicProfile".equals(e.getKey()) || "includeBankData".equals(e.getKey()))
 		{
 			if ("autoUpload".equals(e.getKey()))
 			{
@@ -417,6 +459,11 @@ public class TaskMasterPlugin extends Plugin
 				settings.endTestUpload();
 			}
 			accountActions.showUploadMode();
+			// Either bank option switched off: forget the counts, and upload now (if on) so the server copy goes too.
+			if (!supplies.active())
+			{
+				supplies.clear();
+			}
 			// Upload straight away so the website reflects the change.
 			if (settings.autoUpload())
 			{

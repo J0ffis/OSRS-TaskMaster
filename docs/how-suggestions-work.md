@@ -148,6 +148,10 @@ skill levels, 3 combat levels, 10 quest points or one quest). Requirements come 
 `QUEST_PREREQS`, `QUESTS[...].reqs` and `DIARY_REQS` in the knowledge base (taken from the OSRS
 Wiki). Quests a profile doesn't list are shown with a **?** and don't block.
 
+For Ironman accounts the levels behind the items they must make themselves (see the supplies
+step in the route planner) count as requirements too, labelled "(for your magic logs)". A tier that
+needs 69 Hunter for its fur is not "within reach" at 63 Hunter, even if the diary itself only asks 66.
+
 Anything that just opened up ranks first and says why: a level reached in the last 8 hours, a
 quest or the tier below finished in that time, or something marked done by hand in the last two
 weeks. "Recent" uses the same 8-hour history as the next section.
@@ -189,6 +193,25 @@ into one ordered list of steps (`planRoute` in `recommender.js`):
    goal it's on the way to.
    - A skill you can't train until a quest is done (`SKILL_UNLOCK_QUESTS`: Herblore needs Druidic
      Ritual, Sailing needs Pandemonium) gets that quest before its first training step.
+   - **Boosts.** Where the OSRS Wiki marks a quest's skill requirement "Boostable" (its "Quests by
+     skill" tables), the planner trains only up to the boosted level and the quest step says how
+     ("35 Agility can be reached with a Summer pie (+5)"); **Within reach** counts such a level as
+     met and the card says "(with a Summer pie, +5)". The boosts are one flat, fixed consumable per
+     skill from the wiki's "Temporary skill boost" page (`boosts` in `quest-reqs.json`). Ironman
+     accounts get none, because how they would make the pie or potion isn't checked, and
+     requirements the wiki doesn't mark boostable (or marks "No", like Song of the Elves' stats)
+     are never lowered. Boosts only last a few minutes, so train to the lower level, then boost
+     for the quest.
+   - **Quest experience.** Each quest step says what it gives ("Gives 18,650 Defence XP and 18,650
+     Strength XP"), from the OSRS Wiki's "Quest experience rewards" page (saved in
+     `quest-reqs.json`). A quest on the route that gives a fixed amount in a skill is put before
+     that skill's training (unless the quest itself needs that training first), and the training
+     is timed from the XP the quest already gave: "12,725 XP of this comes from The Knight's Sword
+     earlier on this route", or "Covered by..." when it reaches the target. **Lamps** (rewards where
+     you choose the skill, such as Client of Kourend's two 500 XP lamps) are listed on the quest
+     but never counted towards a skill, because that choice is yours. Rewards the wiki describes
+     only in words (While Guthix Sleeps' Slayer XP is 15 times your level; the Observatory's random
+     reward) are shown as text and not counted either.
    - **Ironman accounts** (every type) can't buy quest items on the Grand Exchange, and making
      them can need a skill the quest itself doesn't ask for (Desert Treasure I's magic logs need
      Woodcutting 75; a mith grapple for a diary shortcut needs Smithing 59 and Fletching 59).
@@ -255,6 +278,29 @@ requests (the quest bucket, and the free-to-play and members quest lists for que
 did. `npm run check` warns when the hand tables (`QUESTS`, `QUEST_PREREQS`)
 disagree with it; the snapshot wins wherever it has the quest, and the hand tables are the
 fallback if it fails to load. The same snapshot drives the quest cards under **Within reach**.
+
+A quest's suggestion card, and the card for a quest you made a goal, say what it still needs (the
+same list), and open out under **Rewards & unlocks** with what finishing it gives and opens: quest
+points and length, the experience and lamps (see above), training it unlocks, bosses and areas
+TaskMaster knows it gates, and the quests that need it. All of that is from this snapshot and the
+hand tables; item and area rewards that are not in the snapshot are on the quest's wiki page.
+
+## Supply goals (optional bank counts)
+
+A goal can ask for a number of supplies: **Keep at least N** (the bank holds N now) or **Gather N more**
+(N above the count when the goal was made). The goal form lists the items in `SUPPLY_ITEMS`: food,
+potions (counted in doses, every dose size of a potion added up), potion secondaries, ammo, herbs
+(with coral), ores, bars, gems, planks and logs, plus the Ironman quest items. The counts come only
+from the plugin's opt-in **Include certain bank data within uploads** (which needs Automatic upload)
+and are as of the last time the bank was opened, which every number says. Only you see them: never a
+share link or public profile. Without them the goal is ticked off by hand.
+
+- *Keep* goals stay in the list while met; *Gather* goals leave it when done, like other goals.
+- A *Gather* goal takes its starting count from the latest bank count when it is made, or from the
+  first count after your next bank visit if there is none yet. That starting count is set once and
+  kept: counts going missing for a while never move it.
+- On an Ironman route, supplies the bank already holds in full drop out of the supplies step (and
+  the training only they needed); partly held ones say how many you hold.
 
 ## Marking progress by hand
 
@@ -325,5 +371,6 @@ players.
 The profile is written by the RuneLite plugin; [data-sources.md](data-sources.md) lists exactly
 what it reads. Drop rates are a saved snapshot from the OSRS Wiki in `web/data/drop-rates.json`,
 refreshed by hand with `scripts/Update-DropRates.ps1`. Quest requirements are another wiki
-snapshot, `web/data/quest-reqs.json`, refreshed with `scripts/update-quest-reqs.mjs`. Both
+snapshot, `web/data/quest-reqs.json` (requirements, quest points and experience rewards),
+refreshed with `scripts/update-quest-reqs.mjs`. Both
 scripts only ask the wiki about what the files don't cover yet, so re-running them is cheap.
