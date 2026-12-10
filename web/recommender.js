@@ -40,9 +40,22 @@ export function setDropRates(data) {
 
 // ---- Quest requirements -----------------------------------------------------------------
 let QUEST_REQS = {};
+let BOOSTS = {};
 /** Load the wiki snapshot (web/data/quest-reqs.json) once at startup. */
 export function setQuestReqs(data) {
   QUEST_REQS = data?.quests ?? {};
+  BOOSTS = data?.boosts ?? {};
+}
+
+/**
+ * A temporary boost the planner may point the player at for `skill`: { item, amount } (OSRS Wiki,
+ * "Temporary skill boost"; web/data/quest-reqs.json `boosts`), or null. Ironmen get none: how they
+ * would make the pie or potion isn't checked. A quest requirement can only use it where the wiki
+ * marks that requirement boostable (`questRequirements(...).boostable`).
+ */
+export function skillBoost(skill, snap) {
+  if (accountKind(snap).iron) return null;
+  return BOOSTS[skill] ?? null;
 }
 
 /**
@@ -55,7 +68,7 @@ export function questRequirements(name) {
   if (w) {
     const skills = { ...(w.skills ?? {}) };
     if (w.combat) skills.combat = w.combat;
-    return { skills, quests: w.quests ?? [], questPoints: w.questPoints ?? 0, other: w.other ?? [], warriorsGuild: !!w.warriorsGuild, known: true };
+    return { skills, quests: w.quests ?? [], questPoints: w.questPoints ?? 0, other: w.other ?? [], warriorsGuild: !!w.warriorsGuild, boostable: w.boostable ?? [], known: true };
   }
   const known = !!(QUESTS[name] || QUEST_PREREQS[name]);
   return { skills: { ...(QUESTS[name]?.reqs ?? {}) }, quests: QUEST_PREREQS[name]?.quests ?? [], questPoints: QUEST_PREREQS[name]?.questPoints ?? 0, other: [], known };
@@ -398,7 +411,7 @@ function levelCandidates(snap, a) {
  */
 function questReqList(snap, a, name) {
   const req = questRequirements(name);
-  return { known: req.known, reqs: requirementList(snap, a, { ...req, quests: req.quests.filter((q) => !q.startsWith(`${name} - `)) }) };
+  return { known: req.known, reqs: requirementList(snap, a, { ...req, quests: req.quests.filter((q) => !q.startsWith(`${name} - `)) }, req.boostable) };
 }
 
 /** "62 Sailing (you: 50)", "Combat level 85 (you: 80)", "175 quest points (you: 150)", "Dream Mentor (started)". */
@@ -1762,7 +1775,7 @@ function withSupplyReqs(req, supplies) {
   return { req: { ...req, skills, quests }, why };
 }
 
-function requirementList(snap, a, req) {
+function requirementList(snap, a, req, boostable = []) {
   const out = [];
   const skills = { ...(req.skills ?? {}) };
   const qpNeed = req.questPoints ?? skills.questPoints;
@@ -1774,6 +1787,12 @@ function requirementList(snap, a, req) {
       continue;
     }
     const have = a.lvl(k);
+    // The wiki says a boost can meet this one: counted as met, and the card says how.
+    const boost = have < need && boostable.includes(k) ? skillBoost(k, snap) : null;
+    if (boost && have + boost.amount >= need) {
+      out.push({ kind: "skill", key: k, label: `${need} ${cap(k)} (with a ${boost.item}, +${boost.amount})`, need, have, met: true, gap: 0, boosted: boost });
+      continue;
+    }
     out.push({ kind: "skill", key: k, label: `${need} ${cap(k)}`, need, have, met: have >= need, gap: Math.max(0, need - have) });
   }
   if (req.warriorsGuild) {
@@ -1808,9 +1827,9 @@ export function withinReach(snap, { prev = null, marks = null, now = Date.now(),
   const a = analyse(snap);
   const iron = accountKind(snap).iron;
   // Ironman: the levels and quests behind the items they must make themselves count as requirements.
-  const requirements = (req, supplies) => {
+  const requirements = (req, supplies, boostable = []) => {
     const { req: merged, why } = iron ? withSupplyReqs(req, supplies) : { req, why: {} };
-    return requirementList(snap, a, merged).map((r) => {
+    return requirementList(snap, a, merged, boostable).map((r) => {
       const items = why[r.key];
       return items && r.kind !== "combat" ? { ...r, label: `${r.label} (for your ${items.join(" and ")})`, supply: items } : r;
     });
@@ -1821,7 +1840,7 @@ export function withinReach(snap, { prev = null, marks = null, now = Date.now(),
   };
   // What just happened that this requirement is now met because of, if anything.
   const triggerFor = (r) => {
-    if (!r.met || r.unknown) return null;
+    if (!r.met || r.unknown || r.boosted) return null;
     if (r.kind === "skill" && prev?.skills?.[r.key] != null && prev.skills[r.key] < r.need) return `You just reached ${r.need} ${cap(r.key)}`;
     if (r.kind === "quest") {
       if (markedRecently("quests", r.key)) return `You marked ${r.key} as done`;
@@ -1858,7 +1877,7 @@ export function withinReach(snap, { prev = null, marks = null, now = Date.now(),
       id: `reach:quest:${name}`, kind: "quest", category: "quests", title: name,
       why: info.why, weight: info.weight, inProgress: st === "IN_PROGRESS",
       // A quest's own parts (Recipe for Disaster's subquests) are doing the quest, not a requirement.
-      reqs: requirements({ ...req, quests: req.quests.filter((q) => !q.startsWith(`${name} - `)) }, ironSupplies(name, snap)),
+      reqs: requirements({ ...req, quests: req.quests.filter((q) => !q.startsWith(`${name} - `)) }, ironSupplies(name, snap), req.boostable),
       effort: "Medium", meta: { quest: name },
     });
   }
@@ -2390,6 +2409,33 @@ const questLength = (q) => QUEST_REQS[q]?.length ?? null;
 const questPointsOf = (q) => QUEST_REQS[q]?.points ?? 0;
 
 /**
+ * What a quest gives in experience, from the wiki's "Quest experience rewards" page
+ * (web/data/quest-reqs.json): { xp: { skill: amount }, lamps: [{ xp, times, minLevel? }], varies }.
+ * `xp` is fixed XP in a named skill. `lamps` are rewards the player points at a skill of their own
+ * choosing, so they're shown but never counted towards one. `varies` is words only (level-based or
+ * random rewards). Null when the quest gives none, or the snapshot doesn't have it.
+ */
+export function questRewards(q) {
+  const w = QUEST_REQS[q];
+  if (!w || (!w.xp && !w.lamps && !w.xpVaries)) return null;
+  return { xp: w.xp ?? {}, lamps: w.lamps ?? [], varies: w.xpVaries ?? null };
+}
+
+/** "Gives 18,650 Defence XP and 18,650 Strength XP. Lamps: 2 × 500 XP (any skill above 30)." */
+const exactXp = (n) => Math.round(n).toLocaleString("en-US");
+export function questRewardText(q) {
+  const r = questRewards(q);
+  if (!r) return "";
+  const fixed = Object.entries(r.xp).map(([k, v]) => `${exactXp(v)} ${cap(k)} XP`);
+  const lamps = r.lamps.map((l) => `${l.times > 1 ? `${l.times} × ` : ""}${exactXp(l.xp)} XP${l.minLevel ? ` (any skill above ${l.minLevel})` : " (any skill)"}`);
+  const parts = [];
+  if (fixed.length) parts.push(`Gives ${fixed.length > 1 ? `${fixed.slice(0, -1).join(", ")} and ${fixed[fixed.length - 1]}` : fixed[0]}.`);
+  if (lamps.length) parts.push(`Lamps (you choose the skill): ${lamps.join(" and ")}.`);
+  if (r.varies) parts.push(`${r.varies.replace(/^./, (c) => c.toUpperCase())}.`);
+  return parts.join(" ");
+}
+
+/**
  * planRoute(snap, goals) -> { steps, done, skipped, unknown, unchecked, unordered, total }
  *   steps:   [{ key, kind: "skill"|"quest"|"qp"|"combat"|"goal"|"iron", title, forGoals: [title],
  *              shared, completes: [title], neededBy: [name], hours: {low, high}|null, note, iron,
@@ -2452,6 +2498,15 @@ export function planRoute(snap, goals = []) {
         continue;
       }
       if (k === "questPoints") { addQp(n, lvl); continue; }
+      // A requirement the wiki says a boost can meet needs that much less training.
+      const boost = req?.boostable?.includes(k) && a.lvl(k) < lvl ? skillBoost(k, snap) : null;
+      if (boost) {
+        const low = Math.max(1, lvl - boost.amount);
+        (n.boostNotes ??= []).push(`${lvl} ${cap(k)} can be reached with a ${boost.item} (+${boost.amount})`);
+        const s = low > a.lvl(k) ? skillNode(k, xpForLevel(low), `Train ${cap(k)} to ${low} (${lvl} with a boost)`) : null;
+        if (s) need(n, s);
+        continue;
+      }
       const s = levelNode(k, lvl);
       if (s) need(n, s);
     }
@@ -2609,11 +2664,38 @@ export function planRoute(snap, goals = []) {
   // A skill's targets are trained in order: each one after the one below it.
   const bySkill = {};
   for (const n of nodes.values()) if (n.kind === "skill") (bySkill[n.skill] ??= []).push(n);
+  // Everything a step waits for, directly or not.
+  const before = (k) => { const out = new Set(), walk = (x) => { for (const d of [...(nodes.get(x)?.deps ?? []), ...(nodes.get(x)?.after ?? [])]) if (!out.has(d)) { out.add(d); walk(d); } }; walk(k); return out; };
   for (const list of Object.values(bySkill)) {
     list.sort((x, y) => x.targetXp - y.targetXp);
+    list.forEach((n, i) => { if (i) n.deps.add(list[i - 1].key); });
+  }
+  // A quest on the route that gives fixed XP in a skill is done before that skill's training when
+  // it can be (not when it needs that training itself), so its XP counts towards the target.
+  for (const [skill, list] of Object.entries(bySkill)) {
+    for (const q of nodes.values()) {
+      if (q.kind !== "quest" || !q.quest || !(questRewards(q.quest)?.xp[skill] > 0)) continue;
+      const first = list.find((n) => !before(q.key).has(n.key));
+      // Only an ordering: the quest doesn't become something the training is *for*.
+      if (first) (first.after ??= new Set()).add(q.key);
+    }
+  }
+  for (const list of Object.values(bySkill)) {
     list.forEach((n, i) => {
-      const from = i ? list[i - 1].targetXp : xpOf(n.skill);
-      if (i) n.deps.add(list[i - 1].key);
+      // Quests this step waits for are done before it, so their fixed XP in this skill is already
+      // gained. A quest an earlier step in the chain waited for was counted there.
+      const earlier = i ? before(list[i - 1].key) : new Set();
+      const gives = [...before(n.key)].filter((k) => !earlier.has(k)).map((k) => nodes.get(k))
+        .filter((x) => x?.kind === "quest" && x.quest && questRewards(x.quest)?.xp[n.skill] > 0);
+      const bonus = gives.reduce((t, x) => t + questRewards(x.quest).xp[n.skill], 0);
+      const base = i ? list[i - 1].targetXp : xpOf(n.skill);
+      const from = Math.min(n.targetXp, base + bonus);
+      if (bonus) {
+        const names = gives.map((x) => x.quest).join(", ");
+        n.xpNote = from >= n.targetXp
+          ? `Covered by the XP from ${names} earlier on this route.`
+          : `${exactXp(bonus)} XP of this comes from ${names} earlier on this route.`;
+      }
       n.hours = levelHours(n.skill, from, n.targetXp);
       n.cost = n.hours ? (n.hours.low + n.hours.high) / 2 : PLAN_ORDER_COST.levelUnknown * Math.max(1, levelOf(n.targetXp) - levelOf(from));
     });
@@ -2639,7 +2721,7 @@ export function planRoute(snap, goals = []) {
   let unordered = [];
   const remaining = (g) => [...g.keys].reduce((s, k) => s + (left.has(k) ? nodes.get(k).cost : 0), 0);
   while (left.size) {
-    const ready = [...left].map((k) => nodes.get(k)).filter((n) => [...n.deps].every((d) => !left.has(d)));
+    const ready = [...left].map((k) => nodes.get(k)).filter((n) => [...n.deps, ...(n.after ?? [])].every((d) => !left.has(d)));
     if (!ready.length) {
       // A loop in the requirement tables: every step left waits for another one of them. They
       // can't be put in order, so they're named for the page instead of silently left out.
@@ -2658,7 +2740,7 @@ export function planRoute(snap, goals = []) {
     steps.push({
       key: n.key, kind: n.kind, title: n.title, forGoals: n.forGoals, shared: n.forGoals.length > 1,
       completes: n.completes, neededBy: [...n.neededBy], hours: n.hours ?? null,
-      note: [n.note, ironNote].filter(Boolean).join(" ") || null,
+      note: [n.note, ironNote, n.xpNote, n.boostNotes?.length ? `With a boost: ${n.boostNotes.join("; ")} (OSRS Wiki).` : "", n.quest ? questRewardText(n.quest) : ""].filter(Boolean).join(" ") || null,
       iron: !!n.iron || ironOnly, ...(n.items ? { items: n.items } : {}),
     });
   }

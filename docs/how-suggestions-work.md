@@ -193,6 +193,25 @@ into one ordered list of steps (`planRoute` in `recommender.js`):
    goal it's on the way to.
    - A skill you can't train until a quest is done (`SKILL_UNLOCK_QUESTS`: Herblore needs Druidic
      Ritual, Sailing needs Pandemonium) gets that quest before its first training step.
+   - **Boosts.** Where the OSRS Wiki marks a quest's skill requirement "Boostable" (its "Quests by
+     skill" tables), the planner trains only up to the boosted level and the quest step says how
+     ("35 Agility can be reached with a Summer pie (+5)"); **Within reach** counts such a level as
+     met and the card says "(with a Summer pie, +5)". The boosts are one flat, fixed consumable per
+     skill from the wiki's "Temporary skill boost" page (`boosts` in `quest-reqs.json`). Ironman
+     accounts get none, because how they would make the pie or potion isn't checked, and
+     requirements the wiki doesn't mark boostable (or marks "No", like Song of the Elves' stats)
+     are never lowered. Boosts only last a few minutes, so train to the lower level, then boost
+     for the quest.
+   - **Quest experience.** Each quest step says what it gives ("Gives 18,650 Defence XP and 18,650
+     Strength XP"), from the OSRS Wiki's "Quest experience rewards" page (saved in
+     `quest-reqs.json`). A quest on the route that gives a fixed amount in a skill is put before
+     that skill's training (unless the quest itself needs that training first), and the training
+     is timed from the XP the quest already gave: "12,725 XP of this comes from The Knight's Sword
+     earlier on this route", or "Covered by..." when it reaches the target. **Lamps** (rewards where
+     you choose the skill, such as Client of Kourend's two 500 XP lamps) are listed on the quest
+     but never counted towards a skill, because that choice is yours. Rewards the wiki describes
+     only in words (While Guthix Sleeps' Slayer XP is 15 times your level; the Observatory's random
+     reward) are shown as text and not counted either.
    - **Ironman accounts** (every type) can't buy quest items on the Grand Exchange, and making
      them can need a skill the quest itself doesn't ask for (Desert Treasure I's magic logs need
      Woodcutting 75; a mith grapple for a diary shortcut needs Smithing 59 and Fletching 59).
@@ -346,5 +365,6 @@ players.
 The profile is written by the RuneLite plugin; [data-sources.md](data-sources.md) lists exactly
 what it reads. Drop rates are a saved snapshot from the OSRS Wiki in `web/data/drop-rates.json`,
 refreshed by hand with `scripts/Update-DropRates.ps1`. Quest requirements are another wiki
-snapshot, `web/data/quest-reqs.json`, refreshed with `scripts/update-quest-reqs.mjs`. Both
+snapshot, `web/data/quest-reqs.json` (requirements, quest points and experience rewards),
+refreshed with `scripts/update-quest-reqs.mjs`. Both
 scripts only ask the wiki about what the files don't cover yet, so re-running them is cheap.

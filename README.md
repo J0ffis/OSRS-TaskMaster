@@ -94,8 +94,9 @@ full list of what the plugin reads is in [docs/data-sources.md](docs/data-source
   - `samples/` – the made-up accounts behind **Load sample data**, one per account type (made by
     `tests/make-sample-profiles.mjs`, `npm run samples`).
   - `data/drop-rates.json` – a snapshot of collection log drop rates from the OSRS Wiki.
-  - `data/quest-reqs.json` – a snapshot of every quest's requirements, length and quest point
-    reward from the OSRS Wiki (the route planner and **Within reach** use it).
+  - `data/quest-reqs.json` – a snapshot of every quest's requirements, length, quest point and
+    experience rewards, which requirements a boost can meet, and a few flat boosts, from the OSRS
+    Wiki (the route planner and **Within reach** use it).
   - `icons/game/` and `game-icons.js` – game icons exported from the game cache (see
     [Game icons](#game-icons)).
 - `sync/` – the Automatic upload service (Cloudflare Worker + D1 database), with end-to-end tests.
@@ -277,8 +278,10 @@ time shown comes from.
 
 ### Quest requirements
 
-`web/data/quest-reqs.json` holds every quest's and miniquest's requirements, length and quest
-point reward from the OSRS Wiki (the route planner and **Within reach** use it):
+`web/data/quest-reqs.json` holds every quest's and miniquest's requirements, length, quest point
+and experience rewards (fixed XP per skill, lamps where you choose the skill), which skill
+requirements the wiki marks boostable, and one flat boost per skill from the wiki's "Temporary
+skill boost" page, all from the OSRS Wiki (the route planner and **Within reach** use it):
 
 ```powershell
 npm run quest-reqs                                  # only if the game has quests the file doesn't
