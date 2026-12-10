@@ -12,16 +12,17 @@ import { wikiGo, wikiPage } from "./cards.js";
 import { isMissing, missingWhy } from "./summary.js";
 import { caBossKey, caBossOptions, caTaskCard } from "./combat.js";
 import { isReadOnly } from "./data.js";
+import { suggestionsHTML } from "./typeahead.js";
 
 const TABS = { skills: "Skills", quests: "Quests", diaries: "Diaries", combat: "Combat", clog: "Collection log", pets: "Pets" };
 
 /**
- * A field that filters a tab's list as you type, and suggests names (a datalist). Only the list under
+ * A field that filters a tab's list as you type, and suggests names (typeahead.js: the best few, once you type). Only the list under
  * it is redrawn (see the input listener below), so the field keeps focus and its suggestions stay open.
  */
 function filterBar(kind, label, placeholder, options) {
   return `<div class="tfbar"><label>${esc(label)} <input type="search" class="tfinput" data-tabfilter="${kind}" list="tf-${kind}" placeholder="${esc(placeholder)}" value="${esc(state.tabFilter[kind])}" autocomplete="off" aria-label="${esc(placeholder)}"></label>
-    <datalist id="tf-${kind}">${options.map((o) => `<option value="${esc(o)}">`).join("")}</datalist></div>`;
+    ${suggestionsHTML(`tf-${kind}`, options)}</div>`;
 }
 const norm = (t) => String(t ?? "").trim().toLowerCase();
 

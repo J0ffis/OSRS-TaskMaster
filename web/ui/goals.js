@@ -9,6 +9,7 @@ import { saveGoals } from "./publish.js";
 import { renderReach } from "./suggestions.js";
 import { cardIcon, renderCards, wikiLink } from "./cards.js";
 import { isReadOnly } from "./data.js";
+import { suggestionFor, suggestionsHTML } from "./typeahead.js";
 import { $, byPageName, cap, esc, pageLabel } from "./dom.js";
 import { openGoals, renderPlan, renderRoute } from "./route.js";
 import { renderTabs } from "./account.js";
@@ -175,18 +176,16 @@ export function renderGoalTypes() {
 }
 
 /**
- * A text field that suggests as you type (a datalist), for long lists: typing "B" shows Bass, Bluefin...
+ * A text field that suggests as you type (typeahead.js: the best few matches, only once you type), for long lists: typing "B" shows Bass, Bluefin...
  * `options` are [label, key?]: the label is what is typed and shown, the key what the goal stores.
  */
 const typeahead = (name, label, options, placeholder) =>
   `<input name="${name}" class="grow" list="gl-${name}" placeholder="${esc(placeholder)}" maxlength="80" autocomplete="off" aria-label="${label}" required>
-   <datalist id="gl-${name}">${options.map(([l, k]) => `<option value="${esc(l)}"${k != null ? ` data-key="${esc(k)}"` : ""}>`).join("")}</datalist>`;
+   ${suggestionsHTML(`gl-${name}`, options)}`;
 
 /** What was typed into a typeahead field, matched (ignoring case) to one of its suggestions: { label, key }, or null. */
 export function typeaheadValue(name, typed) {
-  const want = String(typed ?? "").trim().toLowerCase();
-  const o = [...document.querySelectorAll(`#gl-${name} option`)].find((x) => x.value.toLowerCase() === want);
-  return o ? { label: o.value, key: o.dataset.key ?? o.value } : null;
+  return suggestionFor(`gl-${name}`, typed);
 }
 
 export function renderGoalFields() {
@@ -223,7 +222,7 @@ export function renderGoalFields() {
     const pets = petInfo(s).ids;
     const missing = [...itemIndex(s).values()].filter((i) => !i.owned && !pets.has(i.id)).map((i) => i.name).sort();
     html = `<input name="item" class="grow" list="itemlist" placeholder="Item name, e.g. Dragon warhammer" maxlength="60" aria-label="Item" required>
-            <datalist id="itemlist">${missing.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>`;
+            ${suggestionsHTML("itemlist", missing)}`;
   } else if (t === "supply") {
     // "All" suggests every supply item; a category narrows the suggestions to it.
     const cat = $("#gfields [name=cat]")?.value || "All";
