@@ -1,7 +1,7 @@
 // The suggestion cards: rendering, Challenge and Slayer, wiki links.
 
 import {
-  pickMix, pickThree, pickChallenge, accountKind, slayerTask, itemIndex, CATEGORIES, HUNT_CATEGORIES,
+  pickMix, pickThree, pickChallenge, accountKind, slayerTask, itemIndex, CATEGORIES, HUNT_CATEGORIES, questDetails,
 } from "../recommender.js";
 import { skullHTML, itemUrl, iconImg, spriteUrl } from "../game-icons.js";
 import { SKILLS, CA_TIERS } from "../knowledge-base.js";
@@ -209,6 +209,22 @@ export const titleHTML = (c, title = c.title) => {
   return icon ? `<div class="titlerow">${icon}<h3>${esc(title)}</h3></div>` : `<h3>${esc(title)}</h3>`;
 };
 
+/** "Rewards & unlocks" for a quest suggestion or quest goal: opens out under the card's list. */
+function questMoreHTML(c) {
+  const name = c.meta?.quest ?? (c.goal?.type === "quest" ? c.goal.quest : null);
+  const d = name ? questDetails(name) : null;
+  if (!d) return "";
+  const more = (list, n = 6) => (list.length > n ? `${list.slice(0, n).join(", ")} and ${list.length - n} more` : list.join(", "));
+  const rows = [
+    d.points ? `<li><b>Quest points:</b> ${d.points}${d.length ? ` · <b>Length:</b> ${esc(d.length)}` : ""}</li>` : d.length ? `<li><b>Length:</b> ${esc(d.length)}</li>` : "",
+    d.rewards ? `<li><b>Experience:</b> ${esc(d.rewards)}</li>` : "",
+    d.unlocksSkills.length ? `<li><b>Unlocks training:</b> ${esc(d.unlocksSkills.join(", "))}</li>` : "",
+    d.opensContent.length ? `<li><b>Opens up:</b> ${esc(more(d.opensContent))}</li>` : "",
+    d.opensQuests.length ? `<li><b>Needed for quests:</b> ${esc(more(d.opensQuests))}</li>` : "",
+  ].join("");
+  return rows ? `<details class="qmore"><summary>Rewards &amp; unlocks</summary><ul>${rows}</ul><p class="muted small">From the OSRS Wiki. Item and area rewards are on the quest's wiki page.</p></details>` : "";
+}
+
 function cardHTML(c, i) {
   const spinning = spinner.mode === "all" || spinner.mode === i;
   // Mixed view: colour means tier (matching the tier bar); the category becomes a small dot.
@@ -223,6 +239,7 @@ function cardHTML(c, i) {
       <p class="detail">${esc(c.detail)}</p>
       ${barHTML(c)}
       <ul>${c.why.slice(0, 3).map((w) => `<li>${esc(w)}</li>`).join("")}</ul>
+      ${questMoreHTML(c)}
       <div class="actions">${actionsHTML(c, i)}</div>
     </article>`;
 }

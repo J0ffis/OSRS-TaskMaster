@@ -946,3 +946,21 @@ test("boosts: the planner trains up to the boosted level, and says a boost is ne
   assert.equal(agilityStep(iron).title, "Train Agility to 35");
   assert.ok(!/With a boost/.test(iron.steps.find((s) => s.key === "quest:Horror from the Deep").note ?? ""));
 });
+
+test("quest cards: a quest goal says what it still needs, and a quest knows what it gives and opens", async () => {
+  const { candidates, setQuestReqs, questDetails } = await import("../web/recommender.js");
+  setQuestReqs(JSON.parse(readFileSync(new URL("../web/data/quest-reqs.json", import.meta.url), "utf8")));
+  const snap = freshAccount();
+  const goal = { id: "g", type: "quest", quest: "Dragon Slayer II" };
+  const card = candidates(snap, [goal]).find((c) => c.id === "goal:g");
+  assert.ok(card, "the quest goal has a card");
+  assert.match(card.detail, /^Currently .*\. Needs /, "its detail lists what is missing, not only 'not started'");
+  assert.ok(card.why.length >= 1);
+  // What a quest gives and opens: from the wiki data and the hand tables.
+  const regicide = questDetails("Regicide");
+  assert.ok(regicide.opensContent.includes("Zulrah"), "Regicide opens Zulrah (CONTENT_REQS)");
+  assert.ok(questDetails("Fairytale II - Cure a Queen").rewards.includes("Herblore"));
+  assert.ok(questDetails("Druidic Ritual").unlocksSkills.includes("Herblore"));
+  assert.ok(questDetails("Dragon Slayer I").opensQuests.length > 0, "quests that need it");
+  assert.equal(questDetails("No such quest"), null);
+});

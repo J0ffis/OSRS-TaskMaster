@@ -279,6 +279,12 @@ did. `npm run check` warns when the hand tables (`QUESTS`, `QUEST_PREREQS`)
 disagree with it; the snapshot wins wherever it has the quest, and the hand tables are the
 fallback if it fails to load. The same snapshot drives the quest cards under **Within reach**.
 
+A quest's suggestion card, and the card for a quest you made a goal, say what it still needs (the
+same list), and open out under **Rewards & unlocks** with what finishing it gives and opens: quest
+points and length, the experience and lamps (see above), training it unlocks, bosses and areas
+TaskMaster knows it gates, and the quests that need it. All of that is from this snapshot and the
+hand tables; item and area rewards that are not in the snapshot are on the quest's wiki page.
+
 ## Supply goals (optional bank counts)
 
 A goal can ask for a number of supplies: **Keep at least N** (the bank holds N now) or **Gather N more**

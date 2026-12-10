@@ -1579,6 +1579,7 @@ function goalCandidates(snap, goals, others = []) {
     const p = goalProgress(g, snap);
     if (p.done) continue;
     let detail = `Currently ${p.label}.`;
+    const why = ["You set this goal on your profile"];
     const effort = goalEffort(g, snap, a, byId, byItem);
     if (g.type === "item") {
       const it = items.get(String(g.item).toLowerCase());
@@ -1587,10 +1588,19 @@ function goalCandidates(snap, goals, others = []) {
       detail = `Any one of: ${g.items.slice(0, 4).join(", ")}${g.items.length > 4 ? "…" : ""}`;
     } else if (g.type === "catask") {
       detail = byId.get(`ca:${g.task}`)?.detail ?? `${g.tier} combat achievement.`;
+    } else if (g.type === "quest") {
+      // What it still needs, as on the quest's own suggestion card.
+      const started = (snap.quests ?? []).find((q) => q.name === g.quest)?.state === "IN_PROGRESS";
+      const { known, reqs } = questReqList(snap, a, g.quest);
+      const missing = reqs.filter((r) => !r.met);
+      detail += missing.length ? ` ${started ? "To finish it you still need" : "Needs"} ${andList(missing.map(needText), 4)}.`
+        : known ? " You meet its level and quest requirements." : " Its requirements aren't in our tables: check the wiki before you start.";
+      const note = QUESTS[g.quest]?.why;
+      if (note) why.push(note);
     }
     out.push({
       id: `goal:${g.id}`, category: "goals", title: `Goal: ${goalTitle(g)}`,
-      detail, why: ["You set this goal on your profile"],
+      detail, why,
       progress: p.progress, effort, base: 45 + p.progress * 30,
       meta: { goalId: g.id }, goal: g,
       // Goals are never hidden by the Wilderness toggle, but still carry the warning.
@@ -2433,6 +2443,28 @@ export function questRewardText(q) {
   if (lamps.length) parts.push(`Lamps (you choose the skill): ${lamps.join(" and ")}.`);
   if (r.varies) parts.push(`${r.varies.replace(/^./, (c) => c.toUpperCase())}.`);
   return parts.join(" ");
+}
+
+/**
+ * What finishing a quest gives and opens up, for a card's "Rewards & unlocks": { points, length,
+ * rewards (questRewardText), opensQuests (quests that list it as a requirement), opensContent
+ * (bosses and areas CONTENT_REQS gates behind it), unlocksSkills }. All from the OSRS Wiki snapshot
+ * (web/data/quest-reqs.json) and the hand tables; null when there is nothing to show.
+ */
+export function questDetails(name) {
+  const w = QUEST_REQS[name];
+  const opensQuests = Object.entries(QUEST_REQS).filter(([n, r]) => n !== name && r.quests?.includes(name)).map(([n]) => n).sort();
+  // CONTENT_REQS.match is a pattern like /^(Duke Sucellus|The Leviathan)$/: plain names only.
+  const opensContent = CONTENT_REQS.filter((c) => c.quests?.includes(name)).flatMap((c) => {
+    const names = c.match.source.replace(/^\^\(?/, "").replace(/\)?\$$/, "").split("|");
+    return names.every((n) => /^[A-Za-z' -]+$/.test(n)) ? names : [];
+  });
+  const unlocksSkills = Object.entries(SKILL_UNLOCK_QUESTS).filter(([, q]) => q === name).map(([k]) => cap(k));
+  const out = {
+    points: w?.points ?? null, length: w?.length ?? null, rewards: questRewardText(name),
+    opensQuests, opensContent, unlocksSkills,
+  };
+  return out.points || out.length || out.rewards || opensQuests.length || opensContent.length || unlocksSkills.length ? out : null;
 }
 
 /**

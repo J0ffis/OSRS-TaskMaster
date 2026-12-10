@@ -495,6 +495,15 @@ button.tierbox:hover { outline: 2px solid var(--gold); outline-offset: 1px; }
 .goalgroup .chev { display: inline-block; margin-left: 4px; transition: transform .15s; transform: rotate(-90deg); }
 .goalgroup > details[open] .chev { transform: none; }
 .goals.sub { margin: 0; padding: 8px 0 0 12px; border-left: 2px solid var(--panel-2); }
+/* A quest card's "Rewards & unlocks" */
+.qmore { margin: 6px 0 10px; font-size: 13px; }
+.qmore summary { cursor: pointer; color: var(--muted); list-style: none; }
+.qmore summary::-webkit-details-marker { display: none; }
+.qmore summary::before { content: "▸"; margin-right: 6px; display: inline-block; transition: transform .15s; }
+.qmore[open] summary::before { transform: rotate(90deg); }
+.qmore summary:hover { color: var(--text); }
+.qmore ul { margin: 6px 0 4px; }
+.qmore p { margin: 2px 0 0; }
 .goalform { display: flex; flex-wrap: wrap; gap: 8px; }
 .gfields { display: contents; }
 .goalform input[type=number] { width: 80px; }
