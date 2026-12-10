@@ -57,7 +57,7 @@ test("supply goals: with no counts they're ticked by hand, and a pending baselin
   assert.match(wait.label, /^counting from your next bank visit \(7 now/);
 });
 
-test("supply goals: fixSupplyBases fills a pending baseline once, and resets it when the counts go away", () => {
+test("supply goals: fixSupplyBases fills a pending baseline once, and keeps it when the counts go away", () => {
   const goals = [
     { id: "a", type: "supply", item: "Shark", qty: 10, mode: "obtain", base: null },
     { id: "b", type: "supply", item: "Shark", qty: 10, mode: "maintain" },
@@ -68,8 +68,12 @@ test("supply goals: fixSupplyBases fills a pending baseline once, and resets it 
   assert.equal(goals[1].base, undefined, "keep goals have no baseline");
   assert.equal(goals[2].base, 3, "an existing baseline stays while counts exist");
   assert.equal(fixSupplyBases(goals, withSupplies({ Shark: 9 })), false, "fixed once");
-  assert.equal(fixSupplyBases(goals, sampleAccount()), true, "no counts: unfinished gather goals are pending again");
-  assert.deepEqual(goals.map((g) => g.base ?? null), [null, null, null]);
+  assert.equal(fixSupplyBases(goals, sampleAccount()), false, "no counts for a moment: the baselines stay");
+  assert.deepEqual(goals.map((g) => g.base ?? null), [7, null, 3]);
+  // The counts come back with 5 more gathered: the goal measures from the original baseline.
+  assert.equal(fixSupplyBases(goals, withSupplies({ Shark: 12, Lobster: 4 })), false);
+  assert.equal(goalProgress(goals[0], withSupplies({ Shark: 12 })).progress, 0.5, "12 held - 7 baseline = 5 of 10");
+  assert.equal(goalProgress(goals[0], withSupplies({ Shark: 17 })).done, true);
 });
 
 test("supply counts: held amounts and the 'as of' text", () => {

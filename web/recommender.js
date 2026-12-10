@@ -1452,8 +1452,9 @@ function supplyProgress(goal, snap) {
 
 /**
  * Fixes the "obtain" baselines of the goals in `goals` against the profile: pending ones (base null)
- * take the current count once there is one; and without any counts an unfinished one goes back to
- * pending, so a count from before the option was switched off is never used. True if any changed.
+ * take the current count once there is one. A baseline is only ever set once: counts that are
+ * missing for a moment (the plugin restarting, a profile without them) must not wipe it, or the
+ * next count would become the new starting point and the goal could never finish. True if any changed.
  */
 export function fixSupplyBases(goals, snap) {
   let changed = false;
@@ -1461,7 +1462,6 @@ export function fixSupplyBases(goals, snap) {
     if (g.type !== "supply" || g.mode === "maintain" || g.done) continue;
     const held = supplyHeld(snap, g.item);
     if (held != null && !Number.isInteger(g.base)) { g.base = held; changed = true; }
-    else if (held == null && Number.isInteger(g.base)) { g.base = null; changed = true; }
   }
   return changed;
 }

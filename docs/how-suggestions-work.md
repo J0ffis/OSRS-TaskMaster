@@ -291,8 +291,8 @@ share link or public profile. Without them the goal is ticked off by hand.
 
 - *Keep* goals stay in the list while met; *Gather* goals leave it when done, like other goals.
 - A *Gather* goal takes its starting count from the latest bank count when it is made, or from the
-  first count after your next bank visit if there is none yet. Without any counts it goes back to
-  waiting, so an old count is never used.
+  first count after your next bank visit if there is none yet. That starting count is set once and
+  kept: counts going missing for a while never move it.
 - On an Ironman route, supplies the bank already holds in full drop out of the supplies step (and
   the training only they needed); partly held ones say how many you hold.
 
