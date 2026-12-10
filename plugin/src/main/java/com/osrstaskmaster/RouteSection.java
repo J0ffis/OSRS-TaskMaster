@@ -144,7 +144,7 @@ class RouteSection extends JPanel
 			BorderFactory.createMatteBorder(0, 3, 0, 0, next ? ROUTE_GOLD : ColorScheme.MEDIUM_GRAY_COLOR),
 			BorderFactory.createEmptyBorder(5, 7, 5, 6)));
 		row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-		row.setToolTipText("Open your route on the website");
+		row.setToolTipText(PanelStyle.tip("Open your route on the website"));
 		if (next)
 		{
 			JLabel tag = new JLabel("NEXT");

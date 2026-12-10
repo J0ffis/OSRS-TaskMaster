@@ -60,6 +60,12 @@ final class PanelStyle
 		return l;
 	}
 
+	/** A tooltip that wraps at a fixed width, so a long one never runs off the edge of the client. */
+	static String tip(String text)
+	{
+		return "<html><body style='width:220px'>" + esc(text) + "</body></html>";
+	}
+
 	static String ago(long at)
 	{
 		long min = Math.max(0, (System.currentTimeMillis() - at) / 60_000);
