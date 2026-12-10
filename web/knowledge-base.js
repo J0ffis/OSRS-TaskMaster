@@ -439,18 +439,31 @@ export const IRON_PRIORITIES = {
 // Woodcutting 75). For Ironman accounts the route planner adds a "Get your own supplies" step
 // before the quest or diary tier, with these skills as steps before it.
 //   skills: what the usual way (`how`) needs; quests: quests it needs; alt: other ways, shown
-//   but not planned.
+//   but not planned; shops: shops that sell it, from the item page's shop table, each with the quests
+//   its own page says must be finished first (2026-12-08). A shop only counts once the player has
+//   finished one of them, so a player who can't reach it is never told to buy there. The item is
+//   then starred and isn't a "Within reach" requirement.
+//   Checked 2026-12-08 for every item below: only the silver sickle and holy symbol have a shop
+//   table. Holy symbol's only shop (Davon's Amulet Store, Brimhaven) says "Ironmen cannot buy from
+//   it", so it has none. Molten glass's page says it "cannot be bought in any shop". Bronze wire's
+//   page shows none. Ivan's Supplies: Sins of the Father; Efaritay's: The Blood Moon Rises (Old Man
+//   Ral's sells the same stock after that quest, so it adds nothing).
 // Items an Ironman can buy from a shop, pick up, or get during the quest aren't listed.
 // Read from each item's and quest's OSRS Wiki page on 2026-11-29 (oldschool.runescape.wiki/w/<name>).
 // Only the quests and diary tiers in IRON_SUPPLIES have been checked so far. Left out until a
-// page states the level: soul runes (Kourend elite), magic pyre logs (Morytania elite), the
-// digsite pendant (Varrock medium).
+// page states what's needed: soul runes (Kourend elite: Runecraft 90 is stated, but whether a shop
+// sells them wasn't confirmed), a bullseye lantern (Lunar Diplomacy), a dramen staff, gold bars
+// (Monkey Madness I, Watchtower), a bow (Underground Pass). Fremennik Isles' items and Garden of
+// Tranquillity's Ring of Charos are got during the quests.
 export const IRON_ITEMS = {
   "Unfired bowl": { skills: { crafting: 8 }, how: "spin soft clay on a potter's wheel" },
   "Magic logs": { skills: { woodcutting: 75 }, how: "cut magic trees", alt: "Nature implings (Hunter 58) or Wintertodt rewards" },
   "Steel bar": { skills: { smithing: 30 }, how: "smelt iron ore with 2 coal" },
   "Molten glass": { how: "sand and soda ash at a furnace" },
-  "Silver sickle": { skills: { crafting: 18 }, how: "silver bar in a sickle mould" },
+  "Silver sickle": { skills: { crafting: 18 }, how: "silver bar in a sickle mould", shops: [
+    { name: "Ivan's Supplies, Meiyerditch", price: "175 coins", quests: ["Sins of the Father"] },
+    { name: "Efaritay's Supplies, Castle Drakan", price: "175 coins", quests: ["The Blood Moon Rises"] },
+  ] },
   "Swamp tar": { how: "pick it up in Lumbridge Swamp" },
   "Runite bar": { skills: { smithing: 85 }, how: "smelt runite ore with 8 coal", alt: "magpie implings (Hunter 65)" },
   "Holy symbol": { skills: { prayer: 31 }, how: "Brother Jered in Edgeville Monastery blesses one" },
@@ -468,6 +481,16 @@ export const IRON_ITEMS = {
   "Adamantite bar": { skills: { mining: 70, smithing: 70 }, how: "mine adamantite ore and smelt it with 6 coal" },
   "Fishbowl": { skills: { crafting: 42 }, how: "blow molten glass", alt: "Mogre drops or the Rum Deal quest" },
   "Irit leaf": { skills: { farming: 44 }, how: "grow it in a herb patch", alt: "grimy irit drops from chaos druids" },
+  // Read 2026-12-08 from the item and quest pages (oldschool.runescape.wiki/w/<name>).
+  // Magic pyre logs: magic logs plus sacred oil (Firemaking 1 to make them; the Woodcutting 75 is
+  // the Magic logs entry above). The Morytania task asks for "Magic or Redwood pyre logs".
+  "Magic pyre logs": { skills: { woodcutting: 75 }, quests: ["Shades of Mort'ton"], how: "use sacred oil on magic logs", alt: "Redwood pyre logs" },
+  // Digsite pendant: "Not sold"; the Lvl-3 Enchant spell (Magic 49) on a ruby necklace.
+  "Digsite pendant": { skills: { magic: 49 }, quests: ["The Dig Site"], how: "enchant a ruby necklace with Lvl-3 Enchant", alt: "an enchant ruby tablet" },
+  // Bronze wire (Shilo Village): Smithing 4, from a bronze bar on an anvil.
+  "Bronze wire": { skills: { smithing: 4 }, how: "smith a bronze bar into wire on an anvil" },
+  // Agility potion(4) (Tai Bwo Wannai Trio): Herblore 34.
+  "Agility potion(4)": { skills: { herblore: 34 }, how: "mix toadflax in a vial of water, then add toad's legs", alt: "a Possessed Priest drop" },
 };
 // Which quests need which IRON_ITEMS, and how many (each quest page's "Items required", 2026-11-29).
 export const IRON_SUPPLIES = {
@@ -481,6 +504,8 @@ export const IRON_SUPPLIES = {
     "One Small Favour": { "Steel bar": 4, "Harralander": 1 },
     "Animal Magnetism": { "Holy symbol": 1, "Polished buttons": 1 },
     "Song of the Elves": { "Runite bar": 1 },
+    "Shilo Village": { "Bronze wire": 1 },
+    "Tai Bwo Wannai Trio": { "Agility potion(4)": 1 },
   },
   // Diary tiers: region -> tier -> { item: qty }, for the tier's own tasks (each diary's wiki page).
   // Items whose level the tier already asks for are listed too: the planner only adds training
@@ -491,11 +516,113 @@ export const IRON_SUPPLIES = {
     "Kandarin": { easy: { "Fishbowl": 1 }, medium: { "Mith grapple": 1, "Irit leaf": 1 }, hard: { "Unpowered orb": 1 }, elite: { "Magic logs": 1 } },
     "Karamja": { hard: { "Mith grapple": 1 } },
     "Lumbridge & Draynor": { medium: { "Mith grapple": 1 } },
-    "Varrock": { medium: { "Mahogany logs": 20 }, hard: { "Dashing kebbit fur": 2 }, elite: { "Torstol": 1 } },
+    "Varrock": { medium: { "Mahogany logs": 20, "Digsite pendant": 1 }, hard: { "Dashing kebbit fur": 2 }, elite: { "Torstol": 1 } },
+    "Morytania": { elite: { "Magic pyre logs": 1 } },
     "Western Provinces": { elite: { "Magic logs": 1 } },
     "Wilderness": { hard: { "Adamantite bar": 2 } },
   },
 };
+// ---- Supply goals (item 4C) -------------------------------------------------------------
+// Every item a player can ask TaskMaster to track from their bank, once they opt in ("Include
+// certain bank data within uploads" in the plugin, which needs Automatic upload). Only the
+// counts of these named items are ever read or sent; nothing else from the bank, no totals, no
+// value. The plugin has the same names baked in (SupplyItems.java, made by
+// scripts\Update-SupplyItems.ps1, which also checks each name is a real item in the game cache);
+// tests/supply-items.test.mjs fails if the two differ.
+// Names were read from the game cache on 2026-12-08. The potion secondaries are the names on the
+// OSRS Wiki's "Herblore secondaries" page (read 2026-12-08); the rest are the usual training
+// and combat items. Elkhorn, Pillar and Umbral coral are listed with the herbs at the owner's request.
+// Potions: the bank holds each dose count as its own item ("Prayer potion(3)"), so a potion is
+// listed once by its family name and counted in doses (4 per full potion).
+const names = (...list) => list;
+const SUPPLY_LISTS = {
+  "Food": names(
+    "Shrimps", "Sardine", "Herring", "Mackerel", "Anchovies", "Trout", "Cod", "Pike", "Salmon", "Tuna",
+    "Lobster", "Bass", "Swordfish", "Monkfish", "Cooked karambwan", "Shark", "Sea turtle", "Manta ray",
+    "Anglerfish", "Dark crab", "Cooked slimy eel", "Cooked sweetcorn", "Curry", "Potato with cheese",
+    "Tuna potato", "Mushroom potato", "Plain pizza", "Meat pizza", "Anchovy pizza", "Pineapple pizza",
+    "Chocolate cake", "Redberry pie", "Meat pie", "Apple pie", "Garden pie", "Fish pie", "Admiral pie",
+    "Wild pie", "Summer pie", "Jug of wine",
+  ),
+  "Potions": names(
+    "Attack potion", "Strength potion", "Defence potion", "Magic potion", "Ranging potion", "Combat potion",
+    "Super attack", "Super strength", "Super defence", "Super combat potion", "Super ranging", "Super magic potion",
+    "Divine super combat potion", "Divine ranging potion", "Divine magic potion", "Divine super attack potion",
+    "Divine super strength potion", "Divine super defence potion", "Divine bastion potion", "Divine battlemage potion",
+    "Bastion potion", "Battlemage potion", "Restore potion", "Super restore", "Prayer potion",
+    "Prayer regeneration potion", "Stamina potion", "Energy potion", "Super energy", "Antipoison", "Superantipoison",
+    "Antidote+", "Antidote++", "Anti-venom", "Anti-venom+", "Antifire potion", "Super antifire potion",
+    "Extended antifire", "Extended super antifire", "Extended anti-venom+", "Extended stamina potion",
+    "Saradomin brew", "Zamorak brew", "Sanfew serum", "Forgotten brew", "Ancient brew", "Armadyl brew",
+    "Guthix balance", "Fishing potion", "Super fishing potion", "Hunter potion", "Compost potion",
+    "Menaphite remedy", "Surge potion", "Absorption", "Overload", "Goading potion",
+  ),
+  "Potion secondaries": names(
+    "Eye of newt", "Unicorn horn dust", "Limpwurt root", "Volcanic ash", "Red spiders' eggs", "Chocolate dust",
+    "White berries", "Toad's legs", "Goat horn dust", "Snape grass", "Mort myre fungus", "Kebbit teeth dust",
+    "Dragon scale dust", "Nail beast nails", "Yew roots", "Wine of Zamorak", "Potato cactus", "Jangerberries",
+    "Magic roots", "Crushed nest", "Poison ivy berries", "Nihil dust", "Ashes", "Silver dust", "Pharmakos berries",
+    "Amylase crystal", "Lava scale shard", "Crystal dust", "Zulrah's scales", "Crushed superior dragon bones",
+    "Marlin scales",
+  ),
+  "Ammo": names(
+    "Bronze arrow", "Iron arrow", "Steel arrow", "Mithril arrow", "Adamant arrow", "Rune arrow", "Amethyst arrow", "Dragon arrow",
+    "Broad arrows", "Bronze bolts", "Iron bolts", "Steel bolts", "Mithril bolts", "Adamant bolts", "Runite bolts",
+    "Broad bolts", "Amethyst broad bolts", "Dragon bolts", "Opal dragon bolts (e)", "Jade dragon bolts (e)",
+    "Pearl dragon bolts (e)", "Topaz dragon bolts (e)", "Sapphire dragon bolts (e)", "Emerald dragon bolts (e)",
+    "Ruby dragon bolts (e)", "Diamond dragon bolts (e)", "Dragonstone dragon bolts (e)", "Onyx dragon bolts (e)",
+    "Bronze dart", "Iron dart", "Steel dart", "Mithril dart", "Adamant dart", "Rune dart", "Dragon dart",
+    "Bronze javelin", "Iron javelin", "Steel javelin", "Mithril javelin", "Adamant javelin", "Rune javelin", "Dragon javelin",
+    "Bronze knife", "Iron knife", "Steel knife", "Mithril knife", "Adamant knife", "Rune knife", "Dragon knife",
+    "Bronze thrownaxe", "Iron thrownaxe", "Steel thrownaxe", "Mithril thrownaxe", "Adamant thrownaxe", "Rune thrownaxe", "Dragon thrownaxe",
+    "Chinchompa", "Red chinchompa", "Black chinchompa",
+  ),
+  "Herbs": names(
+    "Guam leaf", "Marrentill", "Tarromin", "Harralander", "Ranarr weed", "Toadflax", "Irit leaf", "Avantoe", "Kwuarm",
+    "Huasca", "Snapdragon", "Cadantine", "Lantadyme", "Dwarf weed", "Torstol",
+    "Grimy guam leaf", "Grimy marrentill", "Grimy tarromin", "Grimy harralander", "Grimy ranarr weed", "Grimy toadflax",
+    "Grimy irit leaf", "Grimy avantoe", "Grimy kwuarm", "Grimy huasca", "Grimy snapdragon", "Grimy cadantine",
+    "Grimy lantadyme", "Grimy dwarf weed", "Grimy torstol",
+    "Elkhorn coral", "Pillar coral", "Umbral coral",
+  ),
+  "Ores": names(
+    "Copper ore", "Tin ore", "Iron ore", "Silver ore", "Coal", "Gold ore", "Mithril ore", "Adamantite ore", "Runite ore",
+    "Blurite ore", "Lovakite ore",
+  ),
+  "Bars": names(
+    "Bronze bar", "Iron bar", "Steel bar", "Silver bar", "Gold bar", "Mithril bar", "Adamantite bar", "Runite bar",
+    "Blurite bar", "Lovakite bar",
+  ),
+  "Gems": names(
+    "Uncut opal", "Uncut jade", "Uncut red topaz", "Uncut sapphire", "Uncut emerald", "Uncut ruby", "Uncut diamond",
+    "Uncut dragonstone", "Uncut onyx", "Uncut zenyte", "Opal", "Jade", "Red topaz", "Sapphire", "Emerald", "Ruby",
+    "Diamond", "Dragonstone", "Onyx", "Zenyte",
+  ),
+  "Planks": names("Plank", "Oak plank", "Teak plank", "Mahogany plank"),
+  "Logs": names(
+    "Logs", "Oak logs", "Willow logs", "Teak logs", "Maple logs", "Arctic pine logs", "Mahogany logs", "Yew logs",
+    "Magic logs", "Redwood logs",
+  ),
+};
+/** The categories, in the order the picker shows them. "Quest items" holds IRON_ITEMS names no other category has. */
+export const SUPPLY_CATEGORIES = [...Object.keys(SUPPLY_LISTS), "Quest items"];
+/**
+ * Every trackable item: { name: { category, doses? } }. `doses: true` marks a potion family: the
+ * bank's "(4)" to "(1)" items all count towards it, in doses. IRON_ITEMS names that no list above
+ * has (quest-only items such as "Agility potion(4)") are "Quest items" and counted by exact name.
+ * `charges: true` marks an item held with 1 to 5 charges, each counting as one item.
+ */
+export const SUPPLY_ITEMS = (() => {
+  const out = {};
+  for (const [category, list] of Object.entries(SUPPLY_LISTS)) {
+    for (const name of list) out[name] = category === "Potions" ? { category, doses: true } : { category };
+  }
+  for (const name of Object.keys(IRON_ITEMS)) out[name] ??= { category: "Quest items" };
+  // The pendant is held with 1 to 5 charges: any of them counts as one (`charges`), not as doses.
+  out["Digsite pendant"] = { category: "Quest items", charges: true };
+  return out;
+})();
+
 // Group Ironman: team content is a natural fit for the group. Applied to collection log pages
 // on the Raids tab and to the team bosses below (and their combat achievements).
 export const GROUP_CONTENT_BOOST = 5;

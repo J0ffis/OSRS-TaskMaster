@@ -148,6 +148,10 @@ skill levels, 3 combat levels, 10 quest points or one quest). Requirements come 
 `QUEST_PREREQS`, `QUESTS[...].reqs` and `DIARY_REQS` in the knowledge base (taken from the OSRS
 Wiki). Quests a profile doesn't list are shown with a **?** and don't block.
 
+For Ironman accounts the levels behind the items they must make themselves (see the supplies
+step in the route planner) count as requirements too, labelled "(for your magic logs)". A tier that
+needs 69 Hunter for its fur is not "within reach" at 63 Hunter, even if the diary itself only asks 66.
+
 Anything that just opened up ranks first and says why: a level reached in the last 8 hours, a
 quest or the tier below finished in that time, or something marked done by hand in the last two
 weeks. "Recent" uses the same 8-hour history as the next section.
@@ -255,6 +259,23 @@ requests (the quest bucket, and the free-to-play and members quest lists for que
 did. `npm run check` warns when the hand tables (`QUESTS`, `QUEST_PREREQS`)
 disagree with it; the snapshot wins wherever it has the quest, and the hand tables are the
 fallback if it fails to load. The same snapshot drives the quest cards under **Within reach**.
+
+## Supply goals (optional bank counts)
+
+A goal can ask for a number of supplies: **Keep at least N** (the bank holds N now) or **Gather N more**
+(N above the count when the goal was made). The goal form lists the items in `SUPPLY_ITEMS`: food,
+potions (counted in doses, every dose size of a potion added up), potion secondaries, ammo, herbs
+(with coral), ores, bars, gems, planks and logs, plus the Ironman quest items. The counts come only
+from the plugin's opt-in **Include certain bank data within uploads** (which needs Automatic upload)
+and are as of the last time the bank was opened, which every number says. Only you see them: never a
+share link or public profile. Without them the goal is ticked off by hand.
+
+- *Keep* goals stay in the list while met; *Gather* goals leave it when done, like other goals.
+- A *Gather* goal takes its starting count from the latest bank count when it is made, or from the
+  first count after your next bank visit if there is none yet. Without any counts it goes back to
+  waiting, so an old count is never used.
+- On an Ironman route, supplies the bank already holds in full drop out of the supplies step (and
+  the training only they needed); partly held ones say how many you hold.
 
 ## Marking progress by hand
 

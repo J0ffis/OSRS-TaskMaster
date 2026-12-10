@@ -1,8 +1,9 @@
 # What the plugin reads
 
 Everything comes from your own game client. The plugin makes no calls to the hiscores, the
-wiki or any community service, and it never reads your bank, inventory or equipment. The upload
-service also refuses any profile that contains wealth data.
+wiki or any community service, and it never reads your inventory or equipment. It reads your bank
+only if you opt in (see **Supply counts** below). The upload service also refuses any profile that
+contains wealth data.
 
 | Data | Source in the client |
 |---|---|
@@ -12,6 +13,7 @@ service also refuses any profile that contains wealth data.
 | Combat achievements | `CA_POINTS` and `CA_THRESHOLD_*` varbits, `CA_TASK_COMPLETED_*` varps, task names from the game cache |
 | Collection log | `COLLECTION_COUNT*` varps, page layout from the game cache, obtained items when you click **Search** |
 | Pets | The collection log's own "All Pets" page |
+| Supply counts (opt-in) | Only with **Automatic upload** and **Include certain bank data within uploads** both on: the bank container when you open it (`ItemContainerChanged`, bank only), matched by item name against a fixed list (`SupplyItems`) and kept as `{ item: count }` plus when the bank was last opened. Potions count in doses. Nothing else from the bank is kept, and no total or value is made |
 | Kill counts | Kill-count chat messages ("Your Zulrah kill count is: 87", "Your completed Chambers of Xeric count is: 51", "Your subdued Wintertodt count is: 5", "Your completion count for Tombs of Amascut: Expert Mode is: 3"), and the kill count lines at the top of a collection log page ("Zulrah kills: 87") when it's opened. A count is never lowered |
 | Your pace | The time between your kill-count chat messages (per boss), and between kills on your Slayer task (varp `SLAYER_COUNT` going down). Only totals are kept and sent: kills per hour, how many kills that's from, and the day it was measured, never when each kill happened. A gap of more than 45 minutes, or leaving the world, starts a new stretch, and only your latest 50 kills count (`KillPace.java`) |
 

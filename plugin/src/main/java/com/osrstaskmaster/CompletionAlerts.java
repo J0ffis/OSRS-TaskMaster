@@ -2,6 +2,7 @@ package com.osrstaskmaster;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -147,7 +148,7 @@ class CompletionAlerts
 		live = live.withProfile(profile);
 		LiveProgress now = live;
 		progressSink.accept(now);
-		announce(completions.check(now::isDone));
+		announce(inGame(completions.check(now::isDone), now));
 	}
 
 	/** The latest goals, and the goals and suggestions to watch. */
@@ -160,7 +161,7 @@ class CompletionAlerts
 		// Before the first profile everything would look unfinished, then be announced at login.
 		if (now.hasProfile())
 		{
-			announce(completions.check(now::isDone));
+			announce(inGame(completions.check(now::isDone), now));
 		}
 	}
 
@@ -185,6 +186,20 @@ class CompletionAlerts
 		progressSink.accept(live);
 		lastLevels.clear();
 		ticksUntilCheck = -1;
+	}
+
+	/** Drops what only the website can finish (a goal ticked by hand), which didn't happen in game. */
+	static List<CompletionTracker.Item> inGame(List<CompletionTracker.Item> done, LiveProgress now)
+	{
+		List<CompletionTracker.Item> out = new ArrayList<>();
+		for (CompletionTracker.Item i : done)
+		{
+			if (now.judgedInGame(i.key))
+			{
+				out.add(i);
+			}
+		}
+		return out;
 	}
 
 	private void announce(List<CompletionTracker.Item> done)

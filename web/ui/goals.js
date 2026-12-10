@@ -1,9 +1,9 @@
 // Goals: making them from cards, the list, the add-a-goal form, item goals.
 
 import {
-  analyse, goalTitle, profileIssues, goalProgress, caTierPlan, itemIndex, completions, petInfo, fmt,
+  analyse, goalTitle, profileIssues, goalProgress, caTierPlan, itemIndex, completions, petInfo, fmt, supplyHeld, fixSupplyBases,
 } from "../recommender.js";
-import { SKILLS, DIARIES, CA_TIERS } from "../knowledge-base.js";
+import { SKILLS, DIARIES, CA_TIERS, SUPPLY_ITEMS, SUPPLY_CATEGORIES } from "../knowledge-base.js";
 import { state } from "./state.js";
 import { saveGoals } from "./publish.js";
 import { renderReach } from "./suggestions.js";
@@ -63,7 +63,8 @@ const GOAL_CATEGORY = { quest: "quests", diary: "diaries", ca: "combat", catask:
  */
 function dropDoneGoals() {
   if (isReadOnly() || !state.goals.length || profileIssues(state.raw ?? state.snap).length) return false;
-  const keep = state.goals.filter((g) => !goalProgress(g, state.snap).done);
+  // A "keep N in your bank" goal is a standing target (ongoing): it stays while it is met.
+  const keep = state.goals.filter((g) => { const p = goalProgress(g, state.snap); return !p.done || p.ongoing; });
   if (keep.length === state.goals.length) return false;
   state.goals = keep;
   saveGoals();
@@ -73,6 +74,8 @@ function dropDoneGoals() {
 export function renderGoals() {
   const el = $("#goals");
   const ro = isReadOnly();
+  // "Gather N more" goals take their starting count from the first bank counts they see (owner only).
+  if (!ro && !profileIssues(state.raw ?? state.snap).length && fixSupplyBases(state.goals, state.snap)) saveGoals();
   if (dropDoneGoals()) { renderReach(); renderCards(true); }
   $("#goalform").hidden = ro;
   // The planner only reads goals (so view-only pages can use it too).
@@ -161,6 +164,7 @@ export function renderGoalTypes() {
     ["clog", "Collection log page", !done.clog],
     ["pet", "Pet", petInfo(s).pets.some((p) => !p.owned)],
     ["item", "Item", true],
+    ["supply", "Supplies (bank)", true],
     ["custom", "Custom", true],
   ].filter(([, , ok]) => ok);
   const sel = $("#gtype");
@@ -202,6 +206,14 @@ export function renderGoalFields() {
     const missing = [...itemIndex(s).values()].filter((i) => !i.owned && !pets.has(i.id)).map((i) => i.name).sort();
     html = `<input name="item" class="grow" list="itemlist" placeholder="Item name, e.g. Dragon warhammer" maxlength="60" aria-label="Item" required>
             <datalist id="itemlist">${missing.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>`;
+  } else if (t === "supply") {
+    const cat = $("#gfields [name=cat]")?.value || SUPPLY_CATEGORIES[0];
+    const names = Object.keys(SUPPLY_ITEMS).filter((n) => SUPPLY_ITEMS[n].category === cat).sort();
+    const note = s.supplies ? "" : `<span class="muted small grow">Without bank counts (the plugin's bank option and Automatic upload) you tick it off yourself.</span>`;
+    html = `<select name="cat" aria-label="Category">${SUPPLY_CATEGORIES.map((c) => `<option${c === cat ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>
+            <select name="item" aria-label="Item">${opts(names)}</select>
+            <input name="qty" type="number" min="1" max="1000000" value="100" aria-label="Amount (doses for potions)" title="Amount (potions count in doses)" style="width:84px">
+            <select name="mode" aria-label="Kind of goal"><option value="maintain">Keep at least</option><option value="obtain">Gather more</option></select>${note}`;
   } else {
     html = `<input name="text" class="grow" placeholder="e.g. Get a Fire cape" maxlength="80" aria-label="Goal" required>`;
   }
@@ -213,6 +225,34 @@ export const parseAmount = (v) => {
   if (!m) return null;
   return Math.round(parseFloat(m[1]) * { "": 1, k: 1e3, m: 1e6, b: 1e9 }[m[2]]);
 };
+
+/**
+ * A supply goal: "maintain" (keep qty in the bank) or "obtain" (qty more than now). The starting
+ * count of an "obtain" goal is the latest bank count, or null (set at the next bank visit) without one.
+ */
+export function supplyGoal(item, qty, mode) {
+  const g = { id: newGoalId(), type: "supply", item, qty, mode };
+  if (mode === "obtain") g.base = supplyHeld(state.snap, item);
+  if (supplyHeld(state.snap, item) == null) g.done = false;
+  return g;
+}
+
+/** Add a supply goal (unless the same one exists) and redraw. */
+export function addSupplyGoal(item, qty, mode) {
+  if (isReadOnly() || !SUPPLY_ITEMS[item]) return;
+  const goal = supplyGoal(item, qty, mode);
+  if (hasGoal(goal)) return;
+  state.goals.push(goal);
+  saveGoals();
+  renderGoals();
+  renderReach();
+  renderCards(true);
+}
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-supplygoal]");
+  if (b) addSupplyGoal(b.dataset.supplygoal, +b.dataset.qty, b.dataset.mode);
+});
 
 /** The "Goal" button on a missing collection log item: adds "Obtain X" to the goals; pressed again, removes it. */
 export function itemGoalHTML(name) {

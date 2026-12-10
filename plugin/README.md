@@ -28,7 +28,9 @@ uploaded.
 | Pets | The collection log's "All Pets" page |
 | Kill counts | The game's kill-count chat messages (bosses, raids, Wintertodt and the like), and the kill count shown at the top of a boss's collection log page when you open it |
 
-**Never read:** your bank, inventory, equipment or anything about your wealth.
+**Never read:** your inventory, equipment or anything about your wealth. Your bank is read only if you
+opt in to **Include certain bank data within uploads** (off by default; it needs Automatic upload):
+see *Supply counts* below.
 
 The latest profile is also saved on your PC in `.runelite/plugin-data/TaskMaster/<name>.json`
 (**Save profile as...** in the panel saves a copy wherever you choose), so you can load the file on the website instead of pasting.
@@ -77,6 +79,7 @@ browser, with your goals.
   publicly**, it also sends a one-way tag made from your RuneLite account hash, so the server can
   tell whether a name is yours; the account hash itself never leaves RuneLite, and nothing like
   it is sent for a private profile. Your IP address is visible to the server, which doesn't log it.
+- **Supply counts (optional, off by default).** With **Include certain bank data within uploads** on (it needs Automatic upload) the plugin reads your bank when you open it and keeps only how many of a fixed list of named supply items you hold (food, potions, ammo, herbs, ores, bars, gems, planks, logs, potion secondaries and a few quest items; the list is `SupplyItems.java`, made from the website's `SUPPLY_ITEMS`). No other item, no totals, no value, and nothing from your inventory or equipment. The counts feed the website's supply goals, are shown only to you (never on a public profile or share link) and say "as of last bank visit". Switching either option off deletes them here and, if Automatic upload is on, from the server. Without it, supply goals on the website are ticked off by hand.
 - Your profile is **private** by default: only people with your link can see it.
   **Copy share link** (here or on the website) gives friends a view-only link: they see your
   suggestions and goals but can't change anything.
@@ -97,7 +100,7 @@ browser, with your goals.
   of a boss (or on a Slayer task) with the plugin running: it times your kill-count messages and
   keeps only the totals (kills per hour and how many kills that's from, never when each kill
   happened).
-- Uploads contain the same data as above (never your bank, inventory or gear). As with any
+- Uploads contain the same data as above (never your inventory or gear; your bank only as the supply counts below, if you opt in). As with any
   website, the server can see your IP address while uploading; if you'd rather it didn't, keep
   using copy and paste, which never sends anything.
 
@@ -109,8 +112,8 @@ browser, with your goals.
   your goals. Finishing a **Slayer task** works without it: "Abyssal demons task completed!"
   rises in red, and the chat box says *TaskMaster: Slayer task completed: 150 Abyssal demons
   (25 in a row)*. Wilderness tasks from Krystilia count too.
-- **Automatic upload**, **Show my profile publicly**: see above. Both off by default, in a
-  section that stays closed until Automatic upload is live.
+- **Automatic upload**, **Include certain bank data within uploads**, **Show my profile publicly**:
+  see above. All off by default, in a section that stays closed until Automatic upload is live.
 
 ## Support
 

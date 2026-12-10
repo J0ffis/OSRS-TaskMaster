@@ -22,7 +22,7 @@ final class PanelHelp
 		+ "<b>For a complete profile</b><br>"
 		+ "&bull; Open the <b>collection log</b> and click <b>Search</b> once to record every obtained item.<br>"
 		+ "&bull; Kill counts are picked up from chat as you play, and from a boss's collection log page when you open it.<br><br>"
-		+ "Your bank, inventory and gear are never read. Your profile stays on this PC until you "
+		+ "Your inventory and gear are never read, nor your bank unless you opt in (it needs Automatic upload). Your profile stays on this PC until you "
 		+ "paste it somewhere; the website keeps it in your browser only."
 		+ "</body></html>";
 
@@ -36,6 +36,6 @@ final class PanelHelp
 		+ "&bull; Open the <b>collection log</b> and click <b>Search</b> once.<br>"
 		+ "&bull; Kill counts are picked up from chat as you play, and from a boss's collection log page when you open it.<br><br>"
 		+ "Uploads contain your levels, quests, diaries, combat achievements and collection log. "
-		+ "Your bank, inventory and gear are never read."
+		+ "Your inventory and gear are never read. Your bank is read only if you switched on <b>Include certain bank data within uploads</b>: just counts of named supply items."
 		+ "</body></html>";
 }

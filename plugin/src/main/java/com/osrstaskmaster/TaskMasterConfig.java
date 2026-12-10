@@ -96,12 +96,29 @@ public interface TaskMasterConfig extends Config
 		name = "Automatic upload",
 		description = "Upload your profile to the OSRS TaskMaster server, so the website always shows your latest"
 			+ " progress without copying and pasting. This sends your levels, quests, diaries, combat achievements,"
-			+ " collection log, kill counts, Slayer tasks and kill pace (never your bank or gear). Off unless you switch it on."
+			+ " collection log, kill counts, Slayer tasks and kill pace (never your gear, and your bank only if you also switch on the bank option below). Off unless you switch it on."
 			+ (UPLOAD_LIVE ? "" : " Not live yet: to try it, use Local-TaskMaster Testing.bat, which doesn't need this setting."),
 		section = uploadSection,
 		position = 11
 	)
 	default boolean autoUpload()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "includeBankData",
+		name = "Include certain bank data within uploads",
+		description = "Off by default. Needs Automatic upload. When on, opening your bank records how many of a fixed list of"
+			+ " supply items you hold (food, potions, ammo, herbs, ores, bars, gems, planks, logs, potion secondaries and a few"
+			+ " quest items) and uploads just those counts, so supply goals on the website can track themselves."
+			+ " Nothing else from your bank is read or sent: no other items, no totals, no value, and nothing from your inventory"
+			+ " or gear. Only you see the counts: never on a public profile or share link. Switching this (or Automatic upload)"
+			+ " off deletes them, here and on the server.",
+		section = uploadSection,
+		position = 12
+	)
+	default boolean includeBankData()
 	{
 		return false;
 	}
@@ -116,7 +133,7 @@ public interface TaskMasterConfig extends Config
 			+ " Switching it off hides your name, but anyone who already opened your page keeps their"
 			+ " view-only link: use Reset my links to stop that.",
 		section = uploadSection,
-		position = 12
+		position = 13
 	)
 	default boolean publicProfile()
 	{

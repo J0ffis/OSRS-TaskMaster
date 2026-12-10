@@ -45,6 +45,11 @@ To publish for the first time:
 - Automatic upload is the reason `runelite-plugin.properties` carries a `warning`: it's off by
   default, and the warning tells players what's sent if they switch it on. Keep the warning, the
   plugin README's "What is sent" and the option texts in step with what the plugin sends.
+- **Bank data (opt in).** "Include certain bank data within uploads" (off by default, needs Automatic
+  upload) reads the bank container only when it is opened and keeps only the named items in
+  `SupplyItems.java` (generated from `SUPPLY_ITEMS`; `tests/supply-items.test.mjs` checks the two
+  match). No totals or values, no inventory or equipment. The warning, the README and the option
+  text all say so. Expect the reviewer to look at this: the list is fixed and visible in the source.
 
 ## What the plugin already follows
 

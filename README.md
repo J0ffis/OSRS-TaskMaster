@@ -20,7 +20,9 @@ copy your profile from the plugin and paste it on the website, which keeps it in
 **Automatic upload**, which skips the copy and paste, is optional and off until you switch it on in
 the plugin's settings. Nothing calls
 the hiscores, the wiki, Wise Old Man, TempleOSRS or any other community service, and the plugin
-never reads your bank, inventory or equipment.
+never reads your inventory or equipment, and reads your bank only if you switch on the optional
+"Include certain bank data within uploads" (with Automatic upload): then only counts of a fixed list
+of supply items, shown only to you.
 
 ## Testing it
 
