@@ -207,7 +207,10 @@ export function renderGoalFields() {
     html = `<select name="region" aria-label="Region">${opts(Object.keys(s.diaries ?? DIARIES))}</select>
             <select name="tier" aria-label="Tier">${opts(["easy", "medium", "hard", "elite"])}</select>`;
   } else if (t === "ca") {
-    html = `<select name="tier" aria-label="Tier">${opts(CA_TIERS)}</select>`;
+    // Only the reward tiers not reached yet: a goal for one you already have would be done at once.
+    const ca = s.combatAchievements ?? {};
+    const left = CA_TIERS.filter((x) => !(ca.thresholds?.[x] > 0 && (ca.points ?? 0) >= ca.thresholds[x]));
+    html = `<select name="tier" aria-label="Tier">${opts(left)}</select>`;
   } else if (t === "clog") {
     const pages = Object.keys(s.collectionLog?.pages ?? {}).sort(byPageName);
     html = pages.length ? typeahead("page", "Page", pages.map((v) => [pageLabel(v), v]), "Type a page, e.g. Zulrah")
