@@ -51,7 +51,8 @@ export const state = {
   reach: [], // the Within reach entries on screen
   locked: [], // content hidden until unlocked (lockedContent), for the dialog
   tab: "skills", // open tab in the Account panel
-  caBoss: "", // the Combat tab shows one boss's tasks only ("" = every boss)
+  // What is typed into the Account tabs' find fields (quests, collection log, Combat's boss). Empty = everything.
+  tabFilter: { quests: "", clog: "", boss: "" },
   caHideDone: store.get("tm.caHideDone") === "1", // the Combat tab leaves out finished tasks
   clogOpen: null, // the collection log page (or CA tier) open in the Account panel
   // Where the open profile came from: sample | local (pasted) | sync (uploaded)

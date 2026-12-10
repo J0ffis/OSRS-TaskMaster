@@ -349,16 +349,13 @@ $("#tabbody").addEventListener("toggle", (e) => {
   }
 }, true);
 
-// Combat tab filters: one boss, and hiding finished tasks. Viewing only, so they work on shared pages too.
+// Combat tab: hiding finished tasks (the boss field is a typed filter, see account.js). Viewing only, so it works on shared pages too.
 $("#tabbody").addEventListener("change", (e) => {
   const f = e.target.closest?.("[data-ca-filter]");
   if (!f) return;
   const which = f.dataset.caFilter;
-  if (which === "boss") state.caBoss = f.value;
-  else {
-    state.caHideDone = f.checked;
-    store.set("tm.caHideDone", f.checked ? "1" : "0");
-  }
+  state.caHideDone = f.checked;
+  store.set("tm.caHideDone", f.checked ? "1" : "0");
   renderTabs();
   $(`#tabbody [data-ca-filter="${which}"]`)?.focus();
 });

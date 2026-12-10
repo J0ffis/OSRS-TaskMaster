@@ -248,6 +248,11 @@ main { max-width: 1160px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 40px) 8
 .capick li.pick label > span:nth-of-type(1) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .capick li.pick input { margin-top: 2px; flex: none; }
 .capick li.pick.on { background: rgba(139, 191, 90, .1); border-color: rgba(139, 191, 90, .3); border-style: solid; }
+/* Find fields in the Account tabs (type to filter, with suggestions) */
+.tfbar { margin: 4px 0 10px; }
+.tfbar label { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); }
+.tfinput { flex: 1; min-width: 150px; }
+.cafilters .tfbar { margin: 0; flex: 1 1 240px; }
 .cafilters { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 4px 0 10px; font-size: 13.5px; }
 .catasks .q .btn { margin-right: 6px; font-style: normal; }
 .catasks .goalmark { color: var(--gold); margin-right: 6px; font-style: normal; }
