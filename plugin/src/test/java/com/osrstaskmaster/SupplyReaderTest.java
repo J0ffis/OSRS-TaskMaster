@@ -36,6 +36,19 @@ public class SupplyReaderTest
 	}
 
 	@Test
+	public void potionStorageDosesJoinThePotionsHeldInTheBank()
+	{
+		Map<String, Integer> c = SupplyReader.read(
+			Arrays.asList(s("Prayer potion(4)", 2), s("Shark", 10)),
+			Arrays.asList(s("Prayer potion(4)", 37), s("Super ranging (4)", 12), s("Abyssal whip", 5), s("Stamina potion(4)", 0)));
+		assertEquals("2x4 in the bank + 37 stored", Integer.valueOf(45), c.get("Prayer potion"));
+		assertEquals(Integer.valueOf(12), c.get("Super ranging"));
+		assertEquals(Integer.valueOf(10), c.get("Shark"));
+		assertEquals("only allowlisted potions with doses", 3, c.size());
+		assertEquals("no storage is the same as none", SupplyReader.read(Arrays.asList(s("Shark", 1))), SupplyReader.read(Arrays.asList(s("Shark", 1)), null));
+	}
+
+	@Test
 	public void questItemsKeepTheirExactNameAndChargedItemsCountOneEach()
 	{
 		Map<String, Integer> c = SupplyReader.read(Arrays.asList(

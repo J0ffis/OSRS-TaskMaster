@@ -38,7 +38,28 @@ final class SupplyReader
 	 */
 	static Map<String, Integer> read(List<Stack> slots)
 	{
+		return read(slots, null);
+	}
+
+	/**
+	 * As {@link #read(List)}, plus the bank's potion storage: each entry of {@code potionStore} is a
+	 * potion (any dose size of it, by item name) and {@code quantity} is the doses stored in total.
+	 * Those doses add to the same family as the potions held in the bank itself.
+	 */
+	static Map<String, Integer> read(List<Stack> slots, List<Stack> potionStore)
+	{
 		Map<String, Integer> counts = new TreeMap<>();
+		if (potionStore != null)
+		{
+			for (Stack p : potionStore)
+			{
+				Matcher d = p == null || p.name == null || p.quantity <= 0 ? null : DOSES.matcher(p.name);
+				if (d != null && d.matches() && SupplyItems.POTIONS.contains(d.group(1)))
+				{
+					counts.merge(d.group(1), p.quantity, (a, b) -> (int) Math.min((long) a + b, Integer.MAX_VALUE));
+				}
+			}
+		}
 		for (Stack s : slots)
 		{
 			if (s == null || s.name == null || s.quantity <= 0)
