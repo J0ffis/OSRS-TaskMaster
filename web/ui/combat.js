@@ -10,7 +10,7 @@ import { SAMPLE, state } from "./state.js";
 import { isReadOnly } from "./data.js";
 import { TIER_LABEL, renderReach } from "./suggestions.js";
 import {
-  addGoalFrom, newGoalId, parseAmount, renderGoalFields, renderGoals, supplyGoal, toggleItemGoal,
+  addGoalFrom, newGoalId, parseAmount, renderGoalFields, renderGoals, supplyGoal, toggleItemGoal, typeaheadValue,
 } from "./goals.js";
 import { saveGoals } from "./publish.js";
 import { openPlanner, saveRoute } from "./route.js";
@@ -261,7 +261,7 @@ $("#cadlg").addEventListener("click", (e) => {
 $("#cadlg").addEventListener("cancel", (e) => { if (caDirty() && !confirm(CA_LEAVE)) e.preventDefault(); });
 
 $("#gtype").addEventListener("change", renderGoalFields);
-// Picking another supply category re-lists its items.
+// Picking another supply category re-lists its suggestions.
 $("#gfields").addEventListener("change", (e) => { if (e.target.name === "cat") renderGoalFields(); });
 $("#goalform").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -275,14 +275,15 @@ $("#goalform").addEventListener("submit", (e) => {
     if (!n || n > 200e6) return alert("Try an XP target like 50m (200m max).");
     Object.assign(g, { skill: f.get("skill"), xp: n });
   }
-  else if (type === "quest") g.quest = f.get("quest");
+  else if (type === "quest") { const q = typeaheadValue("quest", f.get("quest")); if (!q) return alert("Pick a quest from the suggestions."); g.quest = q.key; }
   else if (type === "diary") Object.assign(g, { region: f.get("region"), tier: f.get("tier") });
   else if (type === "ca") g.tier = f.get("tier");
-  else if (type === "clog") { if (!f.get("page")) return; g.page = f.get("page"); }
-  else if (type === "pet") { if (!f.get("pet")) return; g.pet = f.get("pet"); }
+  else if (type === "clog") { const p = typeaheadValue("page", f.get("page")); if (!p) return alert("Pick a page from the suggestions."); g.page = p.key; }
+  else if (type === "pet") { const p = typeaheadValue("pet", f.get("pet")); if (!p) return alert("Pick a pet from the suggestions."); g.pet = p.key; }
   else if (type === "supply") {
-    const item = f.get("item"), qty = Math.round(+f.get("qty"));
-    if (!SUPPLY_ITEMS[item] || !(qty >= 1 && qty <= 1e6)) return;
+    const item = typeaheadValue("item", f.get("item"))?.key, qty = Math.round(+f.get("qty"));
+    if (!SUPPLY_ITEMS[item]) return alert("Pick an item from the suggestions.");
+    if (!(qty >= 1 && qty <= 1e6)) return;
     Object.assign(g, supplyGoal(item, qty, f.get("mode") === "obtain" ? "obtain" : "maintain"), { id: g.id });
   }
   else if (type === "item") {

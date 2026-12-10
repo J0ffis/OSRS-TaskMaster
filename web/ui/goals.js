@@ -174,6 +174,21 @@ export function renderGoalTypes() {
   renderGoalFields();
 }
 
+/**
+ * A text field that suggests as you type (a datalist), for long lists: typing "B" shows Bass, Bluefin...
+ * `options` are [label, key?]: the label is what is typed and shown, the key what the goal stores.
+ */
+const typeahead = (name, label, options, placeholder) =>
+  `<input name="${name}" class="grow" list="gl-${name}" placeholder="${esc(placeholder)}" maxlength="80" autocomplete="off" aria-label="${label}" required>
+   <datalist id="gl-${name}">${options.map(([l, k]) => `<option value="${esc(l)}"${k != null ? ` data-key="${esc(k)}"` : ""}>`).join("")}</datalist>`;
+
+/** What was typed into a typeahead field, matched (ignoring case) to one of its suggestions: { label, key }, or null. */
+export function typeaheadValue(name, typed) {
+  const want = String(typed ?? "").trim().toLowerCase();
+  const o = [...document.querySelectorAll(`#gl-${name} option`)].find((x) => x.value.toLowerCase() === want);
+  return o ? { label: o.value, key: o.dataset.key ?? o.value } : null;
+}
+
 export function renderGoalFields() {
   const s = state.snap;
   const t = $("#gtype").value;
@@ -187,7 +202,7 @@ export function renderGoalFields() {
             <input name="xp" placeholder="e.g. 50m" aria-label="Target XP" required style="width:96px">`;
   } else if (t === "quest") {
     const qs = (s.quests ?? []).filter((q) => q.state !== "FINISHED").map((q) => q.name).sort();
-    html = `<select name="quest" class="grow" aria-label="Quest">${opts(qs)}</select>`;
+    html = typeahead("quest", "Quest", qs.map((q) => [q]), "Type a quest, e.g. Dragon Slayer II");
   } else if (t === "diary") {
     html = `<select name="region" aria-label="Region">${opts(Object.keys(s.diaries ?? DIARIES))}</select>
             <select name="tier" aria-label="Tier">${opts(["easy", "medium", "hard", "elite"])}</select>`;
@@ -195,11 +210,11 @@ export function renderGoalFields() {
     html = `<select name="tier" aria-label="Tier">${opts(CA_TIERS)}</select>`;
   } else if (t === "clog") {
     const pages = Object.keys(s.collectionLog?.pages ?? {}).sort(byPageName);
-    html = pages.length ? `<select name="page" class="grow" aria-label="Page">${pages.map((v) => `<option value="${esc(v)}">${esc(pageLabel(v))}</option>`).join("")}</select>`
+    html = pages.length ? typeahead("page", "Page", pages.map((v) => [pageLabel(v), v]), "Type a page, e.g. Zulrah")
       : `<span class="muted small grow">Browse collection log pages in-game first.</span>`;
   } else if (t === "pet") {
     const missing = petInfo(s).pets.filter((p) => !p.owned).map((p) => p.name).sort();
-    html = `<select name="pet" class="grow" aria-label="Pet">${opts(missing)}</select>`;
+    html = typeahead("pet", "Pet", missing.map((p) => [p]), "Type a pet, e.g. Tumeken's guardian");
   } else if (t === "item") {
     // Suggest collection log items you don't have yet; any other item name works too (ticked off by hand).
     const pets = petInfo(s).ids;
@@ -207,11 +222,12 @@ export function renderGoalFields() {
     html = `<input name="item" class="grow" list="itemlist" placeholder="Item name, e.g. Dragon warhammer" maxlength="60" aria-label="Item" required>
             <datalist id="itemlist">${missing.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>`;
   } else if (t === "supply") {
-    const cat = $("#gfields [name=cat]")?.value || SUPPLY_CATEGORIES[0];
-    const names = Object.keys(SUPPLY_ITEMS).filter((n) => SUPPLY_ITEMS[n].category === cat).sort();
+    // "All" suggests every supply item; a category narrows the suggestions to it.
+    const cat = $("#gfields [name=cat]")?.value || "All";
+    const names = Object.keys(SUPPLY_ITEMS).filter((n) => cat === "All" || SUPPLY_ITEMS[n].category === cat).sort();
     const note = s.supplies ? "" : `<span class="muted small grow">Without bank counts (the plugin's bank option and Automatic upload) you tick it off yourself.</span>`;
-    html = `<select name="cat" aria-label="Category">${SUPPLY_CATEGORIES.map((c) => `<option${c === cat ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>
-            <select name="item" aria-label="Item">${opts(names)}</select>
+    html = `<select name="cat" aria-label="Category">${["All", ...SUPPLY_CATEGORIES].map((c) => `<option${c === cat ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>
+            ${typeahead("item", "Item", names.map((n) => [n]), "Type an item, e.g. Bass")}
             <input name="qty" type="number" min="1" max="1000000" value="100" aria-label="Amount (doses for potions)" title="Amount (potions count in doses)" style="width:84px">
             <select name="mode" aria-label="Kind of goal"><option value="maintain">Keep at least</option><option value="obtain">Gather more</option></select>${note}`;
   } else {
