@@ -13,6 +13,7 @@ export const SAMPLE_ACCOUNTS = [
   { id: "uim", label: "Ultimate Ironman" },
   { id: "gim", label: "Group Ironman" },
   { id: "hcgim", label: "Hardcore Group Ironman" },
+  { id: "league", label: "League account" },
 ];
 export const sampleAccount = (id) => SAMPLE_ACCOUNTS.find((a) => a.id === id) ?? SAMPLE_ACCOUNTS[1];
 // "#sample=hcim" opens the sample as that account type, so testers can share a link to one.
@@ -59,5 +60,6 @@ export const state = {
   source: null,
   showcase: {}, // what the player chose to show off: { item, boss, quest, skill } (each optional)
   showcaseTab: null, // the slot open in the showcase dialog, or null for the slot list
+  leagueXp: null, // the league XP multiplier picked on this page for this profile (null: the plugin's value)
   leagueBadges: [], // league names whose trophy badge the player chose to show (none by default)
 };

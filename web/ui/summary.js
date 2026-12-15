@@ -10,7 +10,7 @@ import { store } from "../storage.js";
 import { isReadOnly, load, syncApi } from "./data.js";
 import { SAMPLE, SAMPLE_ACCOUNTS, sampleAccount, state, storeName } from "./state.js";
 import { loadShowcase, showcaseChipsHTML, showcaseCount, showcaseItemHTML } from "./showcase.js";
-import { leagueBadgesHTML, loadLeagueBadges } from "./league.js";
+import { leagueBadgesHTML, leagueXpHTML, loadLeagueBadges } from "./league.js";
 import { $, cap, esc } from "./dom.js";
 import { renderControls, renderReach } from "./suggestions.js";
 import { renderCards, renderSlayer } from "./cards.js";
@@ -99,6 +99,7 @@ export function renderSummary() {
         ${markCount() ? `<span class="muted small">${markCount()} marked by hand, waiting for a sync</span>` : ""}
         ${state.source.kind === "sync" ? `<button type="button" id="sharebtn" class="link small" title="Copies a link that shows your suggestions and goals but can't change anything. Your own link (with editing) never leaves this browser.">Copy share link</button>` : ""}
       </div>`}
+      ${leagueXpHTML()}
       ${sinceLastHTML()}
       ${missingHTML()}
     </div>

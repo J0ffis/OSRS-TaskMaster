@@ -114,10 +114,13 @@ test("Group Ironmen get team content raised; other Ironmen don't", () => {
 
 // ---- Sample accounts ---------------------------------------------------------------------------
 
-test("there's a sample account for each of the six account types, each with its own progress", () => {
+test("there's a sample account for each of the six account types plus a league account, each with its own progress", () => {
   const samples = SAMPLE_IDS.map((id) => sampleAccount(id));
   assert.deepEqual(samples.map((s) => s.player.accountType),
-    ["Normal", "Ironman", "Hardcore Ironman", "Ultimate Ironman", "Group Ironman", "Hardcore Group Ironman"]);
+    ["Normal", "Ironman", "Hardcore Ironman", "Ultimate Ironman", "Group Ironman", "Hardcore Group Ironman", "Normal"]);
+  const league = samples.at(-1).player.league;
+  assert.deepEqual([league.name, league.xpMultiplier], ["Demonic Pacts League", 5], "the league sample is a league account with a multiplier");
+  assert.ok(samples.slice(0, -1).every((x) => !x.player.league), "no other sample is a league account");
   const fingerprint = (s) => JSON.stringify([s.skills.overall, s.questPoints, s.combatAchievements.points, s.collectionLog.obtained]);
   assert.equal(new Set(samples.map(fingerprint)).size, samples.length, "no two samples have the same progress");
 });
@@ -233,7 +236,30 @@ test("league badges: only trophies the profile has, only leagues the player chos
 // ---- Level time estimates -------------------------------------------------------------------
 
 test("league XP multiplier: shortens level times by the multiplier and is read safely", async () => {
-  const { levelHours, leagueInfo, xpForLevel } = await import("../web/recommender.js");
+  const { levelHours, leagueInfo, xpForLevel, withLeagueMultiplier, candidates } = await import("../web/recommender.js");
+  // Picking a multiplier on the page: a changed copy of a league profile, the same profile otherwise.
+  const lg = sampleAccount("league");
+  const x1 = withLeagueMultiplier(lg, 1);
+  assert.notEqual(x1, lg);
+  assert.equal(leagueInfo(x1).xpMultiplier, 1);
+  assert.equal(leagueInfo(lg).xpMultiplier, 5, "the original is untouched");
+  assert.equal(withLeagueMultiplier(lg, null), lg);
+  assert.equal(withLeagueMultiplier(lg, 1000), lg);
+  const main = sampleAccount("main");
+  assert.equal(withLeagueMultiplier(main, 5), main, "a normal account ignores it");
+  // The level suggestions follow it: their time shrinks and the card says why.
+  loadDropRates();
+  const card = (snap) => candidates(snap, [], {}).find((c) => c.id.startsWith("lvl:cooking:"));
+  const five = card(lg), one = card(x1);
+  assert.ok(five && one, "the league sample has a Cooking level suggestion");
+  assert.ok(five.why.some((w) => /divided by your league's 5x XP multiplier/.test(w)));
+  assert.ok(!one.why.some((w) => /multiplier/.test(w)), "no multiplier note at 1x");
+  assert.notEqual(five.detail, one.detail, "the estimate changes");
+  // And the route planner: the same goals take a fifth of the time at 5x.
+  const { planRoute } = await import("../web/recommender.js");
+  const goals = [{ id: "a", type: "skill", skill: "cooking", level: 90 }, { id: "b", type: "skill", skill: "woodcutting", level: 90 }];
+  const r5 = planRoute(lg, goals).total, r1 = planRoute(x1, goals).total;
+  assert.ok(r1.high > 0 && Math.abs(r1.high / r5.high - 5) < 1e-9 && Math.abs(r1.low / r5.low - 5) < 1e-9, "route hours divide by the multiplier");
   const from = xpForLevel(50), to = xpForLevel(70);
   const base = levelHours("cooking", from, to), x5 = levelHours("cooking", from, to, 5);
   assert.ok(Math.abs(x5.low * 5 - base.low) < 1e-9 && Math.abs(x5.high * 5 - base.high) < 1e-9);

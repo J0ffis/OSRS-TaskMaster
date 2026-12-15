@@ -67,6 +67,9 @@ const ACCOUNTS = [
       "Callisto": 120, "Barrows": 260, "TzTok-Jad": 3 },
     slayer: { points: 1450, streak: 612, masterId: 8, task: { name: "Abyssal demons", boss: false, remaining: 140, initial: 220, location: "the Catacombs of Kourend", wilderness: false } },
     goals: [{ id: "g1", type: "skill", skill: "slayer", level: 99 }, { id: "g2", type: "clog", page: "Chambers of Xeric" }],
+    // Trophies from past leagues, as the plugin reads them from the League Hall's trophy screen.
+    leagueTrophies: [{ league: "Shattered Relics", tier: "dragon" }, { league: "Trailblazer Reloaded", tier: "dragon" },
+      { league: "Raging Echoes", tier: "rune" }, { league: "Demonic Pacts", tier: "dragon" }],
   },
   {
     id: "iron", name: "Sample Iron", accountType: "Ironman",
@@ -150,6 +153,24 @@ const ACCOUNTS = [
     killCounts: { "Chambers of Xeric": 8, "Barrows": 300, "Zulrah": 60, "TzTok-Jad": 1 },
     slayer: { points: 560, streak: 210, masterId: 6, task: { name: "Dust devils", boss: false, remaining: 110, initial: 180, location: "the Catacombs of Kourend", wilderness: false } },
     goals: [{ id: "g1", type: "quest", quest: "Recipe for Disaster" }, { id: "g2", type: "clog", page: "Chambers of Xeric" }],
+  },
+  {
+    // A league account a week in: separate world, its own profile, XP multiplied (here 5x, made up
+    // for testing; the real value comes from the player's plugin setting).
+    id: "league", name: "Sample League", accountType: "Normal",
+    league: { name: "Demonic Pacts League", xpMultiplier: 5, points: 5200 },
+    skills: levels(78, 74, 78, 77, 75, 62, 72, 70, 74, 62, 68, 72, 60, 64, 70, 52, 64, 57, 52, 54, 47, 42, 27, 15),
+    finished: ["Lost City", "Priest in Peril", "Animal Magnetism", "Monkey Madness I", "Heroes' Quest"],
+    inProgress: ["Desert Treasure I"],
+    rest: 0.25,
+    diaries: diaries(1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 0),
+    ca: { Easy: 0.7, Medium: 0.3, Hard: 0.05, Elite: 0, Master: 0, Grandmaster: 0 },
+    tabs: { Bosses: 0.08, Raids: 0, Clues: 0.06, Minigames: 0.1, Other: 0.08 },
+    pages: { "Barrows Chests": 0.4, "Zulrah": 0.1, "Giant Mole": 0.3 },
+    pets: [],
+    killCounts: { "Barrows": 60, "Zulrah": 12, "Giant Mole": 25 },
+    slayer: { points: 210, streak: 18, masterId: 5, task: { name: "Hellhounds", boss: false, remaining: 70, initial: 120, location: "the Catacombs of Kourend", wilderness: false } },
+    goals: [{ id: "g1", type: "skill", skill: "cooking", level: 80 }, { id: "g2", type: "skill", skill: "woodcutting", level: 90 }],
   },
 ];
 
@@ -278,7 +299,7 @@ function build(a) {
     schema: 1,
     syncedAt: 0,
     sample: true,
-    player: { name: a.name, combatLevel: combatLevel(a.skills), accountType: a.accountType },
+    player: { name: a.name, combatLevel: combatLevel(a.skills), accountType: a.accountType, ...(a.league ? { league: a.league } : {}) },
     skills,
     questPoints,
     quests,
@@ -294,6 +315,7 @@ function build(a) {
     },
     killCounts: a.killCounts,
     slayer: { ...a.slayer, storage: { unlocked: false } },
+    ...(a.leagueTrophies ? { leagueTrophies: a.leagueTrophies } : {}),
   };
 }
 

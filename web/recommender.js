@@ -2240,6 +2240,20 @@ export function leagueInfo(snap) {
   return { name: typeof l.name === "string" ? l.name : "League", xpMultiplier: m >= 1 && m <= 100 ? m : 1, points: pts > 0 ? pts : 0 };
 }
 
+/** The XP multipliers the page offers for a league account (the plugin's own value is added if it isn't one of them). */
+export const LEAGUE_XP_CHOICES = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 30, 50];
+
+/**
+ * The profile with a league XP multiplier picked on the page instead of the plugin's (a copy, so
+ * the per-profile caches start over); the same profile when it is no league account or nothing was picked.
+ */
+export function withLeagueMultiplier(snap, multiplier) {
+  const l = snap?.player?.league;
+  const m = Math.floor(Number(multiplier));
+  if (!l || typeof l !== "object" || !(m >= 1 && m <= 100)) return snap;
+  return { ...snap, player: { ...snap.player, league: { ...l, xpMultiplier: m } } };
+}
+
 /**
  * The account type from the profile ("Hardcore Group Ironman" etc.) as flags. Unknown or missing
  * types count as a normal account.

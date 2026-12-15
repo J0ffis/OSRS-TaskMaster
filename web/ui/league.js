@@ -3,10 +3,10 @@
 // the game (the plugin reads the League Trophies screen), so they can't be claimed by hand.
 
 import { store } from "../storage.js";
-import { leagueBadgePicks, leagueBadgesToShare, leagueTrophies } from "../recommender.js";
+import { applyManual, leagueBadgePicks, leagueBadgesToShare, leagueInfo, leagueTrophies, LEAGUE_XP_CHOICES, withLeagueMultiplier } from "../recommender.js";
 import { isReadOnly, keyOf } from "./data.js";
 import { state, storeName } from "./state.js";
-import { renderSummary } from "./summary.js";
+import { renderAll, renderSummary } from "./summary.js";
 import { renderShowcasePicker } from "./showcase.js";
 import { $, cap, esc } from "./dom.js";
 import { iconImg, leagueTrophyUrl } from "../game-icons.js";
@@ -20,6 +20,44 @@ export function loadLeagueBadges(name) {
     return [];
   }
 }
+
+// The league XP multiplier picked on this page for a profile (this browser only), instead of the
+// one the plugin sent: TaskMaster can't read it from the game, and it changes with relics.
+export const leagueXpKey = (name) => `tm.leagueXp:${keyOf(name)}`;
+export function loadLeagueXp(name) {
+  const n = Math.floor(Number(store.get(leagueXpKey(name))));
+  return n >= 1 && n <= 100 ? n : null;
+}
+
+/** Pick a league XP multiplier ("" goes back to the plugin's), then redo every time estimate and the route with it. */
+export function setLeagueXp(value) {
+  const n = Math.floor(Number(value));
+  state.leagueXp = n >= 1 && n <= 100 ? n : null;
+  const k = leagueXpKey(storeName(state.name));
+  if (state.leagueXp) store.set(k, String(state.leagueXp)); else store.remove(k);
+  state.snap = withLeagueMultiplier(applyManual(state.raw, state.marks), state.leagueXp);
+  renderAll();
+}
+
+/**
+ * The XP multiplier switch, on a league profile only and never on someone else's view-only page:
+ * the level times and the route follow it. The plugin's own value is the starting point.
+ */
+export function leagueXpHTML() {
+  const l = leagueInfo(state.snap);
+  if (!l || isReadOnly()) return "";
+  const choices = [...new Set([...LEAGUE_XP_CHOICES, l.xpMultiplier])].sort((a, b) => a - b);
+  const fromPlugin = leagueInfo(state.raw)?.xpMultiplier ?? 1;
+  return `<div class="leaguexp"><label class="muted small" title="Training times and your route divide by this. The plugin's League XP multiplier setting fills it in; change it here to see what a different multiplier does.">${esc(l.name)} XP multiplier
+    <select id="leaguexp">${choices.map((m) => `<option value="${m}"${m === l.xpMultiplier ? " selected" : ""}>${m}x${m === fromPlugin ? " (from the plugin)" : ""}</option>`).join("")}</select></label>${state.leagueXp ? '<button type="button" id="leaguexpreset" class="link small">Use the plugin\'s</button>' : ""}</div>`;
+}
+
+$("#summary").addEventListener("change", (e) => {
+  if (e.target.id === "leaguexp" && !isReadOnly()) setLeagueXp(e.target.value);
+});
+$("#summary").addEventListener("click", (e) => {
+  if (e.target.closest("#leaguexpreset") && !isReadOnly()) setLeagueXp("");
+});
 
 /** Show or hide one league's badge (the owner's choice; visitors of a share link see it too). */
 export function toggleLeagueBadge(league) {

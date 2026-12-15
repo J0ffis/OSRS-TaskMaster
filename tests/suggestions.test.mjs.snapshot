@@ -691,6 +691,127 @@ Zalcano: Song of the Elves (9)
 
 `;
 
+exports[`sample account \"league\", default filters 1`] = `
+1040 suggestions (Quick 147, Medium 328, Long 551, Challenge 14)
+
+== Quick: top 15 of 147
+Quick     levels    83  Train Woodcutting to 60  | 57 → 60: 57K XP to go. Under an hour.
+Quick     levels    82  Train Hunter to 30  | 27 → 30: 3,061 XP to go.
+Quick     levels    70  Train Construction to 50  | 42 → 50: 53K XP to go.
+Quick     levels    67  Train Sailing to 20  | 15 → 20: 1,929 XP to go.
+Quick     levels    66  Train Farming to 50  | 47 → 50: 20K XP to go.
+Quick     levels    62  Train Magic to 56  | 52 → 56: 56K XP to go.
+Quick     levels    62  Train Runecraft to 60  | 52 → 60: 144K XP to go. Under an hour.
+Quick     levels    61  Train Slayer to 60  | 54 → 60: 112K XP to go.
+Quick     levels    55  Train Smithing to 70  | 62 → 70: 376K XP to go. Under an hour.
+Quick     levels    55  Train Thieving to 70  | 68 → 70: 128K XP to go. Under an hour.
+Quick     levels    55  Train Cooking to 75  | 72 → 75: 301K XP to go. Under an hour.
+Quick     levels    55  Train Crafting to 70  | 64 → 70: 303K XP to go. Under an hour.
+Quick     levels    55  Train Firemaking to 75  | 70 → 75: 455K XP to go. Under an hour.
+Quick     combat    52  Barrows Novice  | Barrows: Open the Barrows chest 10 times.
+Quick     combat    45  Can't Touch Me  | Barrows: Kill Dharok, Verac, Torag and Guthan without letting them attack you with melee.
+
+== Medium: top 15 of 328
+Medium    diaries   69  Ardougne Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
+Medium    diaries   65  Varrock Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
+Medium    diaries   61  Falador Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
+Medium    diaries   61  Western Provinces Medium diary  | 1 of 4 tiers done. Open the diary in-game for the exact task list.
+Medium    quests    60  Complete Bone Voyage  | You meet its level and quest requirements.
+Medium    goals     59  Goal: 80 Cooking  | Currently 72/80 Cooking.
+Medium    quests    53  Finish Daddy's Home  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Hazeel Cult  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish His Faithful Servants  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Holy Grail  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Imp Catcher  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Mourning's End Part I  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Mudfoot's Big Adventure  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Prince Ali Rescue  | Pick up where you left off: you meet its level and quest requirements.
+Medium    quests    53  Finish Recipe for Disaster - Pirate Pete  | Pick up where you left off: you meet its level and quest requirements.
+
+== Long: top 15 of 551
+Long      goals     46  Goal: 90 Woodcutting  | Currently 57/90 Woodcutting.
+Long      clog      42  Complete the Tormented Demons log  | 1/3 slots. Missing: Tormented synapse, Guthixian temple teleport.
+Long      clog      41  Reach Iron collection log rank  | 134/300 logged items for the Iron staff of collection. 166 more to go.
+Long      combat    40  Finish every Hard task at K'ril Tsutsaroth  | Tasks: “K'ril Tsutsaroth Adept”, “Yarr No More”, “Demonic Showdown” and 1 more
+Long      combat    40  Finish every Hard task at Amoxliatl  | Tasks: “Amoxliatl Adept”, “Amoxliatl Speed-Trialist”, “Nagua Negation” and 2 more
+Long      combat    40  Finish every Hard task at Royal Titans  | Tasks: “Perfect Royal Titans”, “Royal Titan Speed-Runner”, “Titan Killer” and 1 more
+Long      clog      40  Complete the Bryophyta log  | 0/1 slots. Missing: Bryophyta's essence.
+Long      clog      39  Get any missing Guthan's piece  | 4 still missing from Barrows Chests: Guthan's helm, Guthan's platebody, Guthan's chainskirt, Guthan's warspear
+Long      combat    38  Finish every Hard task at General Graardor  | Tasks: “General Graardor Adept”, “Ourg Freezer”, “General Showdown”
+Long      combat    38  Finish every Hard task at Tombs of Amascut: Entry Mode  | Tasks: “Novice Tomb Explorer”, “Novice Tomb Looter”, “Movin' on up”
+Long      combat    38  Finish every Hard task at The Hueycoatl  | Tasks: “Hueycoatl Adept”, “Pillar Lover”, “I'm your son”
+Long      combat    38  Finish every Hard task at The Mad Angel  | Tasks: “Mad Angel Veteran”, “Perfect Mad Angel”, “Mad Angel Speed-Runner”
+Long      clog      38  Get any missing piece of Dharok's armour  | 3 still missing from Barrows Chests: Dharok's helm, Dharok's platebody, Dharok's platelegs
+Long      clog      38  Get any missing Karil's piece  | 3 still missing from Barrows Chests: Karil's leathertop, Karil's leatherskirt, Karil's crossbow
+Long      clog      38  Get any missing champion scroll  | 10 still missing from Champion's Challenge: Earth warrior champion scroll, Ghoul champion scroll, Giant champion scroll, Goblin champion scroll…
+
+== Challenge: top 14 of 14
+Challenge clog      39  Complete the Barrows Chests log  | 10/25 slots. Missing: Dharok's helm, Guthan's helm, Verac's helm, Karil's leathertop and 11 more.
+Challenge clog      26  Complete the Champion's Challenge log  | 0/11 slots. Missing: Earth warrior champion scroll, Ghoul champion scroll, Giant champion scroll, Goblin champion scroll and 7 more.
+Challenge clog      26  Complete the Sea Treasures log  | 2/17 slots. Missing: Medallion fragment, Medallion fragment, Medallion fragment, Medallion fragment and 11 more.
+Challenge clog      22  Complete the Nex log  | 0/8 slots. Missing: Ancient hilt, Nihil horn, Zaryte vambraces, Torva full helm (damaged) and 3 more (plus the pet).
+Challenge clog      22  Complete The Fractured Archive log  | 0/17 slots. Missing: Obligator (uncharged), Ascension crossbows, Zorya's tome (uncharged), Rondache and 12 more (plus the pet).
+Challenge clog      19  Complete the Corporeal Beast log  | 0/7 slots. Missing: Elysian sigil, Spectral sigil, Arcane sigil, Holy elixir and 2 more (plus the pet).
+Challenge clog      19  Complete the Fortis Colosseum log  | 0/9 slots. Missing: Dizana's quiver (uncharged), Sunfire fanatic cuirass, Sunfire fanatic chausses, Sunfire fanatic helm and 4 more (plus the pet).
+Challenge clog      19  Complete The Nightmare log  | 0/12 slots. Missing: Inquisitor's mace, Inquisitor's great helm, Inquisitor's hauberk, Inquisitor's plateskirt and 7 more (plus the pet).
+Challenge clog      16  Complete the Miscellaneous log  | 6/63 slots. Missing: Dragon warhammer, Big swordfish, Big shark, Big bass and 51 more (plus the pet).
+Challenge clog      15  Complete the Slayer log  | 7/95 slots. Missing: Crawling hand, Cockatrice head, Basilisk head, Kurask head and 84 more.
+Challenge clog      10  Complete the Zulrah log  | 0/10 slots. Missing: Tanzanite mutagen, Magma mutagen, Jar of Swamp, Magic fang and 5 more (plus the pet).
+Challenge clog       1  Complete the Theatre of Blood log  | 0/17 slots. Missing: Scythe of Vitur (uncharged), Ghrazi rapier, Sanguinesti staff (uncharged), Justiciar faceguard and 12 more (plus the pet).
+Challenge clog      -2  Complete the Tombs of Amascut log  | 0/27 slots. Missing: Tumeken's shadow (uncharged), Elidinis' ward, Masori mask, Masori body and 22 more (plus the pet).
+Challenge clog     -14  Complete the Chambers of Xeric log  | 0/23 slots. Missing: Metamorphic dust, Twisted bow, Elder maul, Kodai insignia and 18 more (plus the pet).
+
+== Picks (no shuffle)
+Quick: Train Woodcutting to 60 / Barrows Novice / Get any missing Spirit piece
+Medium: Ardougne Medium diary / Complete Bone Voyage / Goal: 80 Cooking
+Long: Goal: 90 Woodcutting / Complete the Tormented Demons log / Finish every Hard task at K'ril Tsutsaroth
+Mixed: Train Woodcutting to 60 / Barrows Novice / Ardougne Medium diary / Complete Bone Voyage / Goal: 80 Cooking / Complete the Tormented Demons log / Hunt Baby Mole
+Challenge: Complete the Barrows Chests log
+Shuffled once (seed 7919): Ardougne Medium diary / Goal: 80 Cooking / Finish Holy Grail
+
+== Slayer: Slayer task: 70 Hellhounds left (Quick)
+
+== Within reach
+Bone Voyage
+Legends' Quest
+Wilderness Easy diary
+Varrock Medium diary  | missing: Enlightened Journey
+Western Provinces Medium diary  | missing: 31 hunter
+Horror from the Deep  | missing: Alfred Grimhand's Barcrawl
+Ardougne Medium diary  | missing: Enlightened Journey, Tower of Life
+Falador Medium diary  | missing: The Knight's Sword, Skippy and the Mogres
+
+== Hidden until unlocked
+A Kingdom Divided: The Depths of Despair, The Ascent of Arceuus, The Forsaken Tower (1)
+Abyssal Sire: 85 Slayer (16)
+Alchemical Hydra: 95 Slayer (21)
+Araxxor: 92 Slayer (23)
+Cerberus: 91 Slayer (15)
+Corrupted Hunllef: Song of the Elves (14)
+Crystalline Hunllef: Song of the Elves (12)
+Demonic Gorilla: Monkey Madness II (3)
+Desert Treasure II - The Fallen Empire: 70 Thieving, 75 Firemaking, 60 Runecraft, 60 Construction, 75 Magic, Secrets of the North, Enakhra's Lament, The Garden of Death, His Faithful Servants (1)
+Dragon Slayer II: 70 Smithing, 50 Construction, 75 Magic, Legends' Quest, Ghosts Ahoy, Bone Voyage, Barbarian Training (1)
+Duke Sucellus: Desert Treasure II - The Fallen Empire (20)
+Grotesque Guardians: 75 Slayer (23)
+Horror from the Deep: Alfred Grimhand's Barcrawl (1)
+Kraken: 87 Slayer (10)
+Monkey Madness II: 70 Crafting, 69 Slayer, 60 Hunter, Enlightened Journey, Watchtower (1)
+Moons of Peril: Perilous Moons (16)
+Phantom Muspah: Secrets of the North (23)
+Recipe for Disaster: 59 Magic, Legends' Quest, Horror from the Deep (1)
+Secrets of the North: 56 Hunter, Making Friends with My Arm, Hazeel Cult (1)
+Song of the Elves: 70 Smithing, 70 Woodcutting, 70 Farming, 70 Construction, 70 Hunter, Mourning's End Part II (1)
+The Gauntlet: Song of the Elves (4)
+The Leviathan: Desert Treasure II - The Fallen Empire (18)
+The Whisperer: Desert Treasure II - The Fallen Empire (18)
+Thermonuclear Smoke Devil: 93 Slayer (9)
+Vardorvis: Desert Treasure II - The Fallen Empire (18)
+Vorkath: Dragon Slayer II (19)
+Zalcano: Song of the Elves (9)
+
+`;
+
 exports[`sample account \"main\", default filters 1`] = `
 866 suggestions (Quick 77, Medium 240, Long 542, Challenge 7)
 
