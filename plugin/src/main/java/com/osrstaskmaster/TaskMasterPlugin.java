@@ -81,6 +81,7 @@ public class TaskMasterPlugin extends Plugin
 	@Inject private CompletionOverlay completionOverlay;
 	@Inject private RouteOverlay routeOverlay;
 	@Inject private SupplyTracker supplies;
+	@Inject private LeagueTrophies leagueTrophies;
 
 	private final SlayerTaskWatch slayerWatch = new SlayerTaskWatch();
 	/** Your pace per boss and Slayer task (totals in ProgressStore). */
@@ -230,6 +231,10 @@ public class TaskMasterPlugin extends Plugin
 	@Subscribe
 	public void onGameTick(GameTick t)
 	{
+		if (leagueTrophies.tick(client))
+		{
+			upload.changed(); // a trophy the saved list didn't have: goes out with the next update
+		}
 		if (storeUnsaved && System.currentTimeMillis() - storeSavedAt >= STORE_SAVE_EVERY_MS)
 		{
 			savePace();
@@ -455,7 +460,8 @@ public class TaskMasterPlugin extends Plugin
 		{
 			return;
 		}
-		if ("autoUpload".equals(e.getKey()) || "publicProfile".equals(e.getKey()) || "includeBankData".equals(e.getKey()))
+		if ("autoUpload".equals(e.getKey()) || "publicProfile".equals(e.getKey()) || "includeBankData".equals(e.getKey())
+			|| "leagueXpMultiplier".equals(e.getKey()))
 		{
 			if ("autoUpload".equals(e.getKey()))
 			{

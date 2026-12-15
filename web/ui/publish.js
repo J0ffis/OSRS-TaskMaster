@@ -1,7 +1,7 @@
 // What goes back to the service: the picks for the RuneLite panel, goals, and keeping uploads fresh.
 
 import {
-  itemIndex, pickThree, pickMix, HUNT_CATEGORIES, fastestFirst, CATEGORIES, showcaseToShare, STYLE_EFFORT,
+  itemIndex, pickThree, pickMix, HUNT_CATEGORIES, fastestFirst, CATEGORIES, showcaseToShare, leagueBadgesToShare, STYLE_EFFORT,
 } from "../recommender.js";
 import { SKILLS } from "../knowledge-base.js";
 import { store } from "../storage.js";
@@ -87,6 +87,9 @@ async function publishPicks() {
   // in the same profile.
   const showcase = showcaseToShare(state.showcase);
   if (Object.keys(showcase).length) view.showcase = showcase;
+  // League trophy badges the player chose to show: league names only (visitors look the tier up in the same profile).
+  const leagueBadges = leagueBadgesToShare(state.leagueBadges);
+  if (leagueBadges.length) view.leagueBadges = leagueBadges;
   const body = JSON.stringify({ tiers, filters, view, route: routeForPanel() });
   // Skip if nothing changed since the last save from this browser, and that save is still the
   // one the service holds. (It may hold none: Delete my uploaded data, or a fresh database, keeps

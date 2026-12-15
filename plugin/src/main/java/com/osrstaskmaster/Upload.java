@@ -24,7 +24,8 @@ final class Upload
 		this.key = key;
 		this.profileKey = profileKey;
 		this.account = account;
-		this.isPublic = isPublic;
+		// A league account has the same name as its main account, which keeps the public name.
+		this.isPublic = isPublic && !LeagueInfo.isLeague(snap);
 		this.snap = snap;
 	}
 

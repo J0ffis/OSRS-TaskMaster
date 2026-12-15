@@ -107,6 +107,22 @@ public interface TaskMasterConfig extends Config
 		return 3;
 	}
 
+	@Range(min = 1, max = 100)
+	@ConfigItem(
+		keyName = "leagueXpMultiplier",
+		name = "League XP multiplier",
+		description = "Only used on a league account. Your league's<br>"
+			+ "XP multiplier (e.g. 5 for 5x), so training times on<br>"
+			+ "the website are shortened to match. TaskMaster can't<br>"
+			+ "read it from the game: set it to the value shown in<br>"
+			+ "your league and update it as it changes. 1 = none.",
+		position = 8
+	)
+	default int leagueXpMultiplier()
+	{
+		return 1;
+	}
+
 	// Wording and closed-by-default follow UPLOAD_LIVE (constant expressions, so they work here).
 	@ConfigSection(
 		name = UPLOAD_LIVE ? "Automatic upload" : "Automatic upload (not live yet)",

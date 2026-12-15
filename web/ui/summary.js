@@ -2,7 +2,7 @@
 
 import {
   CATEGORIES, showcaseToShare, analyse, petInfo, clogRank, completions, sinceLast, missingSections,
-  profileIssues,
+  profileIssues, leagueInfo, leagueBadgesToShare,
 } from "../recommender.js";
 import { helmHTML } from "../game-icons.js";
 import { REPORT_URL } from "../config.js";
@@ -10,6 +10,7 @@ import { store } from "../storage.js";
 import { isReadOnly, load, syncApi } from "./data.js";
 import { SAMPLE, SAMPLE_ACCOUNTS, sampleAccount, state, storeName } from "./state.js";
 import { loadShowcase, showcaseChipsHTML, showcaseCount, showcaseItemHTML } from "./showcase.js";
+import { leagueBadgesHTML, loadLeagueBadges } from "./league.js";
 import { $, cap, esc } from "./dom.js";
 import { renderControls, renderReach } from "./suggestions.js";
 import { renderCards, renderSlayer } from "./cards.js";
@@ -19,7 +20,7 @@ import { durationText } from "./hidden.js";
 import { markCount } from "./marks.js";
 import { RECENT_HOURS } from "./progress.js";
 
-const DEFAULT_VIEW = { style: "balanced", off: [], content: {}, hidden: [], fastest: false, showcase: {} };
+const DEFAULT_VIEW = { style: "balanced", off: [], content: {}, hidden: [], fastest: false, showcase: {}, leagueBadges: [] };
 
 function applyViewMode() {
   const ro = isReadOnly();
@@ -37,11 +38,13 @@ function applyViewMode() {
     state.excluded.clear();
     // The owner's showcase, not whatever this browser saved under the same name.
     state.showcase = showcaseToShare(v.showcase);
+    state.leagueBadges = leagueBadgesToShare(v.leagueBadges);
   } else if (!visitor && state.ownView) {
     ({ style: state.style, cats: state.cats, content: state.content, seed: state.seed, hidden: state.hidden, fastest: state.fastest } = state.ownView);
     state.ownView = null;
     state.excluded.clear();
     state.showcase = loadShowcase(storeName(state.name));
+    state.leagueBadges = loadLeagueBadges(storeName(state.name));
   }
   $("#app").classList.toggle("readonly", ro);
 }
@@ -81,12 +84,14 @@ export function renderSummary() {
   const diaryDone = Object.values(s.diaries ?? {}).reduce((n, d) => n + Object.values(d).filter(Boolean).length, 0);
   const diaryTotal = Object.keys(s.diaries ?? {}).length * 4;
   const { badges } = completions(s);
+  const league = leagueInfo(s);
+  const leagueText = league ? ` · ${esc(league.name)}${league.xpMultiplier > 1 ? ` (${league.xpMultiplier}x XP)` : ""}${league.points ? ` · ${league.points.toLocaleString()} pts` : ""}` : "";
   $("#summary").innerHTML = `
     <div class="who">
-      <h2>${helmHTML(p.accountType)}${esc(p.name)}${showcaseItemHTML()}</h2>
+      <div class="whohead"><h2>${helmHTML(p.accountType)}${esc(p.name)}${showcaseItemHTML()}</h2>${leagueBadgesHTML()}</div>
       ${showcaseChipsHTML()}
       ${sampleTypeHTML()}
-      <div class="muted">${esc(p.accountType ?? "")} · Combat ${esc(p.combatLevel ?? "?")} · ${state.name === SAMPLE ? "Sample data" : `${state.source.kind === "sync" ? "Uploaded" : "Synced"} <span class="${age > 864e5 ? "stale" : ""}">${ago}</span>`}${isReadOnly() ? ` · <span class="viewonly" title="Opened from a share link or public profile: you can see the suggestions but not change the goals">View only</span>` : ""}${ownerToggleHTML()}</div>
+      <div class="muted">${esc(p.accountType ?? "")}${leagueText} · Combat ${esc(p.combatLevel ?? "?")} · ${state.name === SAMPLE ? "Sample data" : `${state.source.kind === "sync" ? "Uploaded" : "Synced"} <span class="${age > 864e5 ? "stale" : ""}">${ago}</span>`}${isReadOnly() ? ` · <span class="viewonly" title="Opened from a share link or public profile: you can see the suggestions but not change the goals">View only</span>` : ""}${ownerToggleHTML()}</div>
       ${publicNoteHTML()}
       ${isReadOnly() ? "" : `<div class="manualrow">
         <button type="button" id="manualbtn" class="toggle" aria-pressed="${state.manualMode}" title="Haven't ${state.source.kind === "sync" ? "uploaded" : "synced"} since playing? Turn this on to tick off quests, diary tiers and combat achievements here. Marks stay in this browser until your profile shows them done.">Mark progress by hand</button>

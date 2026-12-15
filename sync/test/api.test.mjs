@@ -39,6 +39,46 @@ test("upload, then read by id", async () => {
   assert.equal(got.data.public, false);
 });
 
+test("a league upload is its own profile, keeps a cleaned multiplier, and is never public", async () => {
+  const name = uniq(), main = newKey(), league = newKey();
+  const mainId = (await ids(main)).id, leagueId = (await ids(league)).id;
+  assert.equal((await api("PUT", "/v1/profile", { key: main, body: { profile: profile(name), public: true, account: "acct-" + name } })).status, 200);
+  const lp = profile(name);
+  lp.player.league = { name: "Demonic Pacts League<script>", xpMultiplier: 8.9, extra: "dropped" };
+  const up = await api("PUT", "/v1/profile", { key: league, body: { profile: lp, public: true, account: "acct-" + name } });
+  assert.equal(up.status, 200);
+  assert.equal(up.data.public, false, "a league never takes the public name");
+  assert.notEqual(leagueId, mainId);
+  const got = (await api("GET", `/v1/profile/${leagueId}`)).data.profile.player.league;
+  assert.deepEqual(got, { name: "Demonic Pacts Leaguescript", xpMultiplier: 8, points: 0 });
+  assert.equal((await api("GET", `/v1/profile/${mainId}`)).data.profile.player.league, undefined, "the main profile is untouched");
+  assert.equal((await api("GET", `/v1/public/${name}`)).data.profile.player.name, name, "the main account still holds the public name");
+  // The main account carries the trophies the plugin read from the game (cleaned; never from a league profile).
+  const mk = newKey(), mp = profile(uniq());
+  mp.leagueTrophies = [{ league: "Demonic Pacts", tier: "rune" }, { league: "Demonic Pacts", tier: "bronze" }, { league: "Raging Echoes", tier: "golden" }, { league: "<b>", tier: "iron" }, { league: "", tier: "dragon" }, "x"];
+  assert.equal((await api("PUT", "/v1/profile", { key: mk, body: { profile: mp } })).status, 200);
+  assert.deepEqual((await api("GET", `/v1/profile/${(await ids(mk)).id}`)).data.profile.leagueTrophies, [{ league: "Demonic Pacts", tier: "rune" }, { league: "b", tier: "iron" }]);
+  const lk = newKey(), lq = profile(uniq());
+  lq.player.league = { name: "Demonic Pacts League", xpMultiplier: 2, points: 777 }; lq.leagueTrophies = [{ league: "X", tier: "bronze" }];
+  assert.equal((await api("PUT", "/v1/profile", { key: lk, body: { profile: lq } })).status, 200);
+  const lg = (await api("GET", `/v1/profile/${(await ids(lk)).id}`)).data.profile;
+  assert.equal(lg.player.league.points, 777);
+  assert.equal(lg.leagueTrophies, undefined, "a league profile carries no trophies of its own");
+  const odd = profile(uniq()); odd.player.league = { xpMultiplier: 5000 };
+  const k2 = newKey();
+  assert.equal((await api("PUT", "/v1/profile", { key: k2, body: { profile: odd } })).status, 200);
+  assert.deepEqual((await api("GET", `/v1/profile/${(await ids(k2)).id}`)).data.profile.player.league, { name: "League", xpMultiplier: 1, points: 0 });
+});
+
+test("the owner's league badge choices are saved cleaned with the picks", async () => {
+  const key = newKey(), { id, edit } = await ids(key);
+  assert.equal((await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq()) } })).status, 200);
+  const view = { style: "balanced", leagueBadges: ["Demonic Pacts", "Demonic Pacts", " Raging Echoes<b> ", 5, ""] };
+  assert.equal((await api("PUT", `/v1/picks/${id}`, { headers: { "X-Edit-Token": edit }, body: { tiers: {}, filters: "", view } })).status, 200);
+  const got = (await api("GET", `/v1/picks/${id}`)).data.picks.view;
+  assert.deepEqual(got.leagueBadges, ["Demonic Pacts", "Raging Echoesb"]);
+});
+
 test("your pace: the profile's pace section (totals only) is kept as uploaded", async () => {
   const key = newKey(), { id } = await ids(key);
   const pace = { bosses: { Zulrah: { perHour: 22.5, kills: 40, day: "2026-11-30" } }, slayer: { "Abyssal demons": { perHour: 150, kills: 30, day: "2026-11-30" } } };

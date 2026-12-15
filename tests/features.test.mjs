@@ -218,7 +218,33 @@ test("missing sections: none for a current profile, named for one from an older 
   assert.deepEqual(missingSections(null), []);
 });
 
+test("league badges: only trophies the profile has, only leagues the player chose, tidy input", async () => {
+  const { leagueTrophies, leagueBadgePicks, leagueBadgesToShare, LEAGUE_TIERS } = await import("../web/recommender.js");
+  assert.equal(LEAGUE_TIERS.length, 7);
+  const snap = { leagueTrophies: [{ league: "Demonic Pacts", tier: "rune" }, { league: "Demonic Pacts", tier: "bronze" }, { league: "Raging Echoes", tier: "dragon" }, { league: "X", tier: "golden" }, { league: "", tier: "iron" }, "junk"] };
+  assert.deepEqual(leagueTrophies(snap), [{ league: "Demonic Pacts", tier: "rune", tierIndex: 5 }, { league: "Raging Echoes", tier: "dragon", tierIndex: 6 }]);
+  assert.deepEqual(leagueTrophies({}), []);
+  assert.deepEqual(leagueBadgePicks(snap, []), [], "nothing shows unless chosen");
+  assert.deepEqual(leagueBadgePicks(snap, ["Raging Echoes", "Twisted"]).map((t) => t.league), ["Raging Echoes"], "a chosen league without a trophy shows nothing");
+  assert.deepEqual(leagueBadgesToShare(["A", "A", " B ", 5, "", null]), ["A", "B"]);
+  assert.deepEqual(leagueBadgesToShare("x"), []);
+});
+
 // ---- Level time estimates -------------------------------------------------------------------
+
+test("league XP multiplier: shortens level times by the multiplier and is read safely", async () => {
+  const { levelHours, leagueInfo, xpForLevel } = await import("../web/recommender.js");
+  const from = xpForLevel(50), to = xpForLevel(70);
+  const base = levelHours("cooking", from, to), x5 = levelHours("cooking", from, to, 5);
+  assert.ok(Math.abs(x5.low * 5 - base.low) < 1e-9 && Math.abs(x5.high * 5 - base.high) < 1e-9);
+  assert.deepEqual(levelHours("cooking", from, to, 1), base);
+  assert.deepEqual(levelHours("cooking", from, to, 0), base, "nonsense counts as none");
+  assert.equal(leagueInfo({ player: { name: "A" } }), null);
+  assert.equal(leagueInfo(null), null);
+  assert.deepEqual(leagueInfo({ player: { league: { name: "Demonic Pacts League", xpMultiplier: 8 } } }), { name: "Demonic Pacts League", xpMultiplier: 8, points: 0 });
+  assert.equal(leagueInfo({ player: { league: { xpMultiplier: 1e6 } } }).xpMultiplier, 1);
+  assert.equal(leagueInfo({ player: { league: {} } }).name, "League");
+});
 
 test("level hours: sums each band at its own rate and names the methods", async () => {
   const { levelHours, hoursRangeText, xpForLevel } = await import("../web/recommender.js");

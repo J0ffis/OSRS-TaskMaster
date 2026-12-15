@@ -227,9 +227,11 @@ export const xpForLevel = (lvl) => XP[Math.max(1, Math.min(99, lvl))];
  * { low, high, methods } in hours (low = at the top of each band's range), or null when the skill
  * has no rates or `xp` is below its first band.
  */
-export function levelHours(skill, xp, targetXp) {
+export function levelHours(skill, xp, targetXp, multiplier = 1) {
   const bands = XP_RATES[skill];
   if (!bands || !(targetXp > xp) || xp < xpForLevel(bands[0][0])) return null;
+  // A league's XP multiplier (see leagueInfo) makes every XP drop that many times bigger.
+  const mult = multiplier > 1 ? multiplier : 1;
   let low = 0, high = 0;
   const methods = [];
   bands.forEach(([from, slow, fast, method], i) => {
@@ -237,8 +239,8 @@ export function levelHours(skill, xp, targetXp) {
     const end = i + 1 < bands.length ? xpForLevel(bands[i + 1][0]) : Infinity;
     const gained = Math.min(targetXp, end) - Math.max(xp, start);
     if (gained <= 0) return;
-    low += gained / fast;
-    high += gained / slow;
+    low += gained / fast / mult;
+    high += gained / slow / mult;
     if (!methods.includes(method)) methods.push(method);
   });
   return { low, high, methods };
@@ -253,13 +255,15 @@ export function hoursRangeText({ low, high }) {
 }
 
 /** What a level card adds from levelHours: { hours, detail, why }, or null. */
-function levelTime(skill, xp, targetXp) {
-  const t = levelHours(skill, xp, targetXp);
+function levelTime(skill, xp, targetXp, snap) {
+  const mult = leagueInfo(snap)?.xpMultiplier ?? 1;
+  const t = levelHours(skill, xp, targetXp, mult);
   if (!t) return null;
   return {
     hours: t,
     detail: ` ${cap(hoursRangeText(t))}.`,
-    why: `Time based on ${t.methods.join(", then ")}, at the OSRS Wiki training guide's rates`,
+    why: `Time based on ${t.methods.join(", then ")}, at the OSRS Wiki training guide's rates`
+      + (mult > 1 ? `, divided by your league's ${mult}x XP multiplier` : ""),
   };
 }
 
@@ -351,7 +355,7 @@ function levelCandidates(snap, a) {
       if (!target) continue;
       const prev = [...XP_MILESTONES].reverse().find((m) => m <= xp) ?? xpForLevel(99);
       const allMaxed = levels.every((l) => l >= 99);
-      const time = levelTime(skill, xp, target);
+      const time = levelTime(skill, xp, target, snap);
       out.push({
         id: `xp:${skill}:${target}`,
         category: "levels",
@@ -384,7 +388,7 @@ function levelCandidates(snap, a) {
     if (cur < avg - 10) why.push(`${cap(skill)} is well below your average level (${Math.round(avg)})`);
     if (target === 99) why.push("A skillcape is waiting at the end of this one");
     const base = 30 + (blocks.length ? 25 : 0) + Math.max(0, avg - cur) * 0.8 + (target === 99 && progress > 0.6 ? 20 : 0);
-    const time = levelTime(skill, xp, xpForLevel(target));
+    const time = levelTime(skill, xp, xpForLevel(target), snap);
     // The time sets the tier when the skill has rates (1M Prayer XP is quicker than 1M Agility XP);
     // otherwise the XP gap does.
     const effort = time ? hoursToEffort((time.hours.low + time.hours.high) / 2) : xpGapEffort(xpGap);
@@ -1300,6 +1304,43 @@ export function showcasePicks(snap, saved) {
   return out;
 }
 
+// ---- League trophy badges ------------------------------------------------------------------
+
+/** The trophy tiers a league gives, lowest first (the same names the game's trophies use). */
+export const LEAGUE_TIERS = ["bronze", "iron", "steel", "mithril", "adamant", "rune", "dragon"];
+
+/**
+ * The league trophies this profile has, as { league, tier, tierIndex } rows (the highest tier per
+ * league, in the order the plugin sent them). The plugin reads them from the game's League
+ * Trophies screen, which only shows the trophies the account owns, so none can be claimed by hand.
+ * Anything that isn't a league name and a known tier is dropped.
+ */
+export function leagueTrophies(snap) {
+  const rows = Array.isArray(snap?.leagueTrophies) ? snap.leagueTrophies : [];
+  const best = new Map();
+  for (const r of rows) {
+    const tierIndex = LEAGUE_TIERS.indexOf(r?.tier);
+    const league = typeof r?.league === "string" ? r.league.trim().slice(0, 40) : "";
+    if (league && tierIndex >= 0) best.set(league, Math.max(best.get(league) ?? -1, tierIndex));
+  }
+  return [...best].map(([league, tierIndex]) => ({ league, tier: LEAGUE_TIERS[tierIndex], tierIndex }));
+}
+
+/**
+ * The league badges the player chose to show, resolved against this profile: only leagues it has a
+ * trophy for. Nothing is shown unless chosen (unlike the combat and collection log tier badges).
+ */
+export function leagueBadgePicks(snap, chosen) {
+  const want = new Set(leagueBadgesToShare(chosen));
+  return leagueTrophies(snap).filter((t) => want.has(t.league));
+}
+
+/** The chosen league names as they are saved and shared: plain, unique, at most 20. */
+export function leagueBadgesToShare(chosen) {
+  if (!Array.isArray(chosen)) return [];
+  return [...new Set(chosen.filter((n) => typeof n === "string" && n.trim()).map((n) => n.trim().slice(0, 40)))].slice(0, 20);
+}
+
 /** The longest showcase name that is shared (sync/src/index.js cleans to the same length). */
 export const SHOWCASE_NAME_MAX = 80;
 
@@ -2187,6 +2228,19 @@ export function profileIssues(snap, now = Date.now()) {
 }
 
 /**
+ * The league this profile was taken in, from the plugin ({ name, xpMultiplier }), or null for a
+ * normal account. xpMultiplier is what the player set in the plugin (a whole number 1 to 100; 1
+ * means none or not set): TaskMaster can't read it from the game, and it changes with relics.
+ */
+export function leagueInfo(snap) {
+  const l = snap?.player?.league;
+  if (!l || typeof l !== "object") return null;
+  const m = Math.floor(Number(l.xpMultiplier));
+  const pts = Math.floor(Number(l.points));
+  return { name: typeof l.name === "string" ? l.name : "League", xpMultiplier: m >= 1 && m <= 100 ? m : 1, points: pts > 0 ? pts : 0 };
+}
+
+/**
  * The account type from the profile ("Hardcore Group Ironman" etc.) as flags. Unknown or missing
  * types count as a normal account.
  */
@@ -2728,7 +2782,7 @@ export function planRoute(snap, goals = []) {
           ? `Covered by the XP from ${names} earlier on this route.`
           : `${exactXp(bonus)} XP of this comes from ${names} earlier on this route.`;
       }
-      n.hours = levelHours(n.skill, from, n.targetXp);
+      n.hours = levelHours(n.skill, from, n.targetXp, leagueInfo(snap)?.xpMultiplier ?? 1);
       n.cost = n.hours ? (n.hours.low + n.hours.high) / 2 : PLAN_ORDER_COST.levelUnknown * Math.max(1, levelOf(n.targetXp) - levelOf(from));
     });
   }

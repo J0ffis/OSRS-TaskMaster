@@ -3,7 +3,7 @@
 import { store } from "../storage.js";
 import { SYNC_API, UPLOAD_LIVE } from "../config.js";
 import { cleanServerText } from "../server-text.js";
-import { applyManual, showcaseToShare } from "../recommender.js";
+import { applyManual, leagueBadgesToShare, showcaseToShare } from "../recommender.js";
 import { addressFor } from "../address.js";
 import { applyFocus, keepUpload, saveGoals, unchangedUpload, withoutWealth } from "./publish.js";
 import { SAMPLE, sampleAccount, state, storeName } from "./state.js";
@@ -12,6 +12,7 @@ import { loadMarks } from "./marks.js";
 import { loadHidden } from "./hidden.js";
 import { loadRoute } from "./route.js";
 import { loadShowcase, showcaseKey } from "./showcase.js";
+import { leagueBadgeKey, loadLeagueBadges } from "./league.js";
 import { refreshKnown } from "./import.js";
 import { loadSharedView, renderAll } from "./summary.js";
 import { $ } from "./dom.js";
@@ -39,7 +40,7 @@ export const local = {
   },
   has: (name) => store.get(`tm.profile:${keyOf(name)}`) !== null,
   forget(name) {
-    for (const k of ["profile", "goals", "marks", "hidden", "history", "seen", "prev", "route", "showcase", "source"]) store.remove(`tm.${k}:${keyOf(name)}`);
+    for (const k of ["profile", "goals", "marks", "hidden", "history", "seen", "prev", "route", "showcase", "leagueBadges", "source"]) store.remove(`tm.${k}:${keyOf(name)}`);
     store.set("tm.profileNames", JSON.stringify(local.names().filter((n) => keyOf(n) !== keyOf(name))));
   },
   goals: (name) => store.json(`tm.goals:${keyOf(name)}`, []),
@@ -140,6 +141,7 @@ export async function load(name, opts = {}) {
     state.hidden = loadHidden(key);
     state.route = loadRoute(key);
     state.showcase = loadShowcase(key);
+    state.leagueBadges = loadLeagueBadges(key);
   } catch (e) {
     if (location.protocol === "file:") return showError("Open the site through a web server, not as a file: run .\\scripts\\Start-LocalServer.ps1, then open http://127.0.0.1:8787/.");
     // A name lookup that can't reach the upload service reads like "not found": pasting still works.
@@ -171,6 +173,14 @@ export async function load(name, opts = {}) {
     if (Object.keys(kept).length) {
       state.showcase = kept;
       store.set(showcaseKey(storeName(name)), JSON.stringify(kept));
+    }
+  }
+  // Same for the league badges the owner chose.
+  if (source.kind === "sync" && source.edit && !state.leagueBadges.length) {
+    const kept = leagueBadgesToShare((await loadSharedView(source.id))?.leagueBadges);
+    if (kept.length) {
+      state.leagueBadges = kept;
+      store.set(leagueBadgeKey(storeName(name)), JSON.stringify(kept));
     }
   }
   // Visitors see the owner's pinned route (planned here from the owner's goals), never their own.

@@ -101,6 +101,9 @@ public class SnapshotCollector
 	@Inject
 	private ProgressStore store;
 
+	@Inject
+	private TaskMasterConfig config;
+
 	/** Cached CA task definitions; read from the game cache once per session. */
 	private List<Map<String, Object>> caTaskDefs;
 
@@ -282,6 +285,12 @@ public class SnapshotCollector
 		p.put("combatLevel", lp == null ? 0 : lp.getCombatLevel());
 		int type = client.getVarbitValue(VarbitID.IRONMAN);
 		p.put("accountType", type >= 0 && type < ACCOUNT_TYPES.length ? ACCOUNT_TYPES[type] : "Unknown");
+		// A league account (its own world and its own RuneLite profile): the website adjusts XP times by its multiplier.
+		Map<String, Object> league = LeagueInfo.forProfile(client, config.leagueXpMultiplier(), client.getVarpValue(VarPlayerID.LEAGUE_POINTS_COMPLETED));
+		if (league != null)
+		{
+			p.put("league", league);
+		}
 		// No world: the website doesn't use it, and share links and public profiles would show where you are.
 		return p;
 	}

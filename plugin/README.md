@@ -26,6 +26,7 @@ uploaded.
 | Combat achievements | Points, reward tiers and completed tasks |
 | Collection log | Totals, the page layout from the game cache, and obtained items when you click Search |
 | Pets | The collection log's "All Pets" page |
+| League trophies | The League Trophies screen in your player-owned house (the League Hall), read when you open it: the game only shows the trophies your account owns |
 | Kill counts | The game's kill-count chat messages (bosses, raids, Wintertodt and the like), and the kill count shown at the top of a boss's collection log page when you open it |
 
 **Never read:** your inventory, equipment or anything about your wealth. Your bank is read only if you
@@ -106,6 +107,12 @@ browser, with your goals.
   website, the server can see your IP address while uploading; if you'd rather it didn't, keep
   using copy and paste, which never sends anything.
 
+## Leagues
+
+A league is a separate account, and RuneLite keeps a separate profile for it, so a league uploads to **its own link** and never replaces your main profile. A league profile is never listed publicly (it would clash with your main account's name), and it is saved as `<name> league.json`. Set **League XP multiplier** in the settings to your league's multiplier (the game doesn't expose it) and the website shortens its training times to match.
+
+Trophies from past leagues appear on your **main** profile once you have opened the League Trophies screen in your house. They are never shown by default: on the website you switch on the badge for each league you want next to your name.
+
 ## Settings
 
 - **Keep profile up to date**: refresh your profile on login and when your progress changes.
@@ -114,6 +121,7 @@ browser, with your goals.
   your goals. Finishing a **Slayer task** works without it: "Abyssal demons task completed!"
   rises in red, and the chat box says *TaskMaster: Slayer task completed: 150 Abyssal demons
   (25 in a row)*. Wilderness tasks from Krystilia count too.
+- **League XP multiplier**: your league's XP multiplier, used on a league account only (see *Leagues*).
 - **Automatic upload**, **Include certain bank data within uploads**, **Show my profile publicly**:
   see above. All off by default, in a section that stays closed until Automatic upload is live.
 

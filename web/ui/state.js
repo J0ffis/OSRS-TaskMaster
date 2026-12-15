@@ -58,5 +58,6 @@ export const state = {
   // Where the open profile came from: sample | local (pasted) | sync (uploaded)
   source: null,
   showcase: {}, // what the player chose to show off: { item, boss, quest, skill } (each optional)
-  showcaseTab: "item", // the slot open in the showcase picker
+  showcaseTab: null, // the slot open in the showcase dialog, or null for the slot list
+  leagueBadges: [], // league names whose trophy badge the player chose to show (none by default)
 };
