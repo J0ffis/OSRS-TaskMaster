@@ -80,14 +80,7 @@ class RouteSection extends JPanel
 			setVisible(false);
 			return;
 		}
-		List<Picks.Step> open = new ArrayList<>();
-		for (Picks.Step s : r.steps())
-		{
-			if (!live.isDone(s))
-			{
-				open.add(s);
-			}
-		}
+		List<Picks.Step> open = openSteps(r, live);
 		int doneSince = r.steps().size() - open.size();
 		count.setText((r.done + doneSince) + " of " + r.total + " done");
 		if (open.isEmpty())
@@ -110,6 +103,20 @@ class RouteSection extends JPanel
 		setVisible(true);
 		list.revalidate();
 		list.repaint();
+	}
+
+	/** The route's steps still to do, in order: skips any the plugin's own profile shows done. */
+	static List<Picks.Step> openSteps(Picks.Route r, LiveProgress live)
+	{
+		List<Picks.Step> open = new ArrayList<>();
+		for (Picks.Step s : r.steps())
+		{
+			if (!live.isDone(s))
+			{
+				open.add(s);
+			}
+		}
+		return open;
 	}
 
 	/** The sub-line under a route step: its time, which goals it's for, anything else it needs. */

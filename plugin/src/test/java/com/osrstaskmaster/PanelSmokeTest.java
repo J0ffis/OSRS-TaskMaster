@@ -38,6 +38,7 @@ public class PanelSmokeTest
 			@Override public void deleteUploaded() { calls.add("delete"); }
 			@Override public void resetLinks() { calls.add("reset"); }
 			@Override public void syncPicks() { calls.add("sync"); }
+			@Override public void routeChanged(Picks picks, LiveProgress live) { }
 			@Override public void openPick(String id) { calls.add("pick " + id); }
 			@Override public void makeGoal(Picks.Pick p) { calls.add("goal " + p.id); }
 		});

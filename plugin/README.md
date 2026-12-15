@@ -69,6 +69,8 @@ browser, with your goals.
   next 4 steps in order (the first marked **Next**), how many are done, and what each step is for.
   Steps you finish in game (a level reached, a quest done) drop off at once; click a step to open
   the route on the website, where you change or unpin it.
+  Turn on **Show route on screen** in the plugin settings (off by default) to also see the next
+  steps (1 to 6, **Route steps on screen**) in a box on the game screen. Alt-drag it to move it.
 - **Completed!** When you finish one of your goals, or a suggestion or route step from the
   panel, "85 Slayer completed!" rises above your character and the chat box says
   *TaskMaster: Goal completed: 85 Slayer* (or *Suggestion completed*). Only things you finish

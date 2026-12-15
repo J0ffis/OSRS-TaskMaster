@@ -48,6 +48,24 @@ public class PicksTest
 	}
 
 	@Test
+	public void routeOverlayShowsTheNextStepsFirstAndClipsLongTitles()
+	{
+		String json = "{\"picks\": {\"tiers\": {}, \"route\": {\"done\": 0, \"total\": 3, \"left\": 3, \"steps\": ["
+			+ "{\"key\": \"quest:A\", \"title\": \"Do A\"},"
+			+ "{\"key\": \"quest:B\", \"title\": \"Complete a quest with a very long name that will not fit\"},"
+			+ "{\"key\": \"quest:C\", \"title\": \"Do C\", \"goal\": true}]}}}";
+		Picks.Route route = new Gson().fromJson(json, Picks.Reply.class).picks.route;
+		java.util.List<RouteOverlay.Line> lines = RouteOverlay.lines(RouteSection.openSteps(route, LiveProgress.NONE), 2);
+		assertEquals(2, lines.size());
+		assertEquals("Do A", lines.get(0).text);
+		assertEquals(true, lines.get(0).next);
+		assertEquals(false, lines.get(1).next);
+		assertEquals(true, lines.get(1).text.endsWith("..."));
+		assertEquals(true, lines.get(1).text.length() <= 36);
+		assertEquals(3, RouteOverlay.lines(RouteSection.openSteps(route, LiveProgress.NONE), 6).size());
+	}
+
+	@Test
 	public void readsTheTimeEstimateForFastestLogsFirst()
 	{
 		// With "Fastest logs first" on, log and pet picks carry a rough time; others don't.
