@@ -79,7 +79,7 @@ also carry `route` (its next 30 steps with titles, times, which goals they're fo
 needs, plus steps done and total) for the panel, and `view.route` (the goal ids and step keys)
 so visitors of a share link see the same route, planned in their browser from the owner's goals.
 
-Limits: profiles up to 1.5 MB, 200 goals, 15 picks per tier (fields trimmed to what the panel shows, plus each pick's goal up to 1.5 KB), a route of up to 30 steps, picks 160 KB in all, uploads at most every 30 seconds per key (a sooner one gets `429` with `Retry-After`, and the plugin sends it again then), name lookups, deletes and link resets at most 20 a minute each per IP address (`429` with `Retry-After` after that; counted by Cloudflare's rate limiting binding, `[[ratelimits]]` in `wrangler.toml`, and the address isn't stored), browsers
+Limits: profiles up to 1.5 MB, 200 goals, 15 picks per tier (fields trimmed to what the panel shows, plus each pick's goal up to 1.5 KB), a route of up to 30 steps, picks 160 KB in all, uploads at most every 30 seconds per key (a sooner one gets `429` with `Retry-After`, and the plugin sends it again then), uploads at most 60 a minute per IP address, name lookups, deletes and link resets at most 20 a minute each per IP address (`429` with `Retry-After` after that; counted by Cloudflare's rate limiting binding, `[[ratelimits]]` in `wrangler.toml`, and the address isn't stored), browsers
 only from the sites in `ALLOWED_ORIGINS`, and no wealth data. `wrangler.toml` lists only the live
 website, since that's what gets deployed. `npm run dev` and `Local-TaskMaster Testing.bat` add the local
 test sites with `--var` (`test/config.test.mjs` checks both).
@@ -225,8 +225,10 @@ websites in `ALLOWED_ORIGINS` in `wrangler.toml`.
 Redeploy with `npm run deploy` whenever `src/index.js` changes. Free-tier limits (requests and
 database reads/writes per day) are visible in the Cloudflare dashboard.
 
-The service limits name lookups, deletes and link resets itself (`[[ratelimits]]` in
-`wrangler.toml`). A dashboard rate-limiting rule (**Security → WAF**) can't help here: those
+The service limits uploads (60 a minute per address), name lookups, deletes and link resets itself
+(two `[[ratelimits]]` blocks in `wrangler.toml`). A database that refuses answers `503` with
+`Retry-After`; the plugin then waits with a growing delay and tells the player in the chat that
+the upload is queued. A dashboard rate-limiting rule (**Security → WAF**) can't help here: those
 rules belong to a domain of your own, and a `workers.dev` address is in Cloudflare's (the service
 now runs on `sync.taskmasterhq.app`, so a WAF rule is possible if it's ever needed). The rate
 limiting binding was accepted on the Free plan. If `npm run deploy` ever refuses

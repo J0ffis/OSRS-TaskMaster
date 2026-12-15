@@ -67,7 +67,7 @@ there**; **Delete my uploaded data** in the RuneLite panel removes it again.
    right-hand sidebar (a small gold square with bars) and click **Open website**, which opens
    **https://tasks.taskmasterhq.app/**. There's nothing to set up in RuneLite's settings, and the
    browser doesn't open until you click it.
-4. Just play. Your progress uploads by itself, at most every 5 minutes as it changes and once more
+4. Just play. Your progress uploads by itself, at most every 10 minutes as it changes and once more
    when you log out or hop worlds, and the website picks it up when you switch back to it.
    **Your next grinds** in the panel fills in once you've opened the website; click **Sync** there
    to update it.

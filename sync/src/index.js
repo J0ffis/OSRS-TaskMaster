@@ -64,6 +64,11 @@ export default {
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status, cors);
       console.error("unhandled", e?.stack ?? e); // no request details: they could include IPs
+      // The database refusing (its daily allowance used up, or overloaded) is "busy, try later",
+      // not a bug: the plugin waits and tells the player their upload is queued.
+      if (/D1_|D1 DB|storage operation|Network connection lost/i.test(String(e?.message ?? e))) {
+        return json({ error: "The service is busy. Try again shortly." }, 503, { ...cors, "Retry-After": "120" });
+      }
       return json({ error: "Server error" }, 500, cors);
     }
   },
@@ -86,7 +91,14 @@ async function route(request, env) {
     return json({ error: "Too many requests from here. Try again in a minute." }, 429, { "Retry-After": "60" });
   }
 
-  if (path === "/v1/profile" && m === "PUT") return upload(request, env);
+  if (path === "/v1/profile" && m === "PUT") {
+    // Before the body is read or the database touched: a script making up upload keys costs
+    // almost nothing to refuse, and a real player (one upload every few minutes) never gets here.
+    if (await tooMany(request, env, "upload", env.UPLOAD_LIMITS)) {
+      return json({ error: "Too many uploads from here. Try again in a minute." }, 429, { "Retry-After": "60" });
+    }
+    return upload(request, env);
+  }
   if (path === "/v1/profile" && m === "DELETE") return remove(request, env);
   if (path === "/v1/profile/rotate" && m === "POST") return rotate(request, env);
   let p;
@@ -110,11 +122,11 @@ async function route(request, env) {
  * key, and every other call needs an id or token nobody can guess. Without the binding (a plan
  * that doesn't offer it) nothing is limited, and a limiter that fails lets the request through.
  */
-async function tooMany(request, env, kind) {
-  if (typeof env.LIMITS?.limit !== "function") return false;
+async function tooMany(request, env, kind, limiter = env.LIMITS) {
+  if (typeof limiter?.limit !== "function") return false;
   const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
   try {
-    return !(await env.LIMITS.limit({ key: `${kind}:${ip}` })).success;
+    return !(await limiter.limit({ key: `${kind}:${ip}` })).success;
   } catch {
     return false;
   }
@@ -150,7 +162,7 @@ async function upload(request, env) {
   const nameKey = normName(name);
   const now = Date.now();
 
-  const existing = await env.DB.prepare("SELECT updated_at FROM profiles WHERE id = ?").bind(id).first();
+  const existing = await env.DB.prepare("SELECT updated_at, picks_at FROM profiles WHERE id = ?").bind(id).first();
   // Too soon: refused, not quietly dropped, so the plugin sends it again when Retry-After says.
   // (A dropped one used to leave an older profile here while the plugin said "Uploaded", and a
   // "Show my profile publicly" switched on right after another upload never took effect.)
@@ -191,7 +203,9 @@ async function upload(request, env) {
   ).bind(id, editHash, accountTag, name, nameKey, isPublic ? 1 : 0, profileJson, now, now, now - MIN_UPLOAD_GAP_MS).run();
   if ((written.meta?.changes ?? 0) === 0) return tooSoon(Math.ceil(MIN_UPLOAD_GAP_MS / 1000));
 
-  return json({ ok: true, id, public: isPublic, note: publicNote }, 200);
+  // picksAt: when the website last saved its suggestions, so the plugin asks for them only if that
+  // changed (one request fewer per upload).
+  return json({ ok: true, id, public: isPublic, note: publicNote, picksAt: existing?.picks_at ?? 0 }, 200);
 }
 
 function tooSoon(wait) {

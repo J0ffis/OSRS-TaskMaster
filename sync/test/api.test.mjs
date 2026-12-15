@@ -32,6 +32,7 @@ test("upload, then read by id", async () => {
   const up = await api("PUT", "/v1/profile", { key, body: { profile: profile(name), public: false } });
   assert.equal(up.status, 200);
   assert.equal(up.data.id, id, "server and client derive the same id");
+  assert.equal(up.data.picksAt, 0, "the reply says when the website last saved suggestions (never), so the plugin can skip asking");
   const got = await api("GET", `/v1/profile/${id}`);
   assert.equal(got.status, 200);
   assert.equal(got.data.profile.player.name, name);
@@ -518,4 +519,13 @@ test("rate limit: name lookups past 20 a minute get 429 with Retry-After; calls 
   assert.equal(r.headers.get("Retry-After"), "60");
   assert.match(r.data.error, /Try again in a minute/);
   assert.equal((await api("GET", "/v1/profile/AAAAAAAAAAAAAAAAAAAAAA")).status, 404, "reading by id isn't limited");
+});
+
+test("rate limit: uploads past 60 a minute from one address get 429 with Retry-After, before any key is checked", async () => {
+  // Earlier tests have already used part of this minute's allowance, so it runs out within 61 more.
+  let r;
+  for (let i = 0; i < 61 && r?.status !== 429; i++) r = await api("PUT", "/v1/profile", { body: { profile: profile("x") } });
+  assert.equal(r.status, 429, "refused within 61 uploads");
+  assert.equal(r.headers.get("Retry-After"), "60");
+  assert.match(r.data.error, /Too many uploads/);
 });

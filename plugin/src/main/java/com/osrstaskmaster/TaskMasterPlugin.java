@@ -133,6 +133,7 @@ public class TaskMasterPlugin extends Plugin
 			@Override public void deleteUploaded() { clientThread.invokeLater(accountActions::deleteUploadedData); }
 			@Override public void resetLinks() { clientThread.invokeLater(accountActions::resetLinks); }
 			@Override public void syncPicks() { clientThread.invokeLater(upload::syncPicks); }
+			@Override public boolean manualSync() { return settings.manualSyncAllowed(); }
 			@Override public void routeChanged(Picks picks, LiveProgress live) { routeOverlay.update(picks, live); }
 			@Override public void openPick(String pickId) { clientThread.invokeLater(() -> accountActions.openWebsiteOn(pickId)); }
 			@Override public void makeGoal(Picks.Pick pick) { clientThread.invokeLater(() -> accountActions.makeGoal(pick)); }

@@ -41,16 +41,17 @@ public interface TaskMasterConfig extends Config
 		return true;
 	}
 
-	@Range(min = 1, max = 60)
+	@Range(min = 5, max = 60)
 	@ConfigItem(
 		keyName = "minMinutesBetweenSyncs",
 		name = "Min minutes between updates",
-		description = "Updates happen at most this often.",
+		description = "Updates happen at most this often.<br>"
+			+ "Longer means less load on the upload service.",
 		position = 3
 	)
 	default int minMinutesBetweenSyncs()
 	{
-		return 5;
+		return 10;
 	}
 
 	// Goal and suggestion alerts need the website's list, so they work with Automatic upload (or
@@ -93,6 +94,19 @@ public interface TaskMasterConfig extends Config
 	default boolean routeOverlay()
 	{
 		return false;
+	}
+
+	@ConfigItem(
+		keyName = "uploadChat",
+		name = "Chat message when upload is queued",
+		description = "Chat message when the upload service is busy and<br>"
+			+ "your upload is queued, and when it goes through.<br>"
+			+ "Needs Automatic upload.",
+		position = 8
+	)
+	default boolean uploadChat()
+	{
+		return true;
 	}
 
 	@Range(min = 1, max = 6)

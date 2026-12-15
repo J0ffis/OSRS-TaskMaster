@@ -359,6 +359,15 @@ final class UploadFakes
 	static final class Settings extends UploadSettings
 	{
 		volatile boolean auto = true;
+		/** Developer mode: the Sync button exists. */
+		volatile boolean manualSync = true;
+
+		@Override
+		boolean manualSyncAllowed()
+		{
+			return manualSync;
+		}
+
 		volatile String server = "http://upload.test";
 		volatile boolean endedTestUpload;
 		volatile boolean switchedOff;
@@ -506,6 +515,13 @@ final class UploadFakes
 		final List<JsonObject> applied = Collections.synchronizedList(new ArrayList<>());
 		volatile int watched;
 		volatile int forgotten;
+		final List<String> notices = Collections.synchronizedList(new ArrayList<>());
+
+		@Override
+		void uploadNotice(String text)
+		{
+			notices.add(text);
+		}
 
 		@Override
 		void applyProfile(JsonObject profile)

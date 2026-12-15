@@ -26,6 +26,17 @@ namespace_id = "1001"
 limit = 20
 period = 60
 
+# A second limiter for uploads (PUT /v1/profile): up to 60 a minute per IP address. A player
+# uploads about once every 10 minutes, so this only stops a script that makes up upload keys to
+# fill the database or use up the free daily allowance. Same rules as above (no binding: no limit).
+[[ratelimits]]
+name = "UPLOAD_LIMITS"
+namespace_id = "1002"
+
+[ratelimits.simple]
+limit = 60
+period = 60
+
 # Created with: npx wrangler d1 create taskmaster  (paste the id it prints below before deploying)
 [[d1_databases]]
 binding = "DB"

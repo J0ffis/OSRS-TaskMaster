@@ -243,6 +243,15 @@ class CompletionAlerts
 		}
 	}
 
+	/** The upload service is busy (or back): a chat line, if the player wants them. Client thread. */
+	void uploadNotice(String text)
+	{
+		if (config.uploadChat())
+		{
+			chatLine(text);
+		}
+	}
+
 	/** One of this plugin's own chat lines (tags removed): never read as game progress. */
 	static boolean isOwnChatLine(String message)
 	{

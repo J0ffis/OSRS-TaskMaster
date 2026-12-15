@@ -22,6 +22,12 @@ final class UploadWire
 	}
 
 	/** Seconds to wait from a reply's Retry-After header: 1 to 120, 30 when it's missing or odd. */
+	/**
+	 * A 429 asking for this many seconds or fewer is the service's own "uploads 30 s apart" (retry
+	 * then); a longer one, or none, means the service is busy (back off).
+	 */
+	static final int TOO_SOON_MAX_SECONDS = 30;
+
 	static int retryAfterSeconds(String header)
 	{
 		try

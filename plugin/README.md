@@ -55,11 +55,11 @@ browser, with your goals.
   right-click it and choose **Make it a goal** to add it to your goals (the row then says
   "Goal ✓", and the website shows it next time it loads).
   **Refresh** shows different suggestions from the same tier (5 at a time, up to 15).
-  **Sync** uploads your progress now and fetches the website's latest list; anything you've
+  **Sync** (test builds only, not the released plugin) uploads your progress now and fetches the website's latest list; anything you've
   finished in game drops off straight away ("Get any missing …" rows once you log one of them).
   Bars and counts on log, combat achievement, level and goal rows follow your progress too.
   The list itself is made by the website, so opening the website gives you a fresh one; the
-  panel picks it up within 5 minutes.
+  panel picks it up within 10 minutes.
   With **Fastest logs first** switched on on the website, collection log and pet rows come
   quickest first and show a rough time ("Collection log · ~12 h", from the wiki's drop and kill
   rates, or "~12 h (guess)" where the wiki has no figure to work from); Refresh steps on to the next
