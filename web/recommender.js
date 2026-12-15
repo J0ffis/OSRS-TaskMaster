@@ -67,6 +67,19 @@ export function leagueRules(snap) {
   return { regions: r.regions ?? null, always: r.always ?? [], limit: r.limit ?? null, note: r.note ?? "" };
 }
 
+/** The leagues the page has region rules for (not the catch-all). */
+export const leagueRuleNames = () => Object.keys(REGION_DATA.leagues).filter((n) => n !== "default");
+
+/**
+ * A league profile played under another league's rules (a copy): for the sample account, so it can be tried
+ * under any league's rules or none ("Custom league": every region, no always-open ones, no limit).
+ */
+export function withLeagueRules(snap, name) {
+  const l = snap?.player?.league;
+  if (!l || typeof l !== "object" || !name) return snap;
+  return { ...snap, player: { ...snap.player, league: { ...l, name } } };
+}
+
 /**
  * The profile with the regions picked on the page (a copy, like withLeagueMultiplier). `null` or a
  * non-league profile: unchanged, and nothing is restricted.

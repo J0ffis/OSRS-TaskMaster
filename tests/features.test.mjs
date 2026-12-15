@@ -1090,3 +1090,19 @@ test("league regions: the route names goals a region keeps you from finishing", 
   mystery.player.league.name = "Some Future League";
   assert.deepEqual(R.planRoute(mystery, [{ id: "h", type: "quest", quest: "Haunted Mine" }]).blocked, [], "unknown rules and no picks: nothing blocked");
 });
+
+test("league regions: the sample can play under any league's rules, or none", async () => {
+  const R = await import("../web/recommender.js");
+  loadDropRates();
+  const lg = sampleAccount("league");
+  assert.deepEqual(R.leagueRuleNames().sort(), ["Demonic Pacts League", "Raging Echoes League", "Trailblazer Reloaded League"]);
+  const re = R.withLeagueRules(lg, "Raging Echoes League");
+  assert.notEqual(re, lg);
+  assert.equal(lg.player.league.name, "Demonic Pacts League", "the original is untouched");
+  assert.ok(R.leagueRegionList(re).includes("Misthalin"), "Raging Echoes has Misthalin");
+  assert.ok(R.leagueRegions(re).open.has("Misthalin"), "and starts in it");
+  const custom = R.withLeagueRegions(R.withLeagueRules(lg, "Custom league"), ["Misthalin", "Varlamore"]);
+  assert.deepEqual(R.leagueRegionList(custom).length, 11, "a custom league has every region");
+  assert.deepEqual([...R.leagueRegions(custom).open].sort(), ["Misthalin", "Varlamore"]);
+  assert.equal(R.withLeagueRules(sampleAccount("main"), "Raging Echoes League").player.league, undefined, "a normal account has no league");
+});

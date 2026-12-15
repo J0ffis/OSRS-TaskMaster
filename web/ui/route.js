@@ -2,10 +2,10 @@
 
 import { regionChipsHTML, regionLimitText, toggleRegion } from "./league.js";
 import {
-  goalProgress, hoursRangeText, accountKind, goalTitle, planRoute, isGeneralCa, shopNote, leagueInfo,
+  goalProgress, hoursRangeText, accountKind, goalTitle, planRoute, isGeneralCa, shopNote, leagueInfo, leagueRegionList,
 } from "../recommender.js";
 import { store } from "../storage.js";
-import { state, storeName } from "./state.js";
+import { SAMPLE, state, storeName } from "./state.js";
 import { $, cap, esc } from "./dom.js";
 import { wikiPage } from "./cards.js";
 import { isReadOnly, keyOf } from "./data.js";
@@ -70,10 +70,19 @@ function planTimeText(plan) {
   return [time, untimed].filter(Boolean).join("; ");
 }
 
+/** "Unlock X" buttons for the regions this league has, and a note for the ones it doesn't (you can't unlock those). */
+function unlockHTML(regions) {
+  const has = leagueRegionList(state.snap);
+  const can = regions.filter((r) => has.includes(r));
+  const cant = regions.filter((r) => !has.includes(r));
+  return [...can.map((r) => `<button type="button" class="link small" data-region="${esc(r)}">Unlock ${esc(r)}</button>`),
+    ...cant.map((r) => `<span class="muted">${esc(r)} isn't in this league${state.name === SAMPLE ? " (change the sample's league rules on the page)" : ""}</span>`)].join(" ");
+}
+
 /** The notes under a plan: what it couldn't plan, and where the times come from. */
 function planNotes(plan) {
   return `
-    ${plan.blocked?.length ? `<p class="plannote"><b>Can't be finished with your regions:</b> ${plan.blocked.map((b) => `${esc(b.title)} (needs ${esc(b.regions.join(b.either ? " or " : ", "))}${isReadOnly() ? "" : `: ${b.regions.map((r) => `<button type="button" class="link small" data-region="${esc(r)}">Unlock ${esc(r)}</button>`).join(" ")}`})`).join("; ")}.</p>` : ""}
+    ${plan.blocked?.length ? `<p class="plannote"><b>Can't be finished with your regions:</b> ${plan.blocked.map((b) => `${esc(b.title)} (needs ${esc(b.regions.join(b.either ? " or " : ", "))}${isReadOnly() ? "" : `: ${unlockHTML(b.regions)}`})`).join("; ")}.</p>` : ""}
     ${plan.unchecked?.length ? `<p class="plannote">Not in this profile, so not planned (if you haven't done them, copy a fresh profile from the plugin): ${esc(plan.unchecked.join(", "))}.</p>` : ""}
     ${plan.unknown.length ? `<p class="plannote">Not in our requirement tables, so their own requirements aren't included (check the wiki): ${esc(plan.unknown.join(", "))}.</p>` : ""}
     ${plan.unordered?.length ? `<p class="plannote">Left out because our requirement tables have them waiting for each other, so they can't be put in order (check the wiki): ${esc(plan.unordered.join(", "))}.</p>` : ""}

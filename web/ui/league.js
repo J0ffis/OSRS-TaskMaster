@@ -4,11 +4,11 @@
 
 import { store } from "../storage.js";
 import {
-  applyManual, leagueBadgePicks, leagueBadgesToShare, leagueInfo, leagueRegionList, leagueRegions, leagueRules, leagueTrophies,
+  applyManual, leagueBadgePicks, leagueRuleNames, withLeagueRules, leagueBadgesToShare, leagueInfo, leagueRegionList, leagueRegions, leagueRules, leagueTrophies,
   LEAGUE_XP_CHOICES, regionHiddenContent, withLeagueMultiplier, withLeagueRegions,
 } from "../recommender.js";
 import { isReadOnly, keyOf } from "./data.js";
-import { state, storeName } from "./state.js";
+import { SAMPLE, state, storeName } from "./state.js";
 import { renderAll, renderSummary } from "./summary.js";
 import { renderShowcasePicker } from "./showcase.js";
 import { $, cap, esc } from "./dom.js";
@@ -29,7 +29,8 @@ export function loadLeagueBadges(name) {
 export const leagueXpKey = (name) => `tm.leagueXp:${keyOf(name)}`;
 /** The profile as the page works with it: hand marks, then the league choices (XP multiplier, regions). */
 export function rebuildSnap() {
-  state.snap = withLeagueRegions(withLeagueMultiplier(applyManual(state.raw, state.marks), state.leagueXp), state.leagueRegions);
+  const played = state.name === SAMPLE ? withLeagueRules(state.raw, state.sampleLeague) : state.raw;
+  state.snap = withLeagueRegions(withLeagueMultiplier(applyManual(played, state.marks), state.leagueXp), state.leagueRegions);
 }
 
 // The regions picked for a league profile (this browser only): null until picked, so nothing is hidden
@@ -121,14 +122,25 @@ function regionsHTML(l) {
   const hidden = r ? regionHiddenContent(state.snap) : [];
   const limit = ` ${regionLimitText()}`;
   const chips = regionChipsHTML();
+  // No league is running to copy, so the sample can play under any league's rules, or none.
+  const names = leagueRuleNames();
+  const rulesPick = state.name === SAMPLE
+    ? `<label class="muted small">League rules <select id="leaguerules">${names.map((n) => `<option value="${esc(n)}"${n === l.name ? " selected" : ""}>${esc(n)}</option>`).join("")}<option value="Custom league"${names.includes(l.name) ? "" : " selected"}>Custom league (any regions)</option></select></label>`
+    : "";
   const out = hidden.length
     ? `<details class="regionout"><summary>${hidden.length} quest${hidden.length === 1 ? "" : "s"}, boss${hidden.length === 1 ? "" : "es"} and log page${hidden.length === 1 ? "" : "s"} out of reach</summary><ul>${hidden.map((h) => `<li>${esc(h.content)} <span class="muted">needs ${esc(h.regions.join(h.either ? " or " : ", "))}</span></li>`).join("")}</ul></details>`
     : "";
-  return `<div class="leagueregions"><div class="muted small" title="${esc(rules.note)}">${esc(l.name)} regions you can use.${limit}${r ? "" : " Nothing is left out until you pick one."} ${state.leagueRegions ? '<button type="button" id="regionreset" class="link small">Clear</button>' : ""}</div><div class="regionchips">${chips}</div>${out}</div>`;
+  return `<div class="leagueregions">${rulesPick}<div class="muted small" title="${esc(rules.note)}">${esc(l.name)} regions you can use.${limit}${r ? "" : " Nothing is left out until you pick one."} ${state.leagueRegions ? '<button type="button" id="regionreset" class="link small">Clear</button>' : ""}</div><div class="regionchips">${chips}</div>${out}</div>`;
 }
 
 $("#summary").addEventListener("change", (e) => {
   if (e.target.id === "leaguexp" && !isReadOnly()) setLeagueXp(e.target.value);
+  if (e.target.id === "leaguerules" && state.name === SAMPLE) {
+    state.sampleLeague = e.target.value;
+    store.set("tm.sampleLeague", state.sampleLeague);
+    rebuildSnap();
+    renderAll();
+  }
 });
 $("#summary").addEventListener("click", (e) => {
   if (e.target.closest("#leaguexpreset") && !isReadOnly()) setLeagueXp("");
