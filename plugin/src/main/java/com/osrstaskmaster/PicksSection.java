@@ -194,6 +194,7 @@ class PicksSection extends JPanel
 	void render()
 	{
 		route.render(picks, live);
+		actions.routeChanged(picks, live);
 		list.removeAll();
 		int tier = Math.max(0, tierBox.getSelectedIndex());
 		nextButton.setVisible(false);

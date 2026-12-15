@@ -82,6 +82,31 @@ public interface TaskMasterConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "routeOverlay",
+		name = "Show route on screen",
+		description = "Shows the next steps of the route you pinned on<br>"
+			+ "the website in a box on the game screen. Needs<br>"
+			+ "Automatic upload. Drag it with Alt to move it.",
+		position = 6
+	)
+	default boolean routeOverlay()
+	{
+		return false;
+	}
+
+	@Range(min = 1, max = 6)
+	@ConfigItem(
+		keyName = "routeOverlaySteps",
+		name = "Route steps on screen",
+		description = "How many steps of the route to show.",
+		position = 7
+	)
+	default int routeOverlaySteps()
+	{
+		return 3;
+	}
+
 	// Wording and closed-by-default follow UPLOAD_LIVE (constant expressions, so they work here).
 	@ConfigSection(
 		name = UPLOAD_LIVE ? "Automatic upload" : "Automatic upload (not live yet)",

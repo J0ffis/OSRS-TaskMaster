@@ -41,6 +41,8 @@ class TaskMasterPanel extends PluginPanel implements UploadView
 		void resetLinks();
 		/** Sync: upload the profile now and fetch the website's latest list. */
 		void syncPicks();
+		/** The pinned route or progress changed (Swing thread): the on-screen route follows it. */
+		void routeChanged(Picks picks, LiveProgress live);
 		/** Open the website on one suggestion. */
 		void openPick(String pickId);
 		/** Add one suggestion to your goals (right-click a row). */
