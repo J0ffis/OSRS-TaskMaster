@@ -55,14 +55,16 @@ let REGION_DATA = { regions: [], leagues: {}, quests: {}, content: {} };
 export function setLeagueRegions(data) {
   REGION_DATA = { regions: data?.regions ?? [], leagues: data?.leagues ?? {}, quests: data?.quests ?? {}, content: data?.content ?? {} };
 }
-/** Every region the page can offer. */
-export const leagueRegionList = () => REGION_DATA.regions;
+/** The regions a league has: that league's own list when the rules give one, else every region the page knows. */
+export function leagueRegionList(snap = null) {
+  return (snap ? leagueRules(snap).regions : null) ?? REGION_DATA.regions;
+}
 
-/** A league's region rules: { always: [regions open from the start], limit: how many you pick (null: unknown), note }. */
+/** A league's region rules: { regions (null: all), always: [regions open from the start], limit: how many you pick (null: unknown), note }. */
 export function leagueRules(snap) {
   const name = snap?.player?.league?.name;
   const r = REGION_DATA.leagues[name] ?? REGION_DATA.leagues.default ?? {};
-  return { always: r.always ?? [], limit: r.limit ?? null, note: r.note ?? "" };
+  return { regions: r.regions ?? null, always: r.always ?? [], limit: r.limit ?? null, note: r.note ?? "" };
 }
 
 /**
@@ -72,32 +74,51 @@ export function leagueRules(snap) {
 export function withLeagueRegions(snap, regions) {
   const l = snap?.player?.league;
   if (!l || typeof l !== "object" || !Array.isArray(regions)) return snap;
-  return { ...snap, player: { ...snap.player, league: { ...l, regions: regions.filter((r) => REGION_DATA.regions.includes(r)) } } };
+  return { ...snap, player: { ...snap.player, league: { ...l, regions: regions.filter((r) => leagueRegionList(snap).includes(r)) } } };
 }
 
 /**
  * The regions a league account can use: { open: Set (picked plus always-open), picked: [...] }, or
- * null when nothing is restricted (not a league, or no regions picked yet: nobody is told something
- * is out of reach before they say what their league lets them use).
+ * null when nothing is restricted: not a league, or a league whose rules aren't known and no regions
+ * picked yet (nobody is told something is out of reach before they say what their league lets them use).
+ * A league whose rules name always-open regions is restricted to them from the start.
  */
 export function leagueRegions(snap) {
   const l = snap?.player?.league;
-  if (!l || !Array.isArray(l.regions)) return null;
-  return { open: new Set([...leagueRules(snap).always, ...l.regions]), picked: l.regions };
+  if (!l) return null;
+  const always = leagueRules(snap).always;
+  if (!Array.isArray(l.regions) && !always.length) return null;
+  const picked = l.regions ?? [];
+  return { open: new Set([...always, ...picked]), picked };
 }
 
-/** The regions a quest ({ quest }) or a boss / log page ({ page } or { monster }) needs, or null when not in the index. */
+/**
+ * What a quest ({ quest }) or a boss / log page ({ page } or { monster }) needs from the regions, or null
+ * when the index doesn't say: { need: [every one of these], auto: [any one finishes a quest for you], any: [any one of these] }.
+ */
 export function regionsNeeded({ quest, page, monster } = {}) {
-  const need = quest ? REGION_DATA.quests[quest] : REGION_DATA.content[page ?? monster];
-  return need?.length ? need : null;
+  const e = quest ? REGION_DATA.quests[quest] : REGION_DATA.content[page ?? monster];
+  if (!e) return null;
+  if (Array.isArray(e)) return e.length ? { need: e } : null; // plain list: all of them
+  return e.need?.length || e.auto?.length || e.any?.length ? e : null;
 }
 
-/** The needed regions this account hasn't unlocked, [] when it can do it (or the index doesn't say). */
-export function regionBlock(snap, what) {
+/**
+ * What keeps this account out, or null when it can do it (or the index doesn't say, or nothing is picked):
+ * { missing: the regions it still needs, either: true when ANY one of them is enough }.
+ */
+export function regionLock(snap, what) {
   const r = leagueRegions(snap);
-  const need = r && regionsNeeded(what);
-  return need ? need.filter((x) => !r.open.has(x)) : [];
+  const e = r && regionsNeeded(what);
+  if (!e) return null;
+  const has = (x) => r.open.has(x);
+  if (e.any?.length) return e.any.some(has) ? null : { missing: e.any, either: e.any.length > 1 };
+  if (e.auto?.some(has) || (e.need?.length && e.need.every(has))) return null;
+  return e.need?.length ? { missing: e.need.filter((x) => !has(x)), either: false } : { missing: e.auto, either: e.auto.length > 1 };
 }
+
+/** The regions this account still needs for it, [] when it can do it. */
+export const regionBlock = (snap, what) => regionLock(snap, what)?.missing ?? [];
 
 /**
  * A temporary boost the planner may point the player at for `skill`: { item, amount } (OSRS Wiki,
@@ -1763,11 +1784,11 @@ export function caTierPlan(snap, tier, { maxTier = tier } = {}) {
     for (const t of tasks) byTier[t.tier] = (byTier[t.tier] ?? 0) + 1;
     const general = isGeneralCa(monster);
     const lock = general ? null : lockOf({ meta: { monster } }, a);
-    const rb = general ? [] : regionBlock(snap, { monster });
+    const rb = general ? null : regionLock(snap, { monster });
     bosses.push({
       monster, general, tasks, points, byTier, effort: caBossEffort(tasks),
       efficiency: points / (work + CA_BOSS_COST),
-      locked: lock ? { needs: lock.needs, goals: lock.goals } : rb.length ? { needs: rb.map((r) => `the ${r} region`), goals: [], region: true } : null,
+      locked: lock ? { needs: lock.needs, goals: lock.goals } : rb ? { needs: [`the ${rb.missing.join(rb.either ? " or " : ", ")} region`], goals: [], region: true } : null,
       wilderness: WILDERNESS_MONSTERS.has(monster),
     });
   }
@@ -2162,7 +2183,7 @@ const generateAll = memoBySnap((snap) => {
  */
 const classifyAll = memoBySnap((snap) => {
   const a = analyse(snap);
-  return generateAll(snap).map((c) => ({ tag: contentTag(c, snap), lock: lockOf(c, a), region: regionBlock(snap, { quest: c.meta?.quest, page: c.meta?.page, monster: c.meta?.monster }) }));
+  return generateAll(snap).map((c) => ({ tag: contentTag(c, snap), lock: lockOf(c, a), region: regionLock(snap, { quest: c.meta?.quest, page: c.meta?.page, monster: c.meta?.monster }) }));
 });
 
 function evaluate(snap, goals, opts) {
@@ -2180,7 +2201,7 @@ function evaluate(snap, goals, opts) {
   const classes = classifyAll(snap);
   let list = generated.filter((c, i) => {
     const { tag, lock, region } = classes[i];
-    if (region?.length) {
+    if (region) {
       // Out of reach for a league account's regions: left out, and counted so the page can say so.
       regionHidden.set(c.meta?.quest ?? c.meta?.page ?? c.meta?.monster, region);
       return false;
@@ -2216,7 +2237,7 @@ function evaluate(snap, goals, opts) {
   if (enabled) list = list.filter((c) => enabled.has(c.category));
   if (style) list = list.filter((c) => c.effort === STYLE_EFFORT[style]);
   const locked = [...locks.values()].sort((x, y) => x.content.localeCompare(y.content));
-  const byRegion = [...regionHidden].map(([content, regions]) => ({ content, regions })).sort((x, y) => x.content.localeCompare(y.content));
+  const byRegion = [...regionHidden].map(([content, r]) => ({ content, regions: r.missing, either: r.either })).sort((x, y) => x.content.localeCompare(y.content));
   return { list: list.sort((x, y) => y.score - x.score), locked, byRegion };
 }
 
@@ -2885,16 +2906,19 @@ export function planRoute(snap, goals = []) {
 
   // League regions: a step in a region that isn't unlocked can't be done, so the goals that need it
   // can't be finished. They stay on the route (so the plan shows everything) but are named in `blocked`.
-  const blockedAt = new Map(); // step key -> regions it needs
+  const blockedAt = new Map(); // step key -> { missing, either }
   for (const n of nodes.values()) {
-    const rb = n.quest ? regionBlock(snap, { quest: n.quest }) : [];
-    if (rb.length) blockedAt.set(n.key, rb);
+    const rb = n.quest ? regionLock(snap, { quest: n.quest }) : null;
+    if (rb) blockedAt.set(n.key, rb);
   }
   for (const g of goalRoots) {
-    const rb = regionBlock(snap, { page: g.goal.page, monster: g.goal.monster });
-    if (rb.length) blockedAt.set(g.key, rb);
+    const rb = regionLock(snap, { page: g.goal.page, monster: g.goal.monster });
+    if (rb) blockedAt.set(g.key, rb);
   }
-  const blocked = goalSets.map((g) => ({ title: g.title, regions: [...new Set([...g.keys].flatMap((k) => blockedAt.get(k) ?? []))] })).filter((b) => b.regions.length);
+  const blocked = goalSets.map((g) => {
+    const hits = [...g.keys].map((k) => blockedAt.get(k)).filter(Boolean);
+    return { title: g.title, regions: [...new Set(hits.flatMap((h) => h.missing))], either: hits.length === 1 && hits[0].either };
+  }).filter((b) => b.regions.length);
 
   // Order: of the steps that are ready, take the one on the way to the goal that's closest to
   // done (so goals finish early, one by one), preferring steps shared by more goals.
@@ -2924,7 +2948,7 @@ export function planRoute(snap, goals = []) {
       completes: n.completes, neededBy: [...n.neededBy], hours: n.hours ?? null,
       note: [n.note, ironNote, n.xpNote, n.boostNotes?.length ? `With a boost: ${n.boostNotes.join("; ")} (OSRS Wiki).` : "", n.quest ? questRewardText(n.quest, leagueMult) : ""].filter(Boolean).join(" ") || null,
       iron: !!n.iron || ironOnly, ...(n.items ? { items: n.items } : {}),
-      ...(blockedAt.has(n.key) ? { blocked: blockedAt.get(n.key) } : {}),
+      ...(blockedAt.has(n.key) ? { blocked: blockedAt.get(n.key).missing, blockedEither: blockedAt.get(n.key).either } : {}),
     });
   }
   const timed = steps.filter((s) => s.hours);

@@ -44,7 +44,8 @@ function loadLeagueRegions(name) {
 /** Load this profile's league choices into state (call before rebuildSnap). */
 export function loadLeagueChoices(name) {
   state.leagueXp = loadLeagueXp(name);
-  state.leagueRegions = loadLeagueRegions(name);
+  // The regions picked in this browser, else the ones the profile came with (the sample's).
+  state.leagueRegions = loadLeagueRegions(name) ?? (Array.isArray(state.raw?.player?.league?.regions) ? state.raw.player.league.regions : null);
 }
 
 /** Tick or untick a region ("" clears the picks, so nothing is restricted again), then redo the suggestions and the route. */
@@ -54,7 +55,7 @@ export function toggleRegion(region) {
   else {
     const cur = new Set(state.leagueRegions ?? []);
     if (!cur.delete(region)) cur.add(region);
-    state.leagueRegions = leagueRegionList().filter((r) => cur.has(r));
+    state.leagueRegions = leagueRegionList(state.snap).filter((r) => cur.has(r));
   }
   if (state.leagueRegions) store.set(k, JSON.stringify(state.leagueRegions)); else store.remove(k);
   rebuildSnap();
@@ -94,21 +95,34 @@ export function leagueXpHTML() {
  * leave out what sits in the others. Regions the league always opens are ticked and fixed. Nothing is
  * hidden until you tick one.
  */
-function regionsHTML(l) {
-  const regions = leagueRegionList();
-  if (!regions.length) return "";
+/** The region toggles themselves: one chip per region of this league, the always-open ones fixed on. */
+export function regionChipsHTML() {
+  const regions = leagueRegionList(state.snap);
   const rules = leagueRules(state.snap);
-  const r = leagueRegions(state.snap);
   const picked = state.leagueRegions ?? [];
-  const hidden = r ? regionHiddenContent(state.snap) : [];
-  const limit = rules.limit ? ` ${picked.length} of ${rules.limit} picked${picked.length > rules.limit ? " (more than the league allows)" : ""}.` : "";
-  const chips = regions.map((x) => {
+  return regions.map((x) => {
     const always = rules.always.includes(x);
     const on = always || picked.includes(x);
     return `<button type="button" class="toggle regionchip" data-region="${esc(x)}" aria-pressed="${on}"${always ? " disabled" : ""} title="${always ? "Always open in this league" : on ? "Click to lock this region" : "Click to unlock this region"}">${esc(x)}</button>`;
   }).join("");
+}
+
+/** "2 of 4 picked." from the league's pick limit (a hint: nothing stops you ticking more). */
+export function regionLimitText() {
+  const limit = leagueRules(state.snap).limit;
+  const n = (state.leagueRegions ?? []).length;
+  return limit ? `${n} of ${limit} picked${n > limit ? " (more than the league allows)" : ""}.` : "";
+}
+
+function regionsHTML(l) {
+  if (!leagueRegionList(state.snap).length) return "";
+  const rules = leagueRules(state.snap);
+  const r = leagueRegions(state.snap);
+  const hidden = r ? regionHiddenContent(state.snap) : [];
+  const limit = ` ${regionLimitText()}`;
+  const chips = regionChipsHTML();
   const out = hidden.length
-    ? `<details class="regionout"><summary>${hidden.length} quest${hidden.length === 1 ? "" : "s"}, boss${hidden.length === 1 ? "" : "es"} and log page${hidden.length === 1 ? "" : "s"} out of reach</summary><ul>${hidden.map((h) => `<li>${esc(h.content)} <span class="muted">needs ${esc(h.regions.join(", "))}</span></li>`).join("")}</ul></details>`
+    ? `<details class="regionout"><summary>${hidden.length} quest${hidden.length === 1 ? "" : "s"}, boss${hidden.length === 1 ? "" : "es"} and log page${hidden.length === 1 ? "" : "s"} out of reach</summary><ul>${hidden.map((h) => `<li>${esc(h.content)} <span class="muted">needs ${esc(h.regions.join(h.either ? " or " : ", "))}</span></li>`).join("")}</ul></details>`
     : "";
   return `<div class="leagueregions"><div class="muted small" title="${esc(rules.note)}">${esc(l.name)} regions you can use.${limit}${r ? "" : " Nothing is left out until you pick one."} ${state.leagueRegions ? '<button type="button" id="regionreset" class="link small">Clear</button>' : ""}</div><div class="regionchips">${chips}</div>${out}</div>`;
 }

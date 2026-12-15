@@ -1032,45 +1032,61 @@ test("league regions: nothing is restricted until regions are picked, then locke
   const R = await import("../web/recommender.js");
   loadDropRates();
   const lg = sampleAccount("league");
+  assert.deepEqual(lg.player.league.regions, ["Karamja", "Kandarin", "Morytania", "Asgarnia"], "the sample comes with its regions picked");
+  delete lg.player.league.regions;
   const names = (snap) => new Set(R.candidates(snap, [], { content: { minigames: true, wilderness: true, clues: true } }).map((c) => c.meta?.page ?? c.meta?.monster ?? c.meta?.quest));
-  // Not picked yet: the same as before, and no region data is attached.
-  assert.equal(R.leagueRegions(lg), null);
+  // A league whose rules are known starts restricted to its always-open regions; one whose rules aren't
+  // known restricts nothing until regions are picked; normal accounts never are.
+  assert.deepEqual([...R.leagueRegions(lg).open], ["Varlamore"]);
+  const mystery = { ...lg, player: { ...lg.player, league: { ...lg.player.league, name: "Some Future League" } } };
+  assert.equal(R.leagueRegions(mystery), null);
+  assert.deepEqual(R.regionHiddenContent(mystery), []);
+  assert.deepEqual([...R.leagueRegions(R.withLeagueRegions(mystery, ["Kandarin"])).open], ["Kandarin"]);
   const main = sampleAccount("main");
-  assert.equal(R.withLeagueRegions(main, ["Misthalin"]), main, "a normal account is never restricted");
+  assert.equal(R.withLeagueRegions(main, ["Misthalin"]), main);
   assert.equal(R.withLeagueRegions(lg, null), lg);
-  const open = names(lg);
-  // Pick Misthalin only: Priest in Peril needs Morytania too, so it goes; the original is untouched.
-  const m = R.withLeagueRegions(lg, ["Misthalin"]);
+  const open = names(R.withLeagueRegions(lg, R.leagueRegionList(lg)));
+  // Demonic Pacts: Varlamore is always open, Misthalin doesn't exist.
+  const m = R.withLeagueRegions(lg, ["Karamja", "Misthalin"]);
+  assert.deepEqual(R.leagueRules(m).always, ["Varlamore"]);
+  assert.ok(!R.leagueRegionList(m).includes("Misthalin"), "Demonic Pacts has no Misthalin");
+  assert.deepEqual([...R.leagueRegions(m).open].sort(), ["Karamja", "Varlamore"], "a region the league doesn't have can't be picked");
   assert.notEqual(m, lg);
-  assert.equal(lg.player.league.regions, undefined);
-  assert.deepEqual(R.regionBlock(m, { quest: "Priest in Peril" }), ["Morytania"]);
-  assert.deepEqual(R.regionBlock(m, { quest: "Cook's Assistant" }), []);
+  assert.equal(lg.player.league.regions, undefined, "the original is untouched");
+  // A quest needing every one of its regions, one finished for you by any of its auto regions, and a boss in any of its areas.
+  assert.deepEqual(R.regionLock(m, { quest: "Haunted Mine" }), { missing: ["Morytania"], either: false });
+  assert.deepEqual(R.regionLock(m, { quest: "Between a Rock..." }).missing.sort(), ["Asgarnia", "Fremennik", "Kandarin"]);
+  assert.deepEqual(R.regionLock(R.withLeagueRegions(lg, ["Kandarin"]), { quest: "Cook's Assistant" }), null, "Kandarin finishes Cook's Assistant for you");
+  assert.deepEqual(R.regionLock(m, { quest: "Cook's Assistant" }), { missing: ["Misthalin"], either: false });
+  assert.deepEqual(R.regionLock(m, { page: "Zulrah" }), { missing: ["Tirannwn"], either: false });
+  assert.equal(R.regionLock(R.withLeagueRegions(lg, ["Tirannwn"]), { page: "Zulrah" }), null);
   assert.deepEqual(R.regionBlock(m, { quest: "A Quest Not In The Index" }), [], "unindexed things stay open");
-  assert.deepEqual(R.regionBlock(m, { page: "Zulrah" }), ["Tirannwn"]);
-  const hidden = R.regionHiddenContent(m);
-  assert.ok(hidden.some((h) => h.content === "Zulrah" && h.regions[0] === "Tirannwn"));
-  assert.ok(!names(m).has("Zulrah") && !names(m).has("Priest in Peril"));
-  // Unlocking the region brings them back.
-  const all = R.withLeagueRegions(lg, R.leagueRegionList());
-  assert.deepEqual(R.regionHiddenContent(all), []);
-  assert.equal(names(all).has("Zulrah"), open.has("Zulrah"));
-  // Always-open regions from a league's rules count as picked.
-  R.setLeagueRegions({ regions: ["Misthalin", "Karamja"], leagues: { "Demonic Pacts League": { always: ["Karamja"], limit: 3 }, default: {} }, quests: { "Cook's Assistant": ["Karamja"] }, content: {} });
-  const k = R.withLeagueRegions(lg, []);
-  assert.deepEqual([...R.leagueRegions(k).open], ["Karamja"]);
-  assert.equal(R.leagueRules(k).limit, 3);
-  assert.deepEqual(R.regionBlock(k, { quest: "Cook's Assistant" }), []);
-  loadDropRates(); // put the real index back for later tests
+  assert.ok(R.regionHiddenContent(m).some((h) => h.content === "Zulrah" && h.regions[0] === "Tirannwn"));
+  assert.ok(!names(m).has("Zulrah") && names(R.withLeagueRegions(lg, ["Tirannwn"])).has("Zulrah") === open.has("Zulrah"));
+  // Every region of the league unlocked: only what needs Misthalin (which Demonic Pacts doesn't have) is out of reach.
+  const everything = R.regionHiddenContent(R.withLeagueRegions(lg, R.leagueRegionList(lg)));
+  assert.ok(everything.length > 0 && everything.every((h) => h.regions.length === 1 && h.regions[0] === "Misthalin"));
+  // Another league's rules: Raging Echoes starts in Misthalin with Karamja free.
+  const re = R.withLeagueRegions({ ...lg, player: { ...lg.player, league: { ...lg.player.league, name: "Raging Echoes League" } } }, []);
+  assert.deepEqual([...R.leagueRegions(re).open].sort(), ["Karamja", "Misthalin"]);
+  assert.equal(R.leagueRules(re).limit, 3);
 });
 
 test("league regions: the route names goals a region keeps you from finishing", async () => {
   const R = await import("../web/recommender.js");
   loadDropRates();
-  const lg = R.withLeagueRegions(sampleAccount("league"), ["Misthalin"]);
-  const plan = R.planRoute(lg, [{ id: "p", type: "quest", quest: "Ghosts Ahoy" }, { id: "c", type: "quest", quest: "Cook's Assistant" }]);
-  const b = plan.blocked.find((x) => x.title.includes("Ghosts Ahoy"));
-  assert.deepEqual(b?.regions, ["Morytania"]);
-  assert.ok(!plan.blocked.some((x) => x.title.includes("Cook")));
-  assert.deepEqual(plan.steps.find((s) => s.key === "quest:Ghosts Ahoy")?.blocked, ["Morytania"]);
-  assert.deepEqual(R.planRoute(sampleAccount("league"), [{ id: "p", type: "quest", quest: "Ghosts Ahoy" }]).blocked, [], "no picks, nothing blocked");
+  const lg = R.withLeagueRegions(sampleAccount("league"), ["Karamja"]);
+  const plan = R.planRoute(lg, [{ id: "h", type: "quest", quest: "Haunted Mine" }, { id: "g", type: "quest", quest: "Ghosts Ahoy" }]);
+  const hm = plan.blocked.find((x) => x.title.includes("Haunted Mine"));
+  assert.deepEqual(hm?.regions, ["Morytania"]);
+  const ga = plan.blocked.find((x) => x.title.includes("Ghosts Ahoy"));
+  assert.deepEqual(ga?.regions.sort(), ["Fremennik", "Morytania"]);
+  assert.equal(ga?.either, true, "either region finishes Ghosts Ahoy");
+  assert.deepEqual(plan.steps.find((s) => s.key === "quest:Haunted Mine")?.blocked, ["Morytania"]);
+  // Unlock Morytania in the planner and both go away.
+  const more = R.planRoute(R.withLeagueRegions(sampleAccount("league"), ["Karamja", "Morytania"]), [{ id: "h", type: "quest", quest: "Haunted Mine" }, { id: "g", type: "quest", quest: "Ghosts Ahoy" }]);
+  assert.deepEqual(more.blocked, []);
+  const mystery = sampleAccount("league");
+  mystery.player.league.name = "Some Future League";
+  assert.deepEqual(R.planRoute(mystery, [{ id: "h", type: "quest", quest: "Haunted Mine" }]).blocked, [], "unknown rules and no picks: nothing blocked");
 });

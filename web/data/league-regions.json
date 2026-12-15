@@ -1,34 +1,1765 @@
 {
-  "about": "Which league region each quest, boss and collection log page sits in, and each league's region rules. The index below is a small hand-made SEED (regions I'm sure of); it is meant to be replaced by an OSRS Wiki snapshot (scripts/Update-GameData.ps1) and anything not listed here is treated as open in every region. League rules are guesses until the game publishes them: edit `leagues` (or pick regions on the page) when a league's rules are announced.",
-  "regions": ["Misthalin", "Karamja", "Asgarnia", "Kandarin", "Morytania", "Desert", "Fremennik", "Tirannwn", "Kourend", "Wilderness"],
+  "about": "Which league region each quest, boss and collection log page needs, and each league's region rules. `quests` and `content` come from the OSRS Wiki (scripts/update-league-regions.mjs, see `snapshot`); `regions` and `leagues` are kept by hand from each league's Areas page on the wiki. A quest is doable when every region in `need` is unlocked, or any region in `auto` is (unlocking it completes the quest). A boss or log page in `content` is doable when any of its regions is unlocked. Anything not listed is treated as open in every region.",
+  "regions": [
+    "Misthalin",
+    "Karamja",
+    "Asgarnia",
+    "Kandarin",
+    "Morytania",
+    "Desert",
+    "Fremennik",
+    "Tirannwn",
+    "Kourend",
+    "Wilderness",
+    "Varlamore"
+  ],
   "leagues": {
-    "default": { "always": [], "limit": null, "note": "No rules known yet: tick the regions your league lets you use." }
+    "Demonic Pacts League": {
+      "regions": [
+        "Karamja",
+        "Asgarnia",
+        "Kandarin",
+        "Morytania",
+        "Desert",
+        "Fremennik",
+        "Tirannwn",
+        "Kourend",
+        "Wilderness",
+        "Varlamore"
+      ],
+      "always": [
+        "Varlamore"
+      ],
+      "limit": 4,
+      "note": "Starts locked to Varlamore. Karamja unlocks free at 80 tasks, then up to 3 more regions at 200, 300 and 450 tasks. Misthalin isn't accessible. (OSRS Wiki, Demonic Pacts League/Areas)"
+    },
+    "Raging Echoes League": {
+      "regions": [
+        "Misthalin",
+        "Karamja",
+        "Asgarnia",
+        "Kandarin",
+        "Morytania",
+        "Desert",
+        "Fremennik",
+        "Tirannwn",
+        "Kourend",
+        "Wilderness",
+        "Varlamore"
+      ],
+      "always": [
+        "Misthalin",
+        "Karamja"
+      ],
+      "limit": 3,
+      "note": "Starts in Misthalin with Karamja free from the tutorial; up to 3 more regions at 90, 200 and 400 tasks. (OSRS Wiki, Raging Echoes League/Areas)"
+    },
+    "Trailblazer Reloaded League": {
+      "regions": [
+        "Misthalin",
+        "Karamja",
+        "Asgarnia",
+        "Kandarin",
+        "Morytania",
+        "Desert",
+        "Fremennik",
+        "Tirannwn",
+        "Kourend",
+        "Wilderness"
+      ],
+      "always": [
+        "Misthalin",
+        "Karamja"
+      ],
+      "limit": 3,
+      "note": "Starts in Misthalin with Karamja free from the tutorial; up to 3 more regions at 60, 140 and 300 tasks. (OSRS Wiki, Trailblazer Reloaded League/Areas)"
+    },
+    "default": {
+      "regions": [
+        "Misthalin",
+        "Karamja",
+        "Asgarnia",
+        "Kandarin",
+        "Morytania",
+        "Desert",
+        "Fremennik",
+        "Tirannwn",
+        "Kourend",
+        "Wilderness",
+        "Varlamore"
+      ],
+      "always": [],
+      "limit": null,
+      "note": "This league's rules aren't known yet: tick the regions it lets you use."
+    }
   },
   "quests": {
-    "Cook's Assistant": ["Misthalin"],
-    "Priest in Peril": ["Misthalin", "Morytania"],
-    "Haunted Mine": ["Morytania"],
-    "Ghosts Ahoy": ["Morytania"],
-    "Desert Treasure I": ["Desert"],
-    "Legends' Quest": ["Karamja"],
-    "Regicide": ["Tirannwn", "Kandarin"],
-    "Horror from the Deep": ["Kandarin"],
-    "Barbarian Training": ["Fremennik"]
+    "A Kingdom Divided": {
+      "auto": [
+        "Kourend"
+      ]
+    },
+    "A Night at the Theatre": {
+      "need": [
+        "Morytania"
+      ]
+    },
+    "A Porcine of Interest": {
+      "need": [
+        "Asgarnia"
+      ]
+    },
+    "A Soul's Bane": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "A Tail of Two Cats": {
+      "need": [
+        "Asgarnia",
+        "Desert"
+      ],
+      "auto": [
+        "Fremennik"
+      ]
+    },
+    "A Taste of Hope": {
+      "auto": [
+        "Morytania"
+      ]
+    },
+    "Alfred Grimhand's Barcrawl": {
+      "need": [
+        "Kandarin"
+      ],
+      "auto": [
+        "Fremennik"
+      ]
+    },
+    "Animal Magnetism": {
+      "need": [
+        "Asgarnia",
+        "Morytania"
+      ],
+      "auto": [
+        "Fremennik"
+      ]
+    },
+    "Another Cook's Quest": {
+      "need": [
+        "Fremennik",
+        "Varlamore"
+      ],
+      "auto": [
+        "Kandarin",
+        "Morytania"
+      ]
+    },
+    "Another Slice of H.A.M.": {
+      "need": [
+        "Asgarnia",
+        "Fremennik"
+      ]
+    },
+    "At First Light": {
+      "auto": [
+        "Varlamore"
+      ]
+    },
+    "Bear Your Soul": {
+      "need": [
+        "Asgarnia",
+        "Kourend"
+      ]
+    },
+    "Below Ice Mountain": {
+      "auto": [
+        "Asgarnia",
+        "Desert"
+      ]
+    },
+    "Beneath Cursed Sands": {
+      "need": [
+        "Desert"
+      ]
+    },
+    "Between a Rock...": {
+      "need": [
+        "Asgarnia",
+        "Kandarin",
+        "Fremennik"
+      ]
+    },
+    "Big Chompy Bird Hunting": {
+      "need": [
+        "Kandarin"
+      ],
+      "auto": [
+        "Morytania",
+        "Tirannwn"
+      ]
+    },
+    "Biohazard": {
+      "need": [
+        "Asgarnia",
+        "Kandarin"
+      ],
+      "auto": [
+        "Fremennik",
+        "Tirannwn"
+      ]
+    },
+    "Black Knights' Fortress": {
+      "need": [
+        "Asgarnia"
+      ],
+      "auto": [
+        "Kandarin",
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Bone Voyage": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "Cabin Fever": {
+      "auto": [
+        "Morytania"
+      ]
+    },
+    "Children of the Sun": {
+      "need": [
+        "Misthalin"
+      ],
+      "auto": [
+        "Varlamore"
+      ]
+    },
+    "Client of Kourend": {
+      "auto": [
+        "Fremennik",
+        "Kourend"
+      ]
+    },
+    "Clock Tower": {
+      "need": [
+        "Kandarin"
+      ]
+    },
+    "Cold War": {
+      "auto": [
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Contact!": {
+      "need": [
+        "Desert"
+      ]
+    },
+    "Cook's Assistant": {
+      "need": [
+        "Misthalin"
+      ],
+      "auto": [
+        "Kandarin",
+        "Morytania"
+      ]
+    },
+    "Creature of Fenkenstrain": {
+      "auto": [
+        "Kandarin",
+        "Morytania",
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Curse of the Empty Lord": {
+      "auto": [
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Daddy's Home": {
+      "need": [
+        "Misthalin"
+      ]
+    },
+    "Darkness of Hallowvale": {
+      "auto": [
+        "Morytania"
+      ]
+    },
+    "Death on the Isle": {
+      "need": [
+        "Varlamore"
+      ]
+    },
+    "Death Plateau": {
+      "auto": [
+        "Asgarnia",
+        "Kandarin",
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Death to the Dorgeshuun": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "Defender of Varrock": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "Demon Slayer": {
+      "need": [
+        "Misthalin"
+      ]
+    },
+    "Desert Treasure I": {
+      "auto": [
+        "Desert"
+      ]
+    },
+    "Desert Treasure II": {
+      "auto": [
+        "Desert"
+      ]
+    },
+    "Desert Treasure II - The Fallen Empire": {
+      "auto": [
+        "Desert"
+      ]
+    },
+    "Devious Minds": {
+      "need": [
+        "Asgarnia",
+        "Morytania",
+        "Wilderness"
+      ],
+      "auto": [
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Doric's Quest": {
+      "need": [
+        "Asgarnia"
+      ],
+      "auto": [
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Dragon Slayer I": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "Dragon Slayer II": {
+      "auto": [
+        "Fremennik"
+      ]
+    },
+    "Dream Mentor": {
+      "auto": [
+        "Fremennik"
+      ]
+    },
+    "Druidic Ritual": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "Dwarf Cannon": {
+      "auto": [
+        "Asgarnia"
+      ]
+    },
+    "Eadgar's Ruse": {
+      "auto": [
+        "Asgarnia",
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Eagles' Peak": {
+      "need": [
+        "Kandarin"
+      ],
+      "auto": [
+        "Varlamore"
+      ]
+    },
+    "Elemental Workshop I": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "Elemental Workshop II": {
+      "need": [
+        "Kandarin"
+      ]
+    },
+    "Enakhra's Lament": {
+      "auto": [
+        "Desert"
+      ]
+    },
+    "Enlightened Journey": {
+      "need": [
+        "Asgarnia"
+      ],
+      "auto": [
+        "Kandarin"
+      ]
+    },
+    "Enter the Abyss": {
+      "auto": [
+        "Wilderness"
+      ]
+    },
+    "Ernest the Chicken": {
+      "need": [
+        "Misthalin"
+      ],
+      "auto": [
+        "Fremennik"
+      ]
+    },
+    "Ethically Acquired Antiquities": {
+      "need": [
+        "Asgarnia",
+        "Varlamore"
+      ]
+    },
+    "Fairytale I - Growing Pains": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "Fairytale II - Cure a Queen": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "Family Crest": {
+      "auto": [
+        "Fremennik"
+      ]
+    },
+    "Family Pest": {
+      "need": [
+        "Kandarin",
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Fight Arena": {
+      "need": [
+        "Kandarin"
+      ],
+      "auto": [
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Fishing Contest": {
+      "need": [
+        "Kandarin"
+      ]
+    },
+    "Forgettable Tale...": {
+      "need": [
+        "Asgarnia",
+        "Kandarin",
+        "Fremennik"
+      ]
+    },
+    "Freeing Evil Dave": {
+      "need": [
+        "Desert"
+      ]
+    },
+    "Freeing King Awowogei": {
+      "auto": [
+        "Kandarin"
+      ]
+    },
+    "Freeing Pirate Pete": {
+      "need": [
+        "Kandarin"
+      ],
+      "auto": [
+        "Morytania"
+      ]
+    },
+    "Freeing Sir Amik Varze": {
+      "need": [
+        "Asgarnia",
+        "Fremennik"
+      ]
+    },
+    "Freeing Skrach Uglogwee": {
+      "need": [
+        "Kandarin"
+      ]
+    },
+    "Freeing the Goblin generals": {
+      "need": [
+        "Asgarnia"
+      ]
+    },
+    "Freeing the Lumbridge Guide": {
+      "need": [
+        "Asgarnia",
+        "Kandarin"
+      ]
+    },
+    "Freeing the Mountain Dwarf": {
+      "need": [
+        "Asgarnia",
+        "Kandarin"
+      ]
+    },
+    "Garden of Tranquillity": {
+      "auto": [
+        "Kandarin",
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Gertrude's Cat": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "Getting Ahead": {
+      "need": [
+        "Kourend"
+      ]
+    },
+    "Ghosts Ahoy": {
+      "auto": [
+        "Morytania",
+        "Fremennik"
+      ]
+    },
+    "Goblin Diplomacy": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "Grim Tales": {
+      "need": [
+        "Asgarnia"
+      ]
+    },
+    "Haunted Mine": {
+      "need": [
+        "Morytania"
+      ]
+    },
+    "Hazeel Cult": {
+      "need": [
+        "Kandarin"
+      ],
+      "auto": [
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Heroes' Quest": {
+      "need": [
+        "Asgarnia"
+      ],
+      "auto": [
+        "Fremennik"
+      ]
+    },
+    "His Faithful Servants": {
+      "need": [
+        "Morytania"
+      ],
+      "auto": [
+        "Desert"
+      ]
+    },
+    "Holy Grail": {
+      "auto": [
+        "Kandarin"
+      ]
+    },
+    "Horror from the Deep": {
+      "auto": [
+        "Fremennik"
+      ]
+    },
+    "Icthlarin's Little Helper": {
+      "auto": [
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Imp Catcher": {
+      "need": [
+        "Misthalin"
+      ]
+    },
+    "In Aid of the Myreque": {
+      "auto": [
+        "Morytania"
+      ]
+    },
+    "In Search of Knowledge": {
+      "need": [
+        "Kourend"
+      ]
+    },
+    "In Search of the Myreque": {
+      "auto": [
+        "Morytania"
+      ]
+    },
+    "Into the Tombs": {
+      "need": [
+        "Desert"
+      ]
+    },
+    "Jungle Potion": {
+      "auto": [
+        "Karamja"
+      ]
+    },
+    "King's Ransom": {
+      "auto": [
+        "Kandarin"
+      ]
+    },
+    "Lair of Tarn Razorlor": {
+      "need": [
+        "Morytania"
+      ]
+    },
+    "Land of the Goblins": {
+      "need": [
+        "Asgarnia",
+        "Kandarin",
+        "Fremennik"
+      ]
+    },
+    "Legends' Quest": {
+      "auto": [
+        "Fremennik"
+      ]
+    },
+    "Lost City": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "Lunar Diplomacy": {
+      "auto": [
+        "Fremennik"
+      ]
+    },
+    "Mage Arena I": {
+      "need": [
+        "Wilderness"
+      ]
+    },
+    "Mage Arena II": {
+      "need": [
+        "Wilderness"
+      ]
+    },
+    "Making Friends with My Arm": {
+      "auto": [
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Making History": {
+      "need": [
+        "Kandarin",
+        "Morytania",
+        "Fremennik"
+      ],
+      "auto": [
+        "Tirannwn"
+      ]
+    },
+    "Meat and Greet": {
+      "need": [
+        "Varlamore"
+      ]
+    },
+    "Merlin's Crystal": {
+      "auto": [
+        "Asgarnia",
+        "Kandarin",
+        "Fremennik"
+      ]
+    },
+    "Misthalin Mystery": {
+      "need": [
+        "Misthalin"
+      ]
+    },
+    "Monk's Friend": {
+      "need": [
+        "Kandarin"
+      ]
+    },
+    "Monkey Madness I": {
+      "auto": [
+        "Kandarin"
+      ]
+    },
+    "Monkey Madness II": {
+      "auto": [
+        "Kandarin"
+      ]
+    },
+    "Mountain Daughter": {
+      "auto": [
+        "Fremennik"
+      ]
+    },
+    "Mourning's End Part I": {
+      "auto": [
+        "Tirannwn"
+      ]
+    },
+    "Mourning's End Part II": {
+      "auto": [
+        "Tirannwn"
+      ]
+    },
+    "Murder Mystery": {
+      "auto": [
+        "Kandarin"
+      ]
+    },
+    "My Arm's Big Adventure": {
+      "auto": [
+        "Asgarnia",
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Nature Spirit": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "Observatory Quest": {
+      "need": [
+        "Kandarin"
+      ]
+    },
+    "Olaf's Quest": {
+      "auto": [
+        "Fremennik"
+      ]
+    },
+    "One Small Favour": {
+      "auto": [
+        "Kandarin",
+        "Desert"
+      ]
+    },
+    "Perilous Moons": {
+      "need": [
+        "Varlamore"
+      ]
+    },
+    "Pirate's Treasure": {
+      "need": [
+        "Asgarnia"
+      ],
+      "auto": [
+        "Morytania"
+      ]
+    },
+    "Plague City": {
+      "need": [
+        "Kandarin"
+      ],
+      "auto": [
+        "Fremennik",
+        "Tirannwn"
+      ]
+    },
+    "Priest in Peril": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "Prince Ali Rescue": {
+      "auto": [
+        "Desert"
+      ]
+    },
+    "Rag and Bone Man I": {
+      "need": [
+        "Misthalin",
+        "Karamja"
+      ]
+    },
+    "Recruitment Drive": {
+      "need": [
+        "Asgarnia"
+      ],
+      "auto": [
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Regicide": {
+      "auto": [
+        "Tirannwn"
+      ]
+    },
+    "Romeo & Juliet": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "Roving Elves": {
+      "auto": [
+        "Tirannwn"
+      ]
+    },
+    "Royal Trouble": {
+      "need": [
+        "Fremennik"
+      ]
+    },
+    "Rum Deal": {
+      "auto": [
+        "Morytania"
+      ]
+    },
+    "Rune Mysteries": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "Scorpion Catcher": {
+      "need": [
+        "Asgarnia",
+        "Kandarin"
+      ],
+      "auto": [
+        "Fremennik"
+      ]
+    },
+    "Sea Slug": {
+      "need": [
+        "Kandarin"
+      ]
+    },
+    "Secrets of the North": {
+      "auto": [
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Shades of Mort'ton": {
+      "need": [
+        "Morytania"
+      ]
+    },
+    "Shadow of the Storm": {
+      "need": [
+        "Desert"
+      ]
+    },
+    "Sheep Herder": {
+      "need": [
+        "Kandarin"
+      ],
+      "auto": [
+        "Tirannwn"
+      ]
+    },
+    "Sheep Shearer": {
+      "need": [
+        "Misthalin"
+      ]
+    },
+    "Shield of Arrav": {
+      "need": [
+        "Misthalin"
+      ],
+      "auto": [
+        "Fremennik"
+      ]
+    },
+    "Shilo Village": {
+      "auto": [
+        "Karamja"
+      ]
+    },
+    "Sins of the Father": {
+      "need": [
+        "Morytania"
+      ]
+    },
+    "Skippy and the Mogres": {
+      "need": [
+        "Asgarnia"
+      ]
+    },
+    "Sleeping Giants": {
+      "need": [
+        "Desert"
+      ]
+    },
+    "Song of the Elves": {
+      "auto": [
+        "Tirannwn"
+      ]
+    },
+    "Spirits of the Elid": {
+      "need": [
+        "Desert"
+      ]
+    },
+    "Swan Song": {
+      "auto": [
+        "Kandarin",
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Tai Bwo Wannai Trio": {
+      "need": [
+        "Misthalin",
+        "Karamja"
+      ]
+    },
+    "Tale of the Righteous": {
+      "auto": [
+        "Kourend"
+      ]
+    },
+    "Tears of Guthix": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "Temple of Ikov": {
+      "auto": [
+        "Desert"
+      ]
+    },
+    "Temple of the Eye": {
+      "auto": [
+        "Desert"
+      ]
+    },
+    "The Ascent of Arceuus": {
+      "auto": [
+        "Kourend"
+      ]
+    },
+    "The Corsair Curse": {
+      "need": [
+        "Asgarnia",
+        "Kandarin"
+      ]
+    },
+    "The Curse of Arrav": {
+      "need": [
+        "Asgarnia",
+        "Kandarin",
+        "Desert"
+      ]
+    },
+    "The Depths of Despair": {
+      "auto": [
+        "Kourend"
+      ]
+    },
+    "The Dig Site": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "The Eyes of Glouphrie": {
+      "auto": [
+        "Kandarin"
+      ]
+    },
+    "The Feud": {
+      "auto": [
+        "Asgarnia",
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "The Forsaken Tower": {
+      "auto": [
+        "Kourend"
+      ]
+    },
+    "The Fremennik Exiles": {
+      "need": [
+        "Fremennik"
+      ]
+    },
+    "The Fremennik Isles": {
+      "auto": [
+        "Fremennik"
+      ]
+    },
+    "The Fremennik Trials": {
+      "auto": [
+        "Fremennik"
+      ]
+    },
+    "The Frozen Door": {
+      "need": [
+        "Asgarnia"
+      ]
+    },
+    "The Garden of Death": {
+      "need": [
+        "Kourend"
+      ],
+      "auto": [
+        "Desert"
+      ]
+    },
+    "The General's Shadow": {
+      "auto": [
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "The Giant Dwarf": {
+      "need": [
+        "Asgarnia",
+        "Fremennik"
+      ]
+    },
+    "The Golem": {
+      "need": [
+        "Desert"
+      ]
+    },
+    "The Grand Tree": {
+      "auto": [
+        "Kandarin"
+      ]
+    },
+    "The Great Brain Robbery": {
+      "auto": [
+        "Morytania"
+      ]
+    },
+    "The Hand in the Sand": {
+      "need": [
+        "Asgarnia",
+        "Kandarin"
+      ]
+    },
+    "The Heart of Darkness": {
+      "auto": [
+        "Varlamore"
+      ]
+    },
+    "The Knight's Sword": {
+      "need": [
+        "Asgarnia"
+      ]
+    },
+    "The Lost Tribe": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "The Path of Glouphrie": {
+      "need": [
+        "Kandarin"
+      ]
+    },
+    "The Queen of Thieves": {
+      "auto": [
+        "Kourend"
+      ]
+    },
+    "The Restless Ghost": {
+      "auto": [
+        "Misthalin"
+      ]
+    },
+    "The Ribbiting Tale of a Lily Pad Labour Dispute": {
+      "need": [
+        "Varlamore"
+      ]
+    },
+    "The Slug Menace": {
+      "need": [
+        "Asgarnia",
+        "Kandarin",
+        "Desert"
+      ]
+    },
+    "The Tourist Trap": {
+      "auto": [
+        "Desert"
+      ]
+    },
+    "Throne of Miscellania": {
+      "need": [
+        "Fremennik"
+      ]
+    },
+    "Tower of Life": {
+      "need": [
+        "Kandarin"
+      ]
+    },
+    "Tree Gnome Village": {
+      "auto": [
+        "Kandarin"
+      ]
+    },
+    "Tribal Totem": {
+      "need": [
+        "Kandarin"
+      ]
+    },
+    "Troll Romance": {
+      "need": [
+        "Asgarnia",
+        "Kandarin"
+      ]
+    },
+    "Troll Stronghold": {
+      "auto": [
+        "Asgarnia",
+        "Kandarin",
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Twilight's Promise": {
+      "auto": [
+        "Varlamore"
+      ]
+    },
+    "Underground Pass": {
+      "auto": [
+        "Fremennik",
+        "Tirannwn"
+      ]
+    },
+    "Vampyre Slayer": {
+      "need": [
+        "Misthalin"
+      ]
+    },
+    "Wanted!": {
+      "need": [
+        "Asgarnia",
+        "Morytania",
+        "Wilderness"
+      ],
+      "auto": [
+        "Desert",
+        "Fremennik"
+      ]
+    },
+    "Watchtower": {
+      "auto": [
+        "Kandarin"
+      ]
+    },
+    "Waterfall Quest": {
+      "need": [
+        "Kandarin"
+      ],
+      "auto": [
+        "Desert",
+        "Fremennik",
+        "Tirannwn"
+      ]
+    },
+    "What Lies Below": {
+      "need": [
+        "Desert",
+        "Wilderness"
+      ]
+    },
+    "Witch's House": {
+      "need": [
+        "Asgarnia"
+      ]
+    },
+    "Witch's Potion": {
+      "need": [
+        "Asgarnia"
+      ]
+    },
+    "X Marks the Spot": {
+      "need": [
+        "Asgarnia"
+      ],
+      "auto": [
+        "Fremennik",
+        "Kourend"
+      ]
+    },
+    "Zogre Flesh Eaters": {
+      "need": [
+        "Kandarin"
+      ],
+      "auto": [
+        "Morytania"
+      ]
+    }
   },
   "content": {
-    "Zulrah": ["Tirannwn"],
-    "Vorkath": ["Fremennik"],
-    "Barrows": ["Morytania"],
-    "Barrows Chests": ["Morytania"],
-    "Giant Mole": ["Asgarnia"],
-    "Chambers of Xeric": ["Kourend"],
-    "Theatre of Blood": ["Morytania"],
-    "Tombs of Amascut": ["Desert"],
-    "Corporeal Beast": ["Wilderness"],
-    "Callisto": ["Wilderness"],
-    "Callisto and Artio": ["Wilderness"],
-    "The Fight Caves": ["Karamja"],
-    "TzTok-Jad": ["Karamja"],
-    "The Inferno": ["Karamja"]
+    "Aberrant Spectre": {
+      "any": [
+        "Morytania"
+      ]
+    },
+    "Alchemical Hydra": {
+      "any": [
+        "Kourend"
+      ]
+    },
+    "Amoxliatl": {
+      "any": [
+        "Varlamore"
+      ]
+    },
+    "Araxxor": {
+      "any": [
+        "Morytania"
+      ]
+    },
+    "Barrows": {
+      "any": [
+        "Morytania"
+      ]
+    },
+    "Barrows Chests": {
+      "any": [
+        "Morytania"
+      ]
+    },
+    "Basilisk Knight": {
+      "any": [
+        "Fremennik"
+      ]
+    },
+    "Black Dragon": {
+      "any": [
+        "Misthalin",
+        "Asgarnia",
+        "Kandarin",
+        "Fremennik",
+        "Tirannwn",
+        "Kourend",
+        "Wilderness"
+      ]
+    },
+    "Bloodveld": {
+      "any": [
+        "Asgarnia",
+        "Morytania",
+        "Tirannwn",
+        "Kourend",
+        "Wilderness"
+      ]
+    },
+    "Brutal Black Dragon": {
+      "any": [
+        "Kourend"
+      ]
+    },
+    "Brutus": {
+      "any": [
+        "Misthalin"
+      ]
+    },
+    "Bryophyta": {
+      "any": [
+        "Misthalin"
+      ]
+    },
+    "Callisto": {
+      "any": [
+        "Wilderness"
+      ]
+    },
+    "Callisto and Artio": {
+      "any": [
+        "Wilderness"
+      ]
+    },
+    "Cerberus": {
+      "any": [
+        "Asgarnia"
+      ]
+    },
+    "Chambers of Xeric": {
+      "any": [
+        "Kourend"
+      ]
+    },
+    "Chambers of Xeric: Challenge Mode": {
+      "any": [
+        "Kourend"
+      ]
+    },
+    "Chambers of Xeric: CM": {
+      "any": [
+        "Kourend"
+      ]
+    },
+    "Chaos Elemental": {
+      "any": [
+        "Wilderness"
+      ]
+    },
+    "Chaos Fanatic": {
+      "any": [
+        "Wilderness"
+      ]
+    },
+    "Commander Zilyana": {
+      "any": [
+        "Asgarnia"
+      ]
+    },
+    "Corporeal Beast": {
+      "any": [
+        "Wilderness"
+      ]
+    },
+    "Corrupted Hunllef": {
+      "any": [
+        "Tirannwn"
+      ]
+    },
+    "Crazy Archaeologist": {
+      "any": [
+        "Wilderness"
+      ]
+    },
+    "Crystalline Hunllef": {
+      "any": [
+        "Tirannwn"
+      ]
+    },
+    "Dagannoth Kings": {
+      "any": [
+        "Fremennik"
+      ]
+    },
+    "Dagannoth Prime": {
+      "any": [
+        "Fremennik"
+      ]
+    },
+    "Dagannoth Rex": {
+      "any": [
+        "Fremennik"
+      ]
+    },
+    "Dagannoth Supreme": {
+      "any": [
+        "Fremennik"
+      ]
+    },
+    "Demonic Gorilla": {
+      "any": [
+        "Kandarin"
+      ]
+    },
+    "Deranged Archaeologist": {
+      "any": [
+        "Misthalin"
+      ]
+    },
+    "Doom of Mokhaiotl": {
+      "any": [
+        "Varlamore"
+      ]
+    },
+    "Duke Sucellus": {
+      "any": [
+        "Fremennik"
+      ]
+    },
+    "Fire Giant": {
+      "any": [
+        "Misthalin",
+        "Karamja",
+        "Kandarin",
+        "Desert",
+        "Kourend",
+        "Wilderness"
+      ]
+    },
+    "Fortis Colosseum": {
+      "any": [
+        "Varlamore"
+      ]
+    },
+    "Fragment of Seren": {
+      "any": [
+        "Tirannwn"
+      ]
+    },
+    "Galvek": {
+      "any": [
+        "Kandarin"
+      ]
+    },
+    "Gargoyle": {
+      "any": [
+        "Morytania"
+      ]
+    },
+    "General Graardor": {
+      "any": [
+        "Asgarnia"
+      ]
+    },
+    "Giant Mole": {
+      "any": [
+        "Asgarnia"
+      ]
+    },
+    "Giants": {
+      "any": [
+        "Kourend"
+      ]
+    },
+    "Glough": {
+      "any": [
+        "Kandarin"
+      ]
+    },
+    "Greater Demon": {
+      "any": [
+        "Misthalin",
+        "Karamja",
+        "Asgarnia",
+        "Kandarin",
+        "Morytania",
+        "Kourend",
+        "Wilderness"
+      ]
+    },
+    "Grotesque Guardians": {
+      "any": [
+        "Morytania"
+      ]
+    },
+    "Hellhound": {
+      "any": [
+        "Asgarnia",
+        "Kandarin",
+        "Kourend",
+        "Wilderness"
+      ]
+    },
+    "Hespori": {
+      "any": [
+        "Kourend"
+      ]
+    },
+    "K'ril Tsutsaroth": {
+      "any": [
+        "Asgarnia"
+      ]
+    },
+    "Kalphite Queen": {
+      "any": [
+        "Desert"
+      ]
+    },
+    "King Black Dragon": {
+      "any": [
+        "Wilderness"
+      ]
+    },
+    "Kraken": {
+      "any": [
+        "Kandarin"
+      ]
+    },
+    "Kree'arra": {
+      "any": [
+        "Asgarnia"
+      ]
+    },
+    "Kurask": {
+      "any": [
+        "Fremennik",
+        "Tirannwn"
+      ]
+    },
+    "Leviathan": {
+      "any": [
+        "Desert"
+      ]
+    },
+    "Lizardman Shaman": {
+      "any": [
+        "Kourend"
+      ]
+    },
+    "Mimic": {
+      "any": [
+        "Kourend"
+      ]
+    },
+    "Moons of Peril": {
+      "any": [
+        "Varlamore"
+      ]
+    },
+    "Nex": {
+      "any": [
+        "Asgarnia"
+      ]
+    },
+    "None": {
+      "any": [
+        "Kourend"
+      ]
+    },
+    "Obor": {
+      "any": [
+        "Misthalin"
+      ]
+    },
+    "Phantom Muspah": {
+      "any": [
+        "Fremennik"
+      ]
+    },
+    "Phosani's Nightmare": {
+      "any": [
+        "Morytania"
+      ]
+    },
+    "Royal Titans": {
+      "any": [
+        "Asgarnia"
+      ]
+    },
+    "Sarachnis": {
+      "any": [
+        "Kourend"
+      ]
+    },
+    "Scorpia": {
+      "any": [
+        "Wilderness"
+      ]
+    },
+    "Scurrius": {
+      "any": [
+        "Misthalin"
+      ]
+    },
+    "Skeletal Wyvern": {
+      "any": [
+        "Asgarnia"
+      ]
+    },
+    "Skotizo": {
+      "any": [
+        "Kourend"
+      ]
+    },
+    "Tempoross": {
+      "any": [
+        "Desert"
+      ]
+    },
+    "The Fight Caves": {
+      "any": [
+        "Karamja"
+      ]
+    },
+    "The Gauntlet": {
+      "any": [
+        "Tirannwn"
+      ]
+    },
+    "The Hueycoatl": {
+      "any": [
+        "Varlamore"
+      ]
+    },
+    "The Inferno": {
+      "any": [
+        "Karamja"
+      ]
+    },
+    "The Leviathan": {
+      "any": [
+        "Desert"
+      ]
+    },
+    "The Mimic": {
+      "any": [
+        "Kourend"
+      ]
+    },
+    "The Nightmare": {
+      "any": [
+        "Morytania"
+      ]
+    },
+    "The Whisperer": {
+      "any": [
+        "Asgarnia",
+        "Kourend"
+      ]
+    },
+    "Theatre of Blood": {
+      "any": [
+        "Morytania"
+      ]
+    },
+    "Theatre of Blood: Entry Mode": {
+      "any": [
+        "Morytania"
+      ]
+    },
+    "Theatre of Blood: Hard Mode": {
+      "any": [
+        "Morytania"
+      ]
+    },
+    "Thermonuclear Smoke Devil": {
+      "any": [
+        "Kandarin"
+      ]
+    },
+    "Tombs of Amascut": {
+      "any": [
+        "Desert"
+      ]
+    },
+    "Tombs of Amascut: Entry Mode": {
+      "any": [
+        "Desert"
+      ]
+    },
+    "Tombs of Amascut: Expert Mode": {
+      "any": [
+        "Desert"
+      ]
+    },
+    "Tormented Demon": {
+      "any": [
+        "Misthalin"
+      ]
+    },
+    "TzHaar": {
+      "any": [
+        "Karamja"
+      ]
+    },
+    "TzHaar-Ket-Rak's Challenges": {
+      "any": [
+        "Karamja"
+      ]
+    },
+    "TzKal-Zuk": {
+      "any": [
+        "Karamja"
+      ]
+    },
+    "TzTok-Jad": {
+      "any": [
+        "Karamja"
+      ]
+    },
+    "Vardorvis": {
+      "any": [
+        "Varlamore"
+      ]
+    },
+    "Venenatis": {
+      "any": [
+        "Wilderness"
+      ]
+    },
+    "Venenatis and Spindel": {
+      "any": [
+        "Wilderness"
+      ]
+    },
+    "Vet'ion": {
+      "any": [
+        "Wilderness"
+      ]
+    },
+    "Vet'ion and Calvar'ion": {
+      "any": [
+        "Wilderness"
+      ]
+    },
+    "Vorkath": {
+      "any": [
+        "Fremennik"
+      ]
+    },
+    "Whisperer": {
+      "any": [
+        "Asgarnia",
+        "Kourend"
+      ]
+    },
+    "Wintertodt": {
+      "any": [
+        "Kourend"
+      ]
+    },
+    "Wyrm": {
+      "any": [
+        "Kourend"
+      ]
+    },
+    "Yama": {
+      "any": [
+        "Kourend"
+      ]
+    },
+    "Zalcano": {
+      "any": [
+        "Tirannwn"
+      ]
+    },
+    "Zulrah": {
+      "any": [
+        "Tirannwn"
+      ]
+    }
+  },
+  "snapshot": {
+    "from": "OSRS Wiki",
+    "date": "2026-12-15",
+    "quests": "Raging Echoes League/Guide/Quests",
+    "content": "Leagues Combat Achievements, by area"
   }
 }

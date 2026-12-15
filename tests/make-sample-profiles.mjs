@@ -158,7 +158,7 @@ const ACCOUNTS = [
     // A league account a week in: separate world, its own profile, XP multiplied (here 5x, made up
     // for testing; the real value comes from the player's plugin setting).
     id: "league", name: "Sample League", accountType: "Normal",
-    league: { name: "Demonic Pacts League", xpMultiplier: 5, points: 5200 },
+    league: { name: "Demonic Pacts League", xpMultiplier: 5, points: 5200, regions: ["Karamja", "Kandarin", "Morytania", "Asgarnia"] },
     skills: levels(78, 74, 78, 77, 75, 62, 72, 70, 74, 62, 68, 72, 60, 64, 70, 52, 64, 57, 52, 54, 47, 42, 27, 15),
     finished: ["Lost City", "Priest in Peril", "Animal Magnetism", "Monkey Madness I", "Heroes' Quest"],
     inProgress: ["Desert Treasure I"],
