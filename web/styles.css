@@ -114,8 +114,10 @@ main { max-width: 1160px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 40px) 8
 .slotval .gicon { max-height: 18px; width: auto; image-rendering: pixelated; }
 .btn.small { padding: 3px 10px; font-size: 12px; }
 .btn.ghost { background: none; color: var(--muted); }
-.leaguebadge.more { cursor: default; padding: 2px 9px; }
-button.leaguebadge.more { cursor: pointer; }
+.leaguetrophy { margin-left: 0; border-color: color-mix(in srgb, var(--tier, var(--gold)) 65%, transparent);
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--tier, var(--gold)) 24%, transparent), var(--panel-2) 70%); }
+.leaguetrophy.more { cursor: default; }
+button.leaguetrophy.more { cursor: pointer; }
 .showcaselist .pick.none { color: var(--muted); font-style: italic; background: none; border: 1px dashed var(--line); }
 .showcaselist .pick.none.on { color: var(--text); border-style: solid; }
 .showcaselist .tag { font: 600 10px var(--sans); text-transform: uppercase; letter-spacing: .6px; color: var(--gold);

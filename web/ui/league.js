@@ -9,6 +9,7 @@ import { state, storeName } from "./state.js";
 import { renderSummary } from "./summary.js";
 import { renderShowcasePicker } from "./showcase.js";
 import { $, cap, esc } from "./dom.js";
+import { iconImg, leagueTrophyUrl } from "../game-icons.js";
 import { schedulePicks } from "./publish.js";
 
 export const leagueBadgeKey = (name) => `tm.leagueBadges:${keyOf(name)}`;
@@ -31,12 +32,22 @@ export function toggleLeagueBadge(league) {
   schedulePicks();
 }
 
-/** "Demonic Pacts · Dragon", with the tier's colour. */
-const badge = (t, extra = "") =>
-  `<span class="leaguebadge tier-${t.tier}${extra}" title="${esc(`${t.league}: ${cap(t.tier)} trophy`)}"><span class="pip" aria-hidden="true"></span>${esc(t.league)} · ${esc(cap(t.tier))}</span>`;
+/**
+ * One league badge: the trophy's own icon in a frame, like the showcase pet (tinted by tier), with
+ * "Demonic Pacts: Dragon trophy" as its tooltip. A button for the owner (opens the League slot);
+ * a trophy whose icon wasn't exported shows as a text pill instead.
+ */
+function badge(t, { preview = false } = {}) {
+  const label = `${t.league}: ${cap(t.tier)} trophy`;
+  const icon = iconImg(leagueTrophyUrl(t.league, t.tier), { cls: "gicon item" });
+  const inner = icon || `<span class="name">${esc(t.league)} · ${esc(cap(t.tier))}</span>`;
+  const cls = `showcase leaguetrophy tier-${t.tier}`;
+  if (preview || isReadOnly()) return `<span class="${cls}" title="${esc(label)}" role="img" aria-label="${esc(label)}">${inner}</span>`;
+  return `<button type="button" class="${cls}" data-showcase-open="league" title="${esc(`${label}. Click to change`)}" aria-label="${esc(`${label}. Change your league badges`)}">${inner}</button>`;
+}
 
 /** How many league badges the banner shows before the rest collapse into a "+N" chip. */
-export const LEAGUE_BANNER_MAX = 3;
+export const LEAGUE_BANNER_MAX = 5;
 
 /**
  * The badges the player chose, as one small cluster next to the name, for everyone who sees the
@@ -49,9 +60,9 @@ export function leagueBadgesHTML({ preview = false } = {}) {
   const rest = shown.slice(LEAGUE_BANNER_MAX);
   const names = rest.map((t) => `${t.league} (${cap(t.tier)})`).join(", ");
   const more = !rest.length ? ""
-    : preview || isReadOnly() ? `<span class="leaguebadge more" title="${esc(names)}">+${rest.length}</span>`
-      : `<button type="button" class="leaguebadge more" data-showcase-open="league" title="${esc(`Also shown: ${names}. Click to change`)}">+${rest.length}</button>`;
-  return `<div class="leaguebadges" aria-label="League trophies">${shown.slice(0, LEAGUE_BANNER_MAX).map((t) => badge(t)).join("")}${more}</div>`;
+    : preview || isReadOnly() ? `<span class="showcase leaguetrophy more" title="${esc(names)}"><span class="name">+${rest.length}</span></span>`
+      : `<button type="button" class="showcase leaguetrophy more" data-showcase-open="league" title="${esc(`Also shown: ${names}. Click to change`)}"><span class="name">+${rest.length}</span></button>`;
+  return `<div class="leaguebadges" aria-label="League trophies">${shown.slice(0, LEAGUE_BANNER_MAX).map((t) => badge(t, { preview })).join("")}${more}</div>`;
 }
 
 /** Whether this profile has any league trophy, so the showcase dialog has a League tab. */
@@ -63,7 +74,7 @@ export function leaguePickerHTML() {
   const rows = have.map((t) => {
     const on = state.leagueBadges.includes(t.league);
     return `<li><button type="button" class="pick${on ? " on" : ""}" data-league-badge="${esc(t.league)}" aria-pressed="${on}">
-      <span class="leaguebadge tier-${t.tier}"><span class="pip" aria-hidden="true"></span></span><span class="grow">${esc(t.league)}</span><span class="muted small">${esc(cap(t.tier))} trophy</span></button></li>`;
+      ${iconImg(leagueTrophyUrl(t.league, t.tier), { cls: "gicon tiny item" }) || `<span class="leaguebadge tier-${t.tier}"><span class="pip" aria-hidden="true"></span></span>`}<span class="grow">${esc(t.league)}</span><span class="muted small">${esc(cap(t.tier))} trophy</span></button></li>`;
   }).join("");
   return `<p class="note">Read from your League Trophies screen in game, so only trophies you own are listed. Switch on the leagues whose badge you want next to your name.</p><ul class="showcaselist">${rows}</ul>`;
 }
