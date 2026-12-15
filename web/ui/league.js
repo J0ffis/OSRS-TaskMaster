@@ -3,7 +3,10 @@
 // the game (the plugin reads the League Trophies screen), so they can't be claimed by hand.
 
 import { store } from "../storage.js";
-import { applyManual, leagueBadgePicks, leagueBadgesToShare, leagueInfo, leagueTrophies, LEAGUE_XP_CHOICES, withLeagueMultiplier } from "../recommender.js";
+import {
+  applyManual, leagueBadgePicks, leagueBadgesToShare, leagueInfo, leagueRegionList, leagueRegions, leagueRules, leagueTrophies,
+  LEAGUE_XP_CHOICES, regionHiddenContent, withLeagueMultiplier, withLeagueRegions,
+} from "../recommender.js";
 import { isReadOnly, keyOf } from "./data.js";
 import { state, storeName } from "./state.js";
 import { renderAll, renderSummary } from "./summary.js";
@@ -24,6 +27,40 @@ export function loadLeagueBadges(name) {
 // The league XP multiplier picked on this page for a profile (this browser only), instead of the
 // one the plugin sent: TaskMaster can't read it from the game, and it changes with relics.
 export const leagueXpKey = (name) => `tm.leagueXp:${keyOf(name)}`;
+/** The profile as the page works with it: hand marks, then the league choices (XP multiplier, regions). */
+export function rebuildSnap() {
+  state.snap = withLeagueRegions(withLeagueMultiplier(applyManual(state.raw, state.marks), state.leagueXp), state.leagueRegions);
+}
+
+// The regions picked for a league profile (this browser only): null until picked, so nothing is hidden
+// before the player says what their league lets them use.
+export const leagueRegionsKey = (name) => `tm.leagueRegions:${keyOf(name)}`;
+function loadLeagueRegions(name) {
+  try {
+    const v = JSON.parse(store.get(leagueRegionsKey(name)) ?? "null");
+    return Array.isArray(v) ? v.filter((r) => typeof r === "string") : null;
+  } catch { return null; }
+}
+/** Load this profile's league choices into state (call before rebuildSnap). */
+export function loadLeagueChoices(name) {
+  state.leagueXp = loadLeagueXp(name);
+  state.leagueRegions = loadLeagueRegions(name);
+}
+
+/** Tick or untick a region ("" clears the picks, so nothing is restricted again), then redo the suggestions and the route. */
+export function toggleRegion(region) {
+  const k = leagueRegionsKey(storeName(state.name));
+  if (!region) state.leagueRegions = null;
+  else {
+    const cur = new Set(state.leagueRegions ?? []);
+    if (!cur.delete(region)) cur.add(region);
+    state.leagueRegions = leagueRegionList().filter((r) => cur.has(r));
+  }
+  if (state.leagueRegions) store.set(k, JSON.stringify(state.leagueRegions)); else store.remove(k);
+  rebuildSnap();
+  renderAll();
+}
+
 export function loadLeagueXp(name) {
   const n = Math.floor(Number(store.get(leagueXpKey(name))));
   return n >= 1 && n <= 100 ? n : null;
@@ -35,7 +72,7 @@ export function setLeagueXp(value) {
   state.leagueXp = n >= 1 && n <= 100 ? n : null;
   const k = leagueXpKey(storeName(state.name));
   if (state.leagueXp) store.set(k, String(state.leagueXp)); else store.remove(k);
-  state.snap = withLeagueMultiplier(applyManual(state.raw, state.marks), state.leagueXp);
+  rebuildSnap();
   renderAll();
 }
 
@@ -48,8 +85,32 @@ export function leagueXpHTML() {
   if (!l || isReadOnly()) return "";
   const choices = [...new Set([...LEAGUE_XP_CHOICES, l.xpMultiplier])].sort((a, b) => a - b);
   const fromPlugin = leagueInfo(state.raw)?.xpMultiplier ?? 1;
-  return `<div class="leaguexp"><label class="muted small" title="Training times and your route divide by this. The plugin's League XP multiplier setting fills it in; change it here to see what a different multiplier does.">${esc(l.name)} XP multiplier
+  return `${regionsHTML(l)}<div class="leaguexp"><label class="muted small" title="Training times and your route divide by this. The plugin's League XP multiplier setting fills it in; change it here to see what a different multiplier does.">${esc(l.name)} XP multiplier
     <select id="leaguexp">${choices.map((m) => `<option value="${m}"${m === l.xpMultiplier ? " selected" : ""}>${m}x${m === fromPlugin ? " (from the plugin)" : ""}</option>`).join("")}</select></label>${state.leagueXp ? '<button type="button" id="leaguexpreset" class="link small">Use the plugin\'s</button>' : ""}</div>`;
+}
+
+/**
+ * The league region chips: tick the regions your league lets you use and suggestions and the route
+ * leave out what sits in the others. Regions the league always opens are ticked and fixed. Nothing is
+ * hidden until you tick one.
+ */
+function regionsHTML(l) {
+  const regions = leagueRegionList();
+  if (!regions.length) return "";
+  const rules = leagueRules(state.snap);
+  const r = leagueRegions(state.snap);
+  const picked = state.leagueRegions ?? [];
+  const hidden = r ? regionHiddenContent(state.snap) : [];
+  const limit = rules.limit ? ` ${picked.length} of ${rules.limit} picked${picked.length > rules.limit ? " (more than the league allows)" : ""}.` : "";
+  const chips = regions.map((x) => {
+    const always = rules.always.includes(x);
+    const on = always || picked.includes(x);
+    return `<button type="button" class="toggle regionchip" data-region="${esc(x)}" aria-pressed="${on}"${always ? " disabled" : ""} title="${always ? "Always open in this league" : on ? "Click to lock this region" : "Click to unlock this region"}">${esc(x)}</button>`;
+  }).join("");
+  const out = hidden.length
+    ? `<details class="regionout"><summary>${hidden.length} quest${hidden.length === 1 ? "" : "s"}, boss${hidden.length === 1 ? "" : "es"} and log page${hidden.length === 1 ? "" : "s"} out of reach</summary><ul>${hidden.map((h) => `<li>${esc(h.content)} <span class="muted">needs ${esc(h.regions.join(", "))}</span></li>`).join("")}</ul></details>`
+    : "";
+  return `<div class="leagueregions"><div class="muted small" title="${esc(rules.note)}">${esc(l.name)} regions you can use.${limit}${r ? "" : " Nothing is left out until you pick one."} ${state.leagueRegions ? '<button type="button" id="regionreset" class="link small">Clear</button>' : ""}</div><div class="regionchips">${chips}</div>${out}</div>`;
 }
 
 $("#summary").addEventListener("change", (e) => {
@@ -57,6 +118,9 @@ $("#summary").addEventListener("change", (e) => {
 });
 $("#summary").addEventListener("click", (e) => {
   if (e.target.closest("#leaguexpreset") && !isReadOnly()) setLeagueXp("");
+  const chip = e.target.closest("[data-region]");
+  if (chip && !isReadOnly()) toggleRegion(chip.dataset.region);
+  if (e.target.closest("#regionreset") && !isReadOnly()) toggleRegion("");
 });
 
 /** Show or hide one league's badge (the owner's choice; visitors of a share link see it too). */

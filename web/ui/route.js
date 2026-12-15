@@ -1,7 +1,7 @@
 // The route planner and the pinned route.
 
 import {
-  goalProgress, hoursRangeText, accountKind, goalTitle, planRoute, isGeneralCa, shopNote,
+  goalProgress, hoursRangeText, accountKind, goalTitle, planRoute, isGeneralCa, shopNote, leagueInfo,
 } from "../recommender.js";
 import { store } from "../storage.js";
 import { state, storeName } from "./state.js";
@@ -45,7 +45,8 @@ function stepHTML(s, { showFor = true } = {}) {
   // says what its note says (the note is for the RuneLite panel, which doesn't show `neededBy`).
   const note = items ? "Ironman: you can't buy these, so make or gather them before you start"
     : s.iron && s.kind === "skill" && neededText ? null : s.note;
-  const sub = [neededText, forText, note].filter(Boolean).join(". ");
+  const lockedRegion = s.blocked?.length ? `Needs the ${s.blocked.join(", ")} region${s.blocked.length === 1 ? "" : "s"}, which your league account hasn't unlocked` : "";
+  const sub = [lockedRegion, neededText, forText, note].filter(Boolean).join(". ");
   return `<span class="pt">${title}</span>${s.iron ? `<span class="ironstep" title="Only on Ironman routes: for quest items you can't buy">Ironman</span>` : ""}${s.completes.length ? " ✓ goal" : ""}${s.shared ? `<span class="shared" title="${esc(s.forGoals.join(", "))}">shared by ${s.forGoals.length}</span>` : ""}
     ${s.hours ? `<span class="ph">· ${esc(hoursRangeText(s.hours))}</span>` : ""}
     ${sub ? `<span class="pf">${esc(sub)}</span>` : ""}${items}`;
@@ -71,11 +72,12 @@ function planTimeText(plan) {
 /** The notes under a plan: what it couldn't plan, and where the times come from. */
 function planNotes(plan) {
   return `
+    ${plan.blocked?.length ? `<p class="plannote"><b>Can't be finished with your regions:</b> ${plan.blocked.map((b) => `${esc(b.title)} (needs ${esc(b.regions.join(", "))})`).join("; ")}. Unlock the region above, or drop the goal.</p>` : ""}
     ${plan.unchecked?.length ? `<p class="plannote">Not in this profile, so not planned (if you haven't done them, copy a fresh profile from the plugin): ${esc(plan.unchecked.join(", "))}.</p>` : ""}
     ${plan.unknown.length ? `<p class="plannote">Not in our requirement tables, so their own requirements aren't included (check the wiki): ${esc(plan.unknown.join(", "))}.</p>` : ""}
     ${plan.unordered?.length ? `<p class="plannote">Left out because our requirement tables have them waiting for each other, so they can't be put in order (check the wiki): ${esc(plan.unordered.join(", "))}.</p>` : ""}
     ${plan.skipped.length ? `<p class="plannote">Custom goals aren't planned: ${esc(plan.skipped.join(", "))}.</p>` : ""}
-    <p class="plannote">Quest requirements are from the OSRS Wiki, down every prerequisite chain. Times use the wiki training guides' XP rates and assume you start each skill where you are now. Fixed XP from quests earlier on the route (OSRS Wiki) is taken off the training; quest lamps, where you choose the skill, are listed but not counted. A requirement the wiki says a boost can meet is planned at the boosted level for accounts that aren't Ironmen (the step says so); items you already own aren't counted.${accountKind(state.snap).iron ? " As an Ironman, quest and diary items you can't buy are steps of their own (only the quests and diary tiers we've checked so far)." : ""}</p>`;
+    <p class="plannote">Quest requirements are from the OSRS Wiki, down every prerequisite chain. Times use the wiki training guides' XP rates and assume you start each skill where you are now. Fixed XP from quests earlier on the route (OSRS Wiki) is taken off the training; quest lamps, where you choose the skill, are listed but not counted. A requirement the wiki says a boost can meet is planned at the boosted level for accounts that aren't Ironmen (the step says so); items you already own aren't counted.${leagueInfo(state.snap) ? ` On a league account the XP multiplier applies to training times and to quest XP rewards alike (lamps shown multiplied too).` : ""}${accountKind(state.snap).iron ? " As an Ironman, quest and diary items you can't buy are steps of their own (only the quests and diary tiers we've checked so far)." : ""}</p>`;
 }
 
 export function renderPlan() {

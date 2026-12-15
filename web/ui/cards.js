@@ -212,7 +212,7 @@ export const titleHTML = (c, title = c.title) => {
 /** "Rewards & unlocks" for a quest suggestion or quest goal: opens out under the card's list. */
 function questMoreHTML(c) {
   const name = c.meta?.quest ?? (c.goal?.type === "quest" ? c.goal.quest : null);
-  const d = name ? questDetails(name) : null;
+  const d = name ? questDetails(name, state.snap) : null;
   if (!d) return "";
   const more = (list, n = 6) => (list.length > n ? `${list.slice(0, n).join(", ")} and ${list.length - n} more` : list.join(", "));
   const rows = [

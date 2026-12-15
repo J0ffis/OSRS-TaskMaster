@@ -60,6 +60,7 @@ export const state = {
   source: null,
   showcase: {}, // what the player chose to show off: { item, boss, quest, skill } (each optional)
   showcaseTab: null, // the slot open in the showcase dialog, or null for the slot list
+  leagueRegions: null, // the league regions picked on this page for this profile (null: none picked yet, nothing restricted)
   leagueXp: null, // the league XP multiplier picked on this page for this profile (null: the plugin's value)
   leagueBadges: [], // league names whose trophy badge the player chose to show (none by default)
 };

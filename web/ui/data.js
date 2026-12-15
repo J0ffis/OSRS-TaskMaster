@@ -3,7 +3,7 @@
 import { store } from "../storage.js";
 import { SYNC_API, UPLOAD_LIVE } from "../config.js";
 import { cleanServerText } from "../server-text.js";
-import { applyManual, leagueBadgesToShare, showcaseToShare, withLeagueMultiplier } from "../recommender.js";
+import { leagueBadgesToShare, showcaseToShare } from "../recommender.js";
 import { addressFor } from "../address.js";
 import { applyFocus, keepUpload, saveGoals, unchangedUpload, withoutWealth } from "./publish.js";
 import { SAMPLE, sampleAccount, state, storeName } from "./state.js";
@@ -12,7 +12,7 @@ import { loadMarks } from "./marks.js";
 import { loadHidden } from "./hidden.js";
 import { loadRoute } from "./route.js";
 import { loadShowcase, showcaseKey } from "./showcase.js";
-import { leagueBadgeKey, loadLeagueBadges, loadLeagueXp } from "./league.js";
+import { leagueBadgeKey, loadLeagueBadges, loadLeagueChoices, rebuildSnap } from "./league.js";
 import { refreshKnown } from "./import.js";
 import { loadSharedView, renderAll } from "./summary.js";
 import { $ } from "./dom.js";
@@ -40,7 +40,7 @@ export const local = {
   },
   has: (name) => store.get(`tm.profile:${keyOf(name)}`) !== null,
   forget(name) {
-    for (const k of ["profile", "goals", "marks", "hidden", "history", "seen", "prev", "route", "showcase", "leagueBadges", "leagueXp", "source"]) store.remove(`tm.${k}:${keyOf(name)}`);
+    for (const k of ["profile", "goals", "marks", "hidden", "history", "seen", "prev", "route", "showcase", "leagueBadges", "leagueXp", "leagueRegions", "source"]) store.remove(`tm.${k}:${keyOf(name)}`);
     store.set("tm.profileNames", JSON.stringify(local.names().filter((n) => keyOf(n) !== keyOf(name))));
   },
   goals: (name) => store.json(`tm.goals:${keyOf(name)}`, []),
@@ -137,8 +137,8 @@ export async function load(name, opts = {}) {
     const key = storeName(name);
     state.prev = trackPrevious(key, state.raw, state.goals);
     state.marks = loadMarks(key, state.raw);
-    state.leagueXp = loadLeagueXp(key);
-    state.snap = withLeagueMultiplier(applyManual(state.raw, state.marks), state.leagueXp);
+    loadLeagueChoices(key);
+    rebuildSnap();
     state.hidden = loadHidden(key);
     state.route = loadRoute(key);
     state.showcase = loadShowcase(key);

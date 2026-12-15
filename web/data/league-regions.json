@@ -1,0 +1,34 @@
+{
+  "about": "Which league region each quest, boss and collection log page sits in, and each league's region rules. The index below is a small hand-made SEED (regions I'm sure of); it is meant to be replaced by an OSRS Wiki snapshot (scripts/Update-GameData.ps1) and anything not listed here is treated as open in every region. League rules are guesses until the game publishes them: edit `leagues` (or pick regions on the page) when a league's rules are announced.",
+  "regions": ["Misthalin", "Karamja", "Asgarnia", "Kandarin", "Morytania", "Desert", "Fremennik", "Tirannwn", "Kourend", "Wilderness"],
+  "leagues": {
+    "default": { "always": [], "limit": null, "note": "No rules known yet: tick the regions your league lets you use." }
+  },
+  "quests": {
+    "Cook's Assistant": ["Misthalin"],
+    "Priest in Peril": ["Misthalin", "Morytania"],
+    "Haunted Mine": ["Morytania"],
+    "Ghosts Ahoy": ["Morytania"],
+    "Desert Treasure I": ["Desert"],
+    "Legends' Quest": ["Karamja"],
+    "Regicide": ["Tirannwn", "Kandarin"],
+    "Horror from the Deep": ["Kandarin"],
+    "Barbarian Training": ["Fremennik"]
+  },
+  "content": {
+    "Zulrah": ["Tirannwn"],
+    "Vorkath": ["Fremennik"],
+    "Barrows": ["Morytania"],
+    "Barrows Chests": ["Morytania"],
+    "Giant Mole": ["Asgarnia"],
+    "Chambers of Xeric": ["Kourend"],
+    "Theatre of Blood": ["Morytania"],
+    "Tombs of Amascut": ["Desert"],
+    "Corporeal Beast": ["Wilderness"],
+    "Callisto": ["Wilderness"],
+    "Callisto and Artio": ["Wilderness"],
+    "The Fight Caves": ["Karamja"],
+    "TzTok-Jad": ["Karamja"],
+    "The Inferno": ["Karamja"]
+  }
+}

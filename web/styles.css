@@ -116,6 +116,11 @@ main { max-width: 1160px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 40px) 8
 .btn.ghost { background: none; color: var(--muted); }
 .leaguetrophy { margin-left: 0; border-color: color-mix(in srgb, var(--tier, var(--gold)) 65%, transparent);
   background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--tier, var(--gold)) 24%, transparent), var(--panel-2) 70%); }
+.leagueregions { margin: 6px 0; }
+.regionchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.regionchip[disabled] { opacity: .7; cursor: default; }
+.regionout { font-size: 13px; margin: 4px 0; }
+.regionout ul { margin: 6px 0 0 18px; padding: 0; }
 .leaguexp { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
 .leaguexp select { margin-left: 6px; }
 .leaguetrophy.more { cursor: default; }

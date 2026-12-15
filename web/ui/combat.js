@@ -132,7 +132,7 @@ function renderCaPlanner() {
   const row = (b) => {
     const tiers = CA_TIERS.filter((t) => b.byTier[t]).map((t) => `${b.byTier[t]} ${t}`).join(", ");
     const sub = [tiers, TIER_LABEL[b.effort],
-      b.locked ? `<span class="lock">Needs ${esc(b.locked.needs.join(", "))} (planned on the route)</span>` : "",
+      b.locked ? `<span class="lock">Needs ${esc(b.locked.needs.join(", "))}${b.locked.region ? " (not unlocked in your league)" : " (planned on the route)"}</span>` : "",
       b.wilderness ? "Wilderness" : ""].filter(Boolean).join(" · ");
     const mine = pickedOf(b);
     const all = mine.length === b.tasks.length;
