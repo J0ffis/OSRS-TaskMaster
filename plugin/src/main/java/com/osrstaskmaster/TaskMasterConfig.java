@@ -45,8 +45,11 @@ public interface TaskMasterConfig extends Config
 	@ConfigItem(
 		keyName = "minMinutesBetweenSyncs",
 		name = "Min minutes between updates",
-		description = "Updates happen at most this often.<br>"
-			+ "Longer means less load on the upload service.",
+		description = "Levels, quests, diaries and other milestones<br>"
+			+ "update at most this often. Routine progress (kill<br>"
+			+ "counts, Slayer progress, bank counts) waits three<br>"
+			+ "times as long, up to an hour. Logging out or<br>"
+			+ "hopping sends whatever is waiting.",
 		position = 3
 	)
 	default int minMinutesBetweenSyncs()

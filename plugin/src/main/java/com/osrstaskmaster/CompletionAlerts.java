@@ -72,7 +72,8 @@ class CompletionAlerts
 		this.progressSink = progressSink;
 	}
 
-	void onStatChanged(StatChanged e)
+	/** Returns whether this was a level-up (an important change: see UploadService.changed). */
+	boolean onStatChanged(StatChanged e)
 	{
 		Integer before = lastLevels.put(e.getSkill(), e.getLevel());
 		boolean levelUp = before != null && e.getLevel() > before;
@@ -80,10 +81,14 @@ class CompletionAlerts
 		{
 			scheduleCheck();
 		}
+		return levelUp;
 	}
 
-	/** A game message that isn't one of ours: it may mean something was finished. */
-	void onGameMessage(String message)
+	/**
+	 * A game message that isn't one of ours: it may mean something was finished. Returns whether
+	 * it did (a quest, diary, combat task, level or collection log slot): an important change.
+	 */
+	boolean onGameMessage(String message)
 	{
 		GameCompletions.Popup popup = GameCompletions.parse(message);
 		if (popup != null && config.completionPopup())
@@ -92,10 +97,12 @@ class CompletionAlerts
 			gamePopupAt.put(popup.kind, System.currentTimeMillis());
 			overlay.show(popup);
 		}
-		if (MAYBE_DONE.matcher(message).find())
+		boolean maybeDone = MAYBE_DONE.matcher(message).find();
+		if (maybeDone)
 		{
 			scheduleCheck();
 		}
+		return popup != null || maybeDone;
 	}
 
 	/** Once per game tick, after login settles: runs the check that was scheduled. */

@@ -264,6 +264,97 @@ public class UploadServiceTest
 		assertEquals("clicks within the half minute cost the service nothing", requests, r.server.count());
 	}
 
+	/** A rig with a 10 minute gap, a clock the test moves, and one upload already sent. */
+	private static Rig tiered(long[] clock)
+	{
+		Rig r = rig();
+		r.minMinutes[0] = 10;
+		clock[0] = 1_000_000_000L;
+		r.upload.clock = () -> clock[0];
+		r.upload.sync(false);
+		await(() -> r.view.said("Uploaded at"));
+		r.clientThread.runAll();
+		assertEquals(1, puts(r));
+		return r;
+	}
+
+	private static final long MINUTE = 60_000L;
+
+	@Test
+	public void routineProgressWaitsThreeTimesTheGapAndMilestonesDoNot()
+	{
+		long[] t = new long[1];
+		Rig routine = tiered(t);
+		routine.upload.changedRoutine(); // a kill count
+		t[0] += 11 * MINUTE;
+		routine.upload.tick();
+		assertEquals("11 minutes is not enough for kill counts", 1, puts(routine));
+		t[0] += 20 * MINUTE; // 31 minutes in all
+		routine.upload.tick();
+		await(() -> puts(routine) == 2);
+
+		Rig milestone = tiered(t);
+		milestone.upload.changed(); // a level-up, a quest, a collection log slot
+		t[0] += 11 * MINUTE;
+		milestone.upload.tick();
+		await(() -> puts(milestone) == 2);
+
+		Rig mixed = tiered(t);
+		mixed.upload.changedRoutine();
+		mixed.upload.changed(); // a milestone among the kill counts: the whole profile goes at the normal pace
+		t[0] += 11 * MINUTE;
+		mixed.upload.tick();
+		await(() -> puts(mixed) == 2);
+	}
+
+	@Test
+	public void routineProgressNeverWaitsMoreThanAnHour()
+	{
+		long[] t = new long[1];
+		Rig r = tiered(t);
+		r.minMinutes[0] = 60; // three times that would be three hours
+		r.upload.changedRoutine();
+		t[0] += 59 * MINUTE;
+		r.upload.tick();
+		assertEquals(1, puts(r));
+		t[0] += 2 * MINUTE;
+		r.upload.tick();
+		await(() -> puts(r) == 2);
+	}
+
+	@Test
+	public void leavingTheWorldSendsRoutineProgressWithoutWaiting()
+	{
+		long[] t = new long[1];
+		Rig r = tiered(t);
+		r.upload.changedRoutine();
+		t[0] += 2 * MINUTE;
+		r.upload.tick(); // far too soon for an update: a copy is kept instead
+		assertEquals(1, puts(r));
+		r.upload.flushPending(); // logging out or hopping
+		await(() -> puts(r) == 2);
+	}
+
+	@Test
+	public void anUploadThatFailedIsRetriedAtTheBackoffPaceNotTheRoutineOne()
+	{
+		long[] t = new long[1];
+		Rig r = tiered(t);
+		r.server.answer = req -> req.method().equals("PUT") ? new Reply(503, "oops", null) : NO_PICKS;
+		r.upload.changedRoutine();
+		t[0] += 31 * MINUTE;
+		r.upload.tick();
+		await(() -> r.view.said("Upload failed: server error 503"));
+		r.clientThread.runAll();
+		assertEquals(2, puts(r));
+
+		r.server.answer = req -> req.method().equals("PUT") ? OK : NO_PICKS;
+		r.upload.backoff.succeeded(); // the wait is over
+		t[0] += 11 * MINUTE; // past the normal gap, well short of the routine one
+		r.upload.tick();
+		await(() -> puts(r) == 3);
+	}
+
 	@Test
 	public void theSyncButtonDoesNothingOutsideDeveloperMode()
 	{

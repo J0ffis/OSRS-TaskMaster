@@ -254,7 +254,7 @@ public class TaskMasterPlugin extends Plugin
 		// A collection log page whose kill counts weren't drawn yet when it was read: once more.
 		if (collectionLog.retryKillCounts())
 		{
-			upload.changed();
+			upload.changedRoutine();
 		}
 		upload.tick();
 	}
@@ -271,7 +271,7 @@ public class TaskMasterPlugin extends Plugin
 			ItemContainer bank = client.getItemContainer(InventoryID.BANK);
 			if (bank != null && supplies.onContainer(InventoryID.BANK, bank))
 			{
-				upload.changed();
+				upload.changedRoutine();
 			}
 		}
 		upload.onSettled();
@@ -299,7 +299,7 @@ public class TaskMasterPlugin extends Plugin
 		}
 		if (supplies.onContainer(e.getContainerId(), e.getItemContainer()))
 		{
-			upload.changed();
+			upload.changedRoutine();
 		}
 	}
 
@@ -345,7 +345,11 @@ public class TaskMasterPlugin extends Plugin
 		{
 			return; // "TaskMaster: Suggestion completed: … collection log" would start another check
 		}
-		alerts.onGameMessage(msg);
+		// A quest, diary, combat task, level or collection log slot just finished: an important change.
+		if (alerts.onGameMessage(msg))
+		{
+			upload.changed();
+		}
 		Map.Entry<String, Integer> kc = ClogKillCounts.parseChat(msg);
 		if (kc != null)
 		{
@@ -355,7 +359,7 @@ public class TaskMasterPlugin extends Plugin
 			// A chat message comes as the kill happens, so it times your pace too.
 			pace.killCount(store.bossPace, kc.getKey(), kc.getValue(), System.currentTimeMillis());
 			storeUnsaved = true;
-			upload.changed();
+			upload.changedRoutine(); // kill counts tick all day: they wait for the longer gap
 		}
 		else if (msg.startsWith("New item added to your collection log:"))
 		{
@@ -375,7 +379,7 @@ public class TaskMasterPlugin extends Plugin
 		boolean slayerVarp = varp == VarPlayerID.SLAYER_COUNT || varp == VarPlayerID.SLAYER_TARGET;
 		if (reader.settle.settled() && (slayerVarp || varp == VarPlayerID.SLAYER_AREA || varp == VarPlayerID.SLAYER_STORED_VARP))
 		{
-			upload.changed();
+			upload.changedRoutine(); // a finished task is important: announceSlayerTask
 		}
 		if (reader.settle.settled() && slayerVarp)
 		{
@@ -431,7 +435,11 @@ public class TaskMasterPlugin extends Plugin
 	@Subscribe
 	public void onStatChanged(StatChanged e)
 	{
-		alerts.onStatChanged(e);
+		// A level-up changes what the website would suggest: it goes out at the normal pace, not the routine one.
+		if (alerts.onStatChanged(e))
+		{
+			upload.changed();
+		}
 	}
 
 	/** A different account, or the plugin stopping: no goal, alert or Slayer task carries over. */

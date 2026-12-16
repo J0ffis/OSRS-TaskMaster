@@ -49,9 +49,21 @@ class UploadService
 	@Inject private CompletionAlerts alerts;
 
 	private UploadView panel;
+	/** The time in milliseconds; the tests move it. */
+	java.util.function.LongSupplier clock = System::currentTimeMillis;
 
 	/** Something changed since the last update: a profile is due (client thread). */
 	private boolean dirty;
+	/**
+	 * Part of what changed is important (a level, quest, diary, combat task, collection log slot,
+	 * finished Slayer task): the profile goes out after the normal gap. When only routine things
+	 * changed (kill counts, Slayer progress, bank counts) it waits for the longer one. Leaving the
+	 * world sends it either way. Client thread.
+	 */
+	private boolean important;
+	/** Routine changes wait this many times the normal gap, but never more than an hour. */
+	private static final int ROUTINE_GAP_FACTOR = 3;
+	private static final long ROUTINE_GAP_MAX_MS = 60 * 60_000L;
 	/** A new account's first profile goes out as soon as its login has settled. */
 	private boolean firstSyncPending;
 	/**
@@ -100,10 +112,24 @@ class UploadService
 		return session;
 	}
 
-	/** The progress changed: a profile is due. Client thread. */
+	/** Something important changed: a profile is due after the normal gap. Client thread. */
 	void changed()
 	{
 		dirty = true;
+		important = true;
+	}
+
+	/** Only routine progress changed (kill counts, Slayer progress, bank counts): a profile is due after the longer gap. Client thread. */
+	void changedRoutine()
+	{
+		dirty = true;
+	}
+
+	/** How long after the last update this kind of change may go out. */
+	private long gapMs(boolean forImportant)
+	{
+		long gap = config.minMinutesBetweenSyncs() * 60_000L;
+		return forImportant ? gap : Math.max(gap, Math.min(gap * ROUTINE_GAP_FACTOR, ROUTINE_GAP_MAX_MS));
 	}
 
 	/** A different account logged in: nothing kept for the last one is sent, and its first profile is due. */
@@ -122,6 +148,7 @@ class UploadService
 		retry = null;
 		retryScheduled = false;
 		dirty = false;
+		important = false;
 		backoff.succeeded();
 		outageNotified = false;
 		// inFlight stays: a request still on its way clears it when its reply comes, and until
@@ -138,7 +165,7 @@ class UploadService
 			{
 				sync(false);
 			}
-			if (settings.autoUpload() && !backoff.blocked(System.currentTimeMillis()))
+			if (settings.autoUpload() && !backoff.blocked(clock.getAsLong()))
 			{
 				fetchPicks();
 			}
@@ -148,11 +175,10 @@ class UploadService
 	/** Every game tick once the login has settled: the throttle for updates, list refreshes and the kept copy. Client thread. */
 	void tick()
 	{
-		long now = System.currentTimeMillis();
-		long minGap = config.minMinutesBetweenSyncs() * 60_000L;
+		long now = clock.getAsLong();
 		// While the service is failing, nothing automatic goes to it (the progress stays due).
 		boolean waiting = backoff.blocked(now);
-		if (dirty && config.autoSync() && now - lastSyncAt >= minGap && !waiting)
+		if (dirty && config.autoSync() && now - lastSyncAt >= gapMs(important) && !waiting)
 		{
 			sync(false);
 		}
@@ -256,17 +282,20 @@ class UploadService
 		{
 			return;
 		}
+		boolean wasImportant = important;
 		dirty = false;
-		lastSyncAt = System.currentTimeMillis();
+		important = false;
+		lastSyncAt = clock.getAsLong();
 		pending = null; // this one is newer
 		Upload u = null;
 		if (!settings.autoUpload())
 		{
 			panel.setStatus("Profile up to date (" + UploadService.now() + "). Click Copy my profile to use it on the website.", true);
 		}
-		else if (inFlight || (!manual && backoff.blocked(System.currentTimeMillis())))
+		else if (inFlight || (!manual && backoff.blocked(clock.getAsLong())))
 		{
 			dirty = true; // goes with the next one (or when the service is back)
+			important = wasImportant;
 		}
 		else
 		{
@@ -284,7 +313,7 @@ class UploadService
 		{
 			return;
 		}
-		pendingAt = System.currentTimeMillis();
+		pendingAt = clock.getAsLong();
 		// The key is read now: once logged out, the account's own settings may not be readable.
 		pending = new Pending(snap, settings.autoUpload() ? keys.get(true) : null, keys.profileKey(), client.getAccountHash());
 	}
@@ -302,14 +331,17 @@ class UploadService
 		{
 			return;
 		}
+		boolean wasImportant = important;
 		dirty = false;
-		lastSyncAt = System.currentTimeMillis();
+		important = false;
+		lastSyncAt = clock.getAsLong();
 		Upload u = null;
 		if (p.key != null && settings.autoUpload())
 		{
 			if (inFlight)
 			{
 				dirty = true; // goes out after the next login
+				important = wasImportant;
 			}
 			else
 			{
@@ -331,7 +363,8 @@ class UploadService
 		clientThread.invokeLater(() ->
 		{
 			dirty = true;
-			backoff.failed(System.currentTimeMillis(), Math.random(), serverWaitMs);
+			important = true; // it failed: it goes out as soon as the backoff allows, not after the routine gap
+			backoff.failed(clock.getAsLong(), Math.random(), serverWaitMs);
 			if (announce && !outageNotified)
 			{
 				outageNotified = true;
@@ -537,7 +570,7 @@ class UploadService
 	/** Fetch the suggestions the website last saved for this account. Client thread. */
 	void fetchPicks()
 	{
-		lastPicksFetchAt = System.currentTimeMillis();
+		lastPicksFetchAt = clock.getAsLong();
 		String key = settings.autoUpload() ? keys.get(false) : null;
 		// While links are being reset or the data deleted, the old id is on its way out: a 404
 		// for it would empty the panel for nothing.
@@ -622,7 +655,7 @@ class UploadService
 		}
 		// Each click costs the service a request (and a database write), so it works at most
 		// every 30 seconds. The automatic updates are not held up by it.
-		long now = System.currentTimeMillis();
+		long now = clock.getAsLong();
 		long left = lastManualSyncAt + MANUAL_SYNC_COOLDOWN_MS - now;
 		if (left > 0)
 		{

@@ -140,7 +140,7 @@ Write-Step "Starting RuneLite with OSRS TaskMaster"
 Write-Info "The first start downloads RuneLite and can take a few minutes. Later starts are quicker."
 if ($AutoUploadTest) {
   Write-Info "When you're in game: open the OSRS TaskMaster panel and click Open website."
-  Write-Info "Your progress uploads by itself from then on (at most every 10 minutes as it changes)."
+  Write-Info "Your progress uploads by itself from then on (milestones within about 10 minutes, routine progress within about 30)."
 } else {
   Write-Info "When you're in game: open the OSRS TaskMaster panel on the right-hand sidebar,"
   Write-Info "click 'Copy my profile', then paste it on the website (Ctrl+V)."
