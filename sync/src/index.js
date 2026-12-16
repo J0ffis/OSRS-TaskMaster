@@ -353,9 +353,9 @@ function cleanView(v) {
   if (v.content && typeof v.content === "object") for (const k of VIEW_CONTENT) if (v.content[k] === true) content[k] = true;
   const hidden = Array.isArray(v.hidden) ? v.hidden.filter((h) => typeof h === "string" && h.length <= 120).slice(0, 300) : [];
   // The pinned route, as goal ids (visitors plan it from the owner's goals) and the step keys it
-  // had when pinned (for "4 of 19 steps done").
+  // had when pinned (for "4 of 19 steps done"), and the order the owner dragged it into (if any).
   const route = v.route && typeof v.route === "object" && Array.isArray(v.route.goals)
-    ? { goals: strings(v.route.goals, 50, 60), keys: strings(v.route.keys, 300, 160) } : null;
+    ? { goals: strings(v.route.goals, 50, 60), keys: strings(v.route.keys, 300, 160), ...(Array.isArray(v.route.order) && v.route.order.length ? { order: strings(v.route.order, 300, 160) } : {}) } : null;
   const showcase = {};
   if (v.showcase && typeof v.showcase === "object" && !Array.isArray(v.showcase)) {
     for (const slot of SHOWCASE_SLOTS) {

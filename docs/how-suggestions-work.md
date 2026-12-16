@@ -245,6 +245,18 @@ are planned again on every load, so finished ones drop off and the count goes up
 A step counts as done only when the profile shows it (a level reached, a quest finished), so
 removing a goal from the route doesn't count its steps as done.
 
+**Changing the order.** In the planner you can drag a step by its ⠿ handle (or use its ▲ ▼ arrows, or
+the arrow keys on the handle) to put the steps in the order you'd rather do them. A step can't go
+before something it needs (a level, a quest, quest points, the supplies an Ironman has to get), and
+nothing can go after a step that needs it: drag Song of the Elves above the Smithing training it
+needs and it stops just below it, with a note saying why. One thing is only a preference: a quest
+that gives XP in a skill is normally put before that skill's training so the XP counts; you may put
+it after, and that training step then says the quest's XP isn't counted and its time goes up.
+**Reset to suggested order** puts everything back. A pinned route keeps your order (with the goals,
+in `tm.route:*`) and shows a **Custom order** tag; steps your order doesn't mention yet (a goal you
+add later) slot in where the planner would have put them. View-only pages show the owner's order but
+have no handles.
+
 ## Combat achievement planner
 
 **Plan a tier** (in the Combat tab, or **Pick bosses** on a CA tier goal) plans a combat

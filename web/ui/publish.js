@@ -82,7 +82,7 @@ async function publishPicks() {
   const view = { style: state.style, off, content: Object.fromEntries(on.map((k) => [k, true])), hidden, fastest: state.fastest };
   // The pinned route: its next steps for the panel, and its goals for visitors (who plan it from
   // the owner's goals themselves).
-  if (state.route) view.route = { goals: state.route.goals, keys: state.route.keys ?? [] };
+  if (state.route) view.route = { goals: state.route.goals, keys: state.route.keys ?? [], ...(state.route.order?.length ? { order: state.route.order } : {}) };
   // The showcase (favourite item or pet, boss, quest, skill) is names only: visitors look them up
   // in the same profile.
   const showcase = showcaseToShare(state.showcase);

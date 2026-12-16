@@ -371,6 +371,9 @@ test("picks: the pinned route is saved for the panel, cleaned and capped", async
   assert.equal(got.route.steps[2].note, "Also needs: 100 Kudos.");
   assert.deepEqual([got.route.done, got.route.total, got.route.left, got.route.time], [3, 40, 37, "About 1 hour"]);
   assert.deepEqual(got.view.route, { goals: ["g1", "g2"], keys: ["quest:Q0"] }, "visitors get the goal ids");
+  // A route dragged into a custom order carries that order (strings only) for visitors.
+  await api("PUT", `/v1/picks/${id}`, { body: { tiers: { Quick: [pick("a")] }, route, view: { style: "mix", route: { goals: ["g1"], keys: [], order: ["quest:Q1", 7, "quest:Q0"] } } }, headers: { "X-Edit-Token": edit } });
+  assert.deepEqual((await api("GET", `/v1/picks/${id}`)).data.picks.view.route.order, ["quest:Q1", "quest:Q0"], "the dragged order is kept");
   await api("PUT", `/v1/picks/${id}`, { body: { tiers: {}, route: "nonsense" }, headers: { "X-Edit-Token": edit } });
   assert.equal((await api("GET", `/v1/picks/${id}`)).data.picks.route, null, "unpinned or bad: no route");
 });
