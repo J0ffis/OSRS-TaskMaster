@@ -2637,7 +2637,7 @@ export function questDetails(name, snapForRewards = null) {
 }
 
 /**
- * planRoute(snap, goals) -> { steps, done, skipped, unknown, unchecked, unordered, total }
+ * planRoute(snap, goals, { order }) -> { steps, done, skipped, unknown, unchecked, unordered, total }
  *   steps:   [{ key, kind: "skill"|"quest"|"qp"|"combat"|"goal"|"iron", title, forGoals: [title],
  *              shared, completes: [title], neededBy: [name], hours: {low, high}|null, note, iron,
  *              items? }] in order
@@ -2647,6 +2647,10 @@ export function questDetails(name, snapForRewards = null) {
  *            `iron:diary:<region>:<tier>`, just before the quest or diary tier)
  *            list the quest items to make or gather yourself (`items`, from ironSupplies); `iron`
  *            is true on them and on training steps that are only there for those items.
+ *            `needs` lists the keys of the steps it can't go before; `late` (custom orders only) names
+ *            quests whose XP this training no longer counts because they were moved after it.
+ *   custom:  true when `opts.order` (step keys, from drag and drop) changed the suggested order
+ *   suggestedOrder: the step keys in the order the planner would choose on its own
  *   done:    titles of goals already complete
  *   skipped: titles of goals the planner can't plan (custom goals)
  *   unknown: quests whose requirements aren't in our tables (check the wiki)
@@ -2655,7 +2659,7 @@ export function questDetails(name, snapForRewards = null) {
  *            requirement tables); empty normally
  *   total:   { low, high, timed, untimed } summed over the steps
  */
-export function planRoute(snap, goals = []) {
+export function planRoute(snap, goals = [], opts = {}) {
   const leagueMult = leagueInfo(snap)?.xpMultiplier ?? 1;
   const a = analyse(snap);
   const iron = accountKind(snap).iron;
@@ -2935,38 +2939,100 @@ export function planRoute(snap, goals = []) {
 
   // Order: of the steps that are ready, take the one on the way to the goal that's closest to
   // done (so goals finish early, one by one), preferring steps shared by more goals.
-  const left = new Set([...nodes.keys()].filter((k) => nodes.get(k).forGoals.length));
-  const steps = [];
-  let unordered = [];
-  const remaining = (g) => [...g.keys].reduce((s, k) => s + (left.has(k) ? nodes.get(k).cost : 0), 0);
-  while (left.size) {
-    const ready = [...left].map((k) => nodes.get(k)).filter((n) => [...n.deps, ...(n.after ?? [])].every((d) => !left.has(d)));
-    if (!ready.length) {
-      // A loop in the requirement tables: every step left waits for another one of them. They
-      // can't be put in order, so they're named for the page instead of silently left out.
-      unordered = [...left].map((k) => nodes.get(k).title).sort();
-      break;
+  const inPlan = [...nodes.keys()].filter((k) => nodes.get(k).forGoals.length);
+  const remaining = (g, left) => [...g.keys].reduce((s, k) => s + (left.has(k) ? nodes.get(k).cost : 0), 0);
+  // Put the steps in order. With no `rank` the planner chooses: of the steps that are ready, the one
+  // on the way to the goal that's closest to done (so goals finish early, one by one), preferring
+  // steps shared by more goals. With a `rank` (key -> position, from a custom order) the ready step
+  // with the lowest rank goes first, so a saved order can never break a requirement.
+  const orderSteps = (rank) => {
+    const left = new Set(inPlan);
+    const seq = [];
+    let stuck = [];
+    while (left.size) {
+      // `after` (a quest's XP counting towards training) is only a preference: the suggested order
+      // keeps it, but a custom order may break it (the step then says its XP isn't counted).
+      const ready = [...left].map((k) => nodes.get(k)).filter((n) => [...n.deps, ...(rank ? [] : n.after ?? [])].every((d) => !left.has(d)));
+      if (!ready.length) {
+        // A loop in the requirement tables: every step left waits for another one of them. They
+        // can't be put in order, so they're named for the page instead of silently left out.
+        stuck = [...left].map((k) => nodes.get(k).title).sort();
+        break;
+      }
+      if (rank) ready.sort((x, y) => rank.get(x.key) - rank.get(y.key));
+      else {
+        const goalCost = new Map(goalSets.map((g) => [g.title, remaining(g, left)]));
+        const score = (n) => Math.min(...n.forGoals.map((t) => goalCost.get(t)));
+        ready.sort((x, y) => score(x) - score(y) || y.forGoals.length - x.forGoals.length || x.cost - y.cost || x.key.localeCompare(y.key));
+      }
+      left.delete(ready[0].key);
+      seq.push(ready[0]);
     }
-    const goalCost = new Map(goalSets.map((g) => [g.title, remaining(g)]));
-    const score = (n) => Math.min(...n.forGoals.map((t) => goalCost.get(t)));
-    ready.sort((x, y) => score(x) - score(y) || y.forGoals.length - x.forGoals.length || x.cost - y.cost || x.key.localeCompare(y.key));
-    const n = ready[0];
-    left.delete(n.key);
+    return { seq, stuck };
+  };
+  const suggested = orderSteps(null);
+  let { seq } = suggested;
+  const unordered = suggested.stuck;
+  // A custom order (step keys the player dragged into place). Steps it doesn't know about (new
+  // requirements, a goal added since) keep their suggested spot: after whichever step came before
+  // them in the suggested order. Only `deps` and `after` limit it, so it can't break a requirement.
+  const planned = new Set(inPlan);
+  const wanted = (opts.order ?? []).filter((k, i, a) => planned.has(k) && a.indexOf(k) === i);
+  let custom = false;
+  if (wanted.length && !unordered.length) {
+    const merged = [...wanted];
+    let prev = null;
+    for (const n of suggested.seq) {
+      if (!merged.includes(n.key)) merged.splice(prev == null ? 0 : merged.indexOf(prev) + 1, 0, n.key);
+      prev = n.key;
+    }
+    seq = orderSteps(new Map(merged.map((k, i) => [k, i]))).seq;
+    custom = seq.some((n, i) => n.key !== suggested.seq[i].key);
+  }
+  const pos = new Map(seq.map((n, i) => [n.key, i]));
+  // Quests that give fixed XP count towards a skill's training when they come before it. With a
+  // custom order that depends on where the quest was put, so those training times are worked out
+  // again from the order (the suggested order puts such quests first whenever it can).
+  const late = new Map();
+  if (custom) {
+    const quests = seq.filter((q) => q.kind === "quest" && q.quest);
+    for (const list of Object.values(bySkill)) {
+      list.forEach((n, i) => {
+        const lo = i ? pos.get(list[i - 1].key) : -1, hi = pos.get(n.key);
+        const gives = quests.filter((q) => pos.get(q.key) > lo && pos.get(q.key) < hi && questRewards(q.quest)?.xp[n.skill] > 0);
+        const bonus = gives.reduce((t, x) => t + questRewards(x.quest).xp[n.skill], 0) * leagueMult;
+        const base = i ? list[i - 1].targetXp : xpOf(n.skill);
+        const from = Math.min(n.targetXp, base + bonus);
+        n.hours = levelHours(n.skill, from, n.targetXp, leagueMult);
+        const names = gives.map((x) => x.quest).join(", ");
+        n.xpNote = !bonus ? null : from >= n.targetXp
+          ? `Covered by the XP from ${names} earlier on this route.`
+          : `${exactXp(bonus)} XP of this comes from ${names} earlier on this route.`;
+        // Quests that would have given XP here but were moved after it.
+        const missed = [...(n.after ?? [])].map((k) => nodes.get(k)).filter((q) => pos.get(q.key) > hi);
+        if (missed.length) late.set(n.key, missed.map((q) => q.quest));
+      });
+    }
+  }
+  const steps = seq.map((n) => {
     // A training step only there for an Ironman's supplies is an Ironman step too, and says so
     // in its note (the RuneLite panel shows notes, not what needs a step).
     const ironOnly = !!n.ironFor && !n.completes.length && [...n.neededBy].every((x) => n.ironFor.includes(x));
     const ironNote = n.ironFor && `Ironman: to get your own ${n.ironFor.map((x) => x.replace(/^(\S)/, (c) => c.toLowerCase())).join(", ")}.`;
-    steps.push({
+    return {
       key: n.key, kind: n.kind, title: n.title, forGoals: n.forGoals, shared: n.forGoals.length > 1,
       completes: n.completes, neededBy: [...n.neededBy], hours: n.hours ?? null,
+      // The steps this one can't go before (for drag and drop), and quests whose XP it no longer counts.
+      needs: [...n.deps].filter((d) => pos.has(d)),
+      ...(late.has(n.key) ? { late: late.get(n.key) } : {}),
       note: [n.note, ironNote, n.xpNote, n.boostNotes?.length ? `With a boost: ${n.boostNotes.join("; ")} (OSRS Wiki).` : "", n.quest ? questRewardText(n.quest, leagueMult) : ""].filter(Boolean).join(" ") || null,
       iron: !!n.iron || ironOnly, ...(n.items ? { items: n.items } : {}),
       ...(blockedAt.has(n.key) ? { blocked: blockedAt.get(n.key).missing, blockedEither: blockedAt.get(n.key).either } : {}),
-    });
-  }
+    };
+  });
   const timed = steps.filter((s) => s.hours);
   return {
-    steps, done, skipped, blocked, unknown: [...unknown], unchecked: [...unchecked].sort(), unordered,
+    steps, custom, suggestedOrder: suggested.seq.map((n) => n.key), done, skipped, blocked, unknown: [...unknown], unchecked: [...unchecked].sort(), unordered,
     total: { low: timed.reduce((t, s) => t + s.hours.low, 0), high: timed.reduce((t, s) => t + s.hours.high, 0), timed: timed.length, untimed: steps.length - timed.length },
   };
 }
@@ -2976,4 +3042,29 @@ function levelOf(xp) {
   let l = 1;
   while (l < 99 && xpForLevel(l + 1) <= xp) l++;
   return l;
+}
+
+/**
+ * Where step `i` of a route may be dragged to (drag and drop): the first and last positions it can
+ * take without going before something it needs or after something that needs it. Returns
+ * { lo, hi, after, before }: `after` is the step stopping it going earlier, `before` the one stopping
+ * it going later (titles, or null when nothing does).
+ */
+export function moveRange(steps, i) {
+  const key = steps[i].key;
+  let lo = 0, hi = steps.length - 1, after = null, before = null;
+  steps.forEach((s, j) => {
+    if (j < i && steps[i].needs?.includes(s.key) && j + 1 > lo) { lo = j + 1; after = s.title; }
+    if (j > i && s.needs?.includes(key) && j - 1 < hi) { hi = j - 1; before = s.title; }
+  });
+  return { lo, hi, after, before };
+}
+
+/** The step keys with step `from` moved to position `to` (kept to where it may go). */
+export function reorderKeys(steps, from, to) {
+  const { lo, hi } = moveRange(steps, from);
+  const keys = steps.map((s) => s.key);
+  const [k] = keys.splice(from, 1);
+  keys.splice(Math.max(lo, Math.min(hi, to)), 0, k);
+  return keys;
 }
