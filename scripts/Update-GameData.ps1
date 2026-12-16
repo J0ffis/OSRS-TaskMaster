@@ -31,6 +31,7 @@ param(
   [switch]$SkipIcons,
   [switch]$SkipDropRates,
   [switch]$SkipQuestReqs,
+  [switch]$SkipLeagueRegions,
   [switch]$DryRun,
   [switch]$Full
 )
@@ -87,6 +88,15 @@ if ($SkipQuestReqs) { Step 'Quest requirements (skipped)' } else {
   if ($Full) { $qargs += '--full' }
   & $node @qargs
   if ($LASTEXITCODE -ne 0) { throw 'Updating quest requirements failed.' }
+}
+
+# ---- 5b. League regions ---------------------------------------------------------------------
+if ($SkipLeagueRegions) { Step 'League regions (skipped)' } else {
+  Step ($(if ($DryRun) { 'League regions (dry run)' } else { 'League regions' }))
+  $largs = @((Join-Path $root 'scripts\update-league-regions.mjs'))
+  if ($DryRun) { $largs += '--dry-run' }
+  & $node @largs
+  if ($LASTEXITCODE -ne 0) { throw 'Updating league regions failed.' }
 }
 
 # ---- 6. Checks ------------------------------------------------------------------------------

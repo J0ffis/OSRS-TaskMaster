@@ -1,7 +1,7 @@
 // Progress the player marks done by hand.
 
 import { store } from "../storage.js";
-import { applyManual } from "../recommender.js";
+import { rebuildSnap } from "./league.js";
 import { isReadOnly, keyOf } from "./data.js";
 import { state, storeName } from "./state.js";
 import { renderAll } from "./summary.js";
@@ -30,7 +30,7 @@ export function setMark(bucket, key, on) {
   const b = (state.marks[bucket] ??= {});
   if (on) b[key] = Date.now(); else delete b[key];
   store.set(marksKey(storeName(state.name)), JSON.stringify(state.marks));
-  state.snap = applyManual(state.raw, state.marks);
+  rebuildSnap();
   renderAll();
 }
 

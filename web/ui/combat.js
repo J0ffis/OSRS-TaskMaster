@@ -15,7 +15,7 @@ import {
 import { saveGoals } from "./publish.js";
 import { openPlanner, saveRoute } from "./route.js";
 import { renderTabs } from "./account.js";
-import { openShowcase, renderShowcasePicker, setShowcase } from "./showcase.js";
+import { openShowcase, renderShowcasePicker, setShowcase, showcaseOverview, showcaseSlot } from "./showcase.js";
 import { renderAll, setSampleType } from "./summary.js";
 import { setMark } from "./marks.js";
 
@@ -132,7 +132,7 @@ function renderCaPlanner() {
   const row = (b) => {
     const tiers = CA_TIERS.filter((t) => b.byTier[t]).map((t) => `${b.byTier[t]} ${t}`).join(", ");
     const sub = [tiers, TIER_LABEL[b.effort],
-      b.locked ? `<span class="lock">Needs ${esc(b.locked.needs.join(", "))} (planned on the route)</span>` : "",
+      b.locked ? `<span class="lock">Needs ${esc(b.locked.needs.join(", "))}${b.locked.region ? " (not unlocked in your league)" : " (planned on the route)"}</span>` : "",
       b.wilderness ? "Wilderness" : ""].filter(Boolean).join(" · ");
     const mine = pickedOf(b);
     const all = mine.length === b.tasks.length;
@@ -379,12 +379,11 @@ $("#tabbody").addEventListener("click", (e) => {
 });
 $("#showcasedlg").addEventListener("click", (e) => {
   if (e.target.closest("[data-close]") || e.target === e.currentTarget) return e.currentTarget.close();
-  const tab = e.target.closest("[data-showcase-tab]");
-  if (tab) {
-    state.showcaseTab = tab.dataset.showcaseTab;
-    $("#showcasefilter").value = "";
-    return renderShowcasePicker();
-  }
+  if (e.target.closest("[data-showcase-back]")) return showcaseOverview();
+  const slot = e.target.closest("[data-showcase-slot]");
+  if (slot) return showcaseSlot(slot.dataset.showcaseSlot);
+  const clear = e.target.closest("[data-showcase-clear]");
+  if (clear) return setShowcase(clear.dataset.showcaseClear, "");
   // Picking keeps the picker open, so several slots can be set in one go.
   const pick = e.target.closest("[data-showcase-pick]");
   if (pick) setShowcase(state.showcaseTab, pick.dataset.showcasePick);

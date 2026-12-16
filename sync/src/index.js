@@ -137,6 +137,11 @@ async function upload(request, env) {
   // Older plugin versions also sent the world the player was on. Nothing uses it, and it would show
   // where they are to anyone with their link, so it is never stored.
   if (profile.player && typeof profile.player === "object") delete profile.player.world;
+  // A league account (its own RuneLite profile, so its own key): only a name and an XP multiplier are kept.
+  const league = cleanLeague(profile.player?.league);
+  if (league) profile.player.league = league; else if (profile.player) delete profile.player.league;
+  const trophies = league ? null : cleanLeagueTrophies(profile.leagueTrophies);
+  if (trophies) profile.leagueTrophies = trophies; else delete profile.leagueTrophies;
   // Supply counts (opt-in bank data): only a small { asOf, counts } of plain item counts is kept.
   if ("supplies" in profile) {
     const s = cleanSupplies(profile.supplies);
@@ -160,7 +165,8 @@ async function upload(request, env) {
 
   // Public names: one account per name. Another account can take a name only once the
   // current holder hasn't uploaded for NAME_HOLD_MS (e.g. after a name change).
-  let isPublic = body.public === true;
+  // A league account has its main account's name, which keeps the public name: leagues stay link-only.
+  let isPublic = body.public === true && !league;
   let publicNote = null;
   if (isPublic) {
     const holders = await env.DB.prepare(
@@ -357,12 +363,16 @@ function cleanView(v) {
       if (name) showcase[slot] = name;
     }
   }
+  // League trophy badges the owner chose to show: league names only, matched to the profile's own trophies.
+  const leagueBadges = Array.isArray(v.leagueBadges)
+    ? [...new Set(v.leagueBadges.map((n) => cleanText(n, 40).replace(/[^A-Za-z0-9 '_-]/g, "").trim()).filter(Boolean))].slice(0, 20) : [];
   return {
     style: VIEW_STYLES.includes(v.style) ? v.style : "balanced", off, content, hidden,
     // "Fastest logs first": log and pet suggestions in time order, quickest first.
     ...(v.fastest === true ? { fastest: true } : {}),
     ...(route?.goals.length ? { route } : {}),
     ...(Object.keys(showcase).length ? { showcase } : {}),
+    ...(leagueBadges.length ? { leagueBadges } : {}),
   };
 }
 
@@ -439,6 +449,39 @@ async function readPicks(env, id) {
  * dropped; null when nothing usable is left.
  */
 const MAX_SUPPLY_ITEMS = 400;
+/** `{ name, xpMultiplier }` for a league profile (name <= 40 characters, multiplier a whole number 1 to 100), else null. */
+function cleanLeague(l) {
+  if (!l || typeof l !== "object" || Array.isArray(l)) return null;
+  const name = typeof l.name === "string" ? l.name.replace(/[^A-Za-z0-9 '_-]/g, "").trim().slice(0, 40) : "";
+  const m = Math.floor(Number(l.xpMultiplier));
+  return { name: name || "League", xpMultiplier: m >= 1 && m <= 100 ? m : 1, points: cleanPoints(l.points) };
+}
+
+/** League points as a whole number 0 to 10 million (what the plugin read from the game). */
+function cleanPoints(p) {
+  const n = Math.floor(Number(p));
+  return n >= 0 && n <= 10_000_000 ? n : 0;
+}
+
+const LEAGUE_TIERS = ["bronze", "iron", "steel", "mithril", "adamant", "rune", "dragon"];
+
+/**
+ * A main profile's league trophies, as the plugin read them from the game's League Trophies screen:
+ * up to 20 `{ league, tier }` rows, one per league (the highest tier if repeated), tier one of LEAGUE_TIERS.
+ */
+function cleanLeagueTrophies(rows) {
+  if (!Array.isArray(rows)) return null;
+  const best = new Map();
+  for (const r of rows.slice(0, 40)) {
+    const league = typeof r?.league === "string" ? r.league.replace(/[^A-Za-z0-9 '_-]/g, "").trim().slice(0, 40) : "";
+    const tier = LEAGUE_TIERS.indexOf(r?.tier);
+    if (!league || tier < 0) continue;
+    best.set(league, Math.max(best.get(league) ?? -1, tier));
+  }
+  const out = [...best].slice(0, 20).map(([league, tier]) => ({ league, tier: LEAGUE_TIERS[tier] }));
+  return out.length ? out : null;
+}
+
 function cleanSupplies(s) {
   if (!s || typeof s !== "object" || Array.isArray(s) || !s.counts || typeof s.counts !== "object" || Array.isArray(s.counts)) return null;
   const counts = {};

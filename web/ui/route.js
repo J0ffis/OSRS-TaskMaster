@@ -1,10 +1,11 @@
 // The route planner and the pinned route.
 
+import { regionChipsHTML, regionLimitText, toggleRegion } from "./league.js";
 import {
-  goalProgress, hoursRangeText, accountKind, goalTitle, planRoute, isGeneralCa, shopNote,
+  goalProgress, hoursRangeText, accountKind, goalTitle, planRoute, isGeneralCa, shopNote, leagueInfo, leagueRegionList,
 } from "../recommender.js";
 import { store } from "../storage.js";
-import { state, storeName } from "./state.js";
+import { SAMPLE, state, storeName } from "./state.js";
 import { $, cap, esc } from "./dom.js";
 import { wikiPage } from "./cards.js";
 import { isReadOnly, keyOf } from "./data.js";
@@ -45,7 +46,8 @@ function stepHTML(s, { showFor = true } = {}) {
   // says what its note says (the note is for the RuneLite panel, which doesn't show `neededBy`).
   const note = items ? "Ironman: you can't buy these, so make or gather them before you start"
     : s.iron && s.kind === "skill" && neededText ? null : s.note;
-  const sub = [neededText, forText, note].filter(Boolean).join(". ");
+  const lockedRegion = s.blocked?.length ? `Needs the ${s.blocked.join(s.blockedEither ? " or " : ", ")} region${s.blocked.length === 1 ? "" : "s"}, which you haven't unlocked` : "";
+  const sub = [lockedRegion, neededText, forText, note].filter(Boolean).join(". ");
   return `<span class="pt">${title}</span>${s.iron ? `<span class="ironstep" title="Only on Ironman routes: for quest items you can't buy">Ironman</span>` : ""}${s.completes.length ? " ✓ goal" : ""}${s.shared ? `<span class="shared" title="${esc(s.forGoals.join(", "))}">shared by ${s.forGoals.length}</span>` : ""}
     ${s.hours ? `<span class="ph">· ${esc(hoursRangeText(s.hours))}</span>` : ""}
     ${sub ? `<span class="pf">${esc(sub)}</span>` : ""}${items}`;
@@ -68,14 +70,24 @@ function planTimeText(plan) {
   return [time, untimed].filter(Boolean).join("; ");
 }
 
+/** "Unlock X" buttons for the regions this league has, and a note for the ones it doesn't (you can't unlock those). */
+function unlockHTML(regions) {
+  const has = leagueRegionList(state.snap);
+  const can = regions.filter((r) => has.includes(r));
+  const cant = regions.filter((r) => !has.includes(r));
+  return [...can.map((r) => `<button type="button" class="link small" data-region="${esc(r)}">Unlock ${esc(r)}</button>`),
+    ...cant.map((r) => `<span class="muted">${esc(r)} isn't in this league${state.name === SAMPLE ? " (change the sample's league rules on the page)" : ""}</span>`)].join(" ");
+}
+
 /** The notes under a plan: what it couldn't plan, and where the times come from. */
 function planNotes(plan) {
   return `
+    ${plan.blocked?.length ? `<p class="plannote"><b>Can't be finished with your regions:</b> ${plan.blocked.map((b) => `${esc(b.title)} (needs ${esc(b.regions.join(b.either ? " or " : ", "))}${isReadOnly() ? "" : `: ${unlockHTML(b.regions)}`})`).join("; ")}.</p>` : ""}
     ${plan.unchecked?.length ? `<p class="plannote">Not in this profile, so not planned (if you haven't done them, copy a fresh profile from the plugin): ${esc(plan.unchecked.join(", "))}.</p>` : ""}
     ${plan.unknown.length ? `<p class="plannote">Not in our requirement tables, so their own requirements aren't included (check the wiki): ${esc(plan.unknown.join(", "))}.</p>` : ""}
     ${plan.unordered?.length ? `<p class="plannote">Left out because our requirement tables have them waiting for each other, so they can't be put in order (check the wiki): ${esc(plan.unordered.join(", "))}.</p>` : ""}
     ${plan.skipped.length ? `<p class="plannote">Custom goals aren't planned: ${esc(plan.skipped.join(", "))}.</p>` : ""}
-    <p class="plannote">Quest requirements are from the OSRS Wiki, down every prerequisite chain. Times use the wiki training guides' XP rates and assume you start each skill where you are now. Fixed XP from quests earlier on the route (OSRS Wiki) is taken off the training; quest lamps, where you choose the skill, are listed but not counted. A requirement the wiki says a boost can meet is planned at the boosted level for accounts that aren't Ironmen (the step says so); items you already own aren't counted.${accountKind(state.snap).iron ? " As an Ironman, quest and diary items you can't buy are steps of their own (only the quests and diary tiers we've checked so far)." : ""}</p>`;
+    <p class="plannote">Quest requirements are from the OSRS Wiki, down every prerequisite chain. Times use the wiki training guides' XP rates and assume you start each skill where you are now. Fixed XP from quests earlier on the route (OSRS Wiki) is taken off the training; quest lamps, where you choose the skill, are listed but not counted. A requirement the wiki says a boost can meet is planned at the boosted level for accounts that aren't Ironmen (the step says so); items you already own aren't counted.${leagueInfo(state.snap) ? ` On a league account the XP multiplier applies to training times and to quest XP rewards alike (lamps shown multiplied too).` : ""}${accountKind(state.snap).iron ? " As an Ironman, quest and diary items you can't buy are steps of their own (only the quests and diary tiers we've checked so far)." : ""}</p>`;
 }
 
 export function renderPlan() {
@@ -87,6 +99,10 @@ export function renderPlan() {
   $("#planpick").innerHTML = (foldable ? `<div class="planpickhead"><span>${picked.length} of ${open.length} goals ticked</span>
       <button type="button" class="btn tiny ghost" data-plantoggle="goals" aria-expanded="${goalsOpen}">${goalsOpen ? "Hide goals ▴" : "Show goals ▾"}</button></div>` : "")
     + (goalsOpen ? `<div class="planpicklist">${open.map((g) => `<label><input type="checkbox" data-plan="${esc(g.id)}" ${planOff.has(g.id) ? "" : "checked"}> ${esc(goalTitle(g))}</label>`).join("")}</div>` : "");
+  // League accounts: toggle regions here to see what unlocking them does to the route.
+  if (leagueInfo(state.snap) && !isReadOnly()) {
+    $("#planpick").innerHTML += `<div class="planregions"><div class="muted small">Regions you can use. Unlock one to see how it changes the route. ${esc(regionLimitText())}${state.leagueRegions ? "" : " Nothing is left out until you pick one."}</div><div class="regionchips">${regionChipsHTML()}</div></div>`;
+  }
   const plan = planRoute(state.snap, picked);
   if (!plan.steps.length) {
     $("#planbody").innerHTML = `<p class="muted small">${open.length ? "Tick at least one goal." : "No unfinished goals to plan."}</p>`;
@@ -255,6 +271,8 @@ export function openPlanner(withIds = null) {
 
 $("#planbtn").addEventListener("click", () => openPlanner());
 $("#plandlg").addEventListener("click", (e) => {
+  const chip = e.target.closest("[data-region]");
+  if (chip && !isReadOnly()) { toggleRegion(chip.dataset.region); renderPlan(); return; }
   const tog = e.target.closest("[data-plantoggle]")?.dataset.plantoggle;
   if (tog) {
     if (tog === "goals") planGoalsOpen = !planGoalsOpen; else planStepsOpen = !planStepsOpen;

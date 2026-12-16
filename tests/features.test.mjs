@@ -114,10 +114,13 @@ test("Group Ironmen get team content raised; other Ironmen don't", () => {
 
 // ---- Sample accounts ---------------------------------------------------------------------------
 
-test("there's a sample account for each of the six account types, each with its own progress", () => {
+test("there's a sample account for each of the six account types plus a league account, each with its own progress", () => {
   const samples = SAMPLE_IDS.map((id) => sampleAccount(id));
   assert.deepEqual(samples.map((s) => s.player.accountType),
-    ["Normal", "Ironman", "Hardcore Ironman", "Ultimate Ironman", "Group Ironman", "Hardcore Group Ironman"]);
+    ["Normal", "Ironman", "Hardcore Ironman", "Ultimate Ironman", "Group Ironman", "Hardcore Group Ironman", "Normal"]);
+  const league = samples.at(-1).player.league;
+  assert.deepEqual([league.name, league.xpMultiplier], ["Demonic Pacts League", 5], "the league sample is a league account with a multiplier");
+  assert.ok(samples.slice(0, -1).every((x) => !x.player.league), "no other sample is a league account");
   const fingerprint = (s) => JSON.stringify([s.skills.overall, s.questPoints, s.combatAchievements.points, s.collectionLog.obtained]);
   assert.equal(new Set(samples.map(fingerprint)).size, samples.length, "no two samples have the same progress");
 });
@@ -218,7 +221,56 @@ test("missing sections: none for a current profile, named for one from an older 
   assert.deepEqual(missingSections(null), []);
 });
 
+test("league badges: only trophies the profile has, only leagues the player chose, tidy input", async () => {
+  const { leagueTrophies, leagueBadgePicks, leagueBadgesToShare, LEAGUE_TIERS } = await import("../web/recommender.js");
+  assert.equal(LEAGUE_TIERS.length, 7);
+  const snap = { leagueTrophies: [{ league: "Demonic Pacts", tier: "rune" }, { league: "Demonic Pacts", tier: "bronze" }, { league: "Raging Echoes", tier: "dragon" }, { league: "X", tier: "golden" }, { league: "", tier: "iron" }, "junk"] };
+  assert.deepEqual(leagueTrophies(snap), [{ league: "Demonic Pacts", tier: "rune", tierIndex: 5 }, { league: "Raging Echoes", tier: "dragon", tierIndex: 6 }]);
+  assert.deepEqual(leagueTrophies({}), []);
+  assert.deepEqual(leagueBadgePicks(snap, []), [], "nothing shows unless chosen");
+  assert.deepEqual(leagueBadgePicks(snap, ["Raging Echoes", "Twisted"]).map((t) => t.league), ["Raging Echoes"], "a chosen league without a trophy shows nothing");
+  assert.deepEqual(leagueBadgesToShare(["A", "A", " B ", 5, "", null]), ["A", "B"]);
+  assert.deepEqual(leagueBadgesToShare("x"), []);
+});
+
 // ---- Level time estimates -------------------------------------------------------------------
+
+test("league XP multiplier: shortens level times by the multiplier and is read safely", async () => {
+  const { levelHours, leagueInfo, xpForLevel, withLeagueMultiplier, candidates } = await import("../web/recommender.js");
+  // Picking a multiplier on the page: a changed copy of a league profile, the same profile otherwise.
+  const lg = sampleAccount("league");
+  const x1 = withLeagueMultiplier(lg, 1);
+  assert.notEqual(x1, lg);
+  assert.equal(leagueInfo(x1).xpMultiplier, 1);
+  assert.equal(leagueInfo(lg).xpMultiplier, 5, "the original is untouched");
+  assert.equal(withLeagueMultiplier(lg, null), lg);
+  assert.equal(withLeagueMultiplier(lg, 1000), lg);
+  const main = sampleAccount("main");
+  assert.equal(withLeagueMultiplier(main, 5), main, "a normal account ignores it");
+  // The level suggestions follow it: their time shrinks and the card says why.
+  loadDropRates();
+  const card = (snap) => candidates(snap, [], {}).find((c) => c.id.startsWith("lvl:cooking:"));
+  const five = card(lg), one = card(x1);
+  assert.ok(five && one, "the league sample has a Cooking level suggestion");
+  assert.ok(five.why.some((w) => /divided by your league's 5x XP multiplier/.test(w)));
+  assert.ok(!one.why.some((w) => /multiplier/.test(w)), "no multiplier note at 1x");
+  assert.notEqual(five.detail, one.detail, "the estimate changes");
+  // And the route planner: the same goals take a fifth of the time at 5x.
+  const { planRoute } = await import("../web/recommender.js");
+  const goals = [{ id: "a", type: "skill", skill: "cooking", level: 90 }, { id: "b", type: "skill", skill: "woodcutting", level: 90 }];
+  const r5 = planRoute(lg, goals).total, r1 = planRoute(x1, goals).total;
+  assert.ok(r1.high > 0 && Math.abs(r1.high / r5.high - 5) < 1e-9 && Math.abs(r1.low / r5.low - 5) < 1e-9, "route hours divide by the multiplier");
+  const from = xpForLevel(50), to = xpForLevel(70);
+  const base = levelHours("cooking", from, to), x5 = levelHours("cooking", from, to, 5);
+  assert.ok(Math.abs(x5.low * 5 - base.low) < 1e-9 && Math.abs(x5.high * 5 - base.high) < 1e-9);
+  assert.deepEqual(levelHours("cooking", from, to, 1), base);
+  assert.deepEqual(levelHours("cooking", from, to, 0), base, "nonsense counts as none");
+  assert.equal(leagueInfo({ player: { name: "A" } }), null);
+  assert.equal(leagueInfo(null), null);
+  assert.deepEqual(leagueInfo({ player: { league: { name: "Demonic Pacts League", xpMultiplier: 8 } } }), { name: "Demonic Pacts League", xpMultiplier: 8, points: 0 });
+  assert.equal(leagueInfo({ player: { league: { xpMultiplier: 1e6 } } }).xpMultiplier, 1);
+  assert.equal(leagueInfo({ player: { league: {} } }).name, "League");
+});
 
 test("level hours: sums each band at its own rate and names the methods", async () => {
   const { levelHours, hoursRangeText, xpForLevel } = await import("../web/recommender.js");
@@ -868,7 +920,7 @@ test("Ironman supplies a shop also sells are starred, but only once the player c
 // ---- Quest experience in the planner ----------------------------------------------------------
 
 test("planner: a quest's fixed XP counts towards a training step, and lamps and varying XP don't", async () => {
-  const { planRoute, setQuestReqs, questRewards, questRewardText } = await import("../web/recommender.js");
+  const { planRoute, setQuestReqs, questRewards, questRewardText, withLeagueMultiplier } = await import("../web/recommender.js");
   setQuestReqs(JSON.parse(readFileSync(new URL("../web/data/quest-reqs.json", import.meta.url), "utf8")));
   const smithing = { id: "s", type: "skill", skill: "smithing", level: 60 };
   const knights = { id: "k", type: "quest", quest: "The Knight's Sword" };
@@ -892,6 +944,15 @@ test("planner: a quest's fixed XP counts towards a training step, and lamps and 
   // Words-only rewards are shown too.
   assert.match(questRewardText("While Guthix Sleeps"), /15 times your level/);
   assert.equal(questRewardText("Cook's Assistant"), "Gives 300 Cooking XP.");
+  // A league multiplies quest XP too: the text and the XP taken off the training are multiplied.
+  assert.equal(questRewardText("Cook's Assistant", 5), "Gives 1,500 Cooking XP. (5x league XP multiplier included.)");
+  assert.match(questRewardText("Client of Kourend", 5), /2 × 2,500 XP \(any skill\)/);
+  const league = (m) => withLeagueMultiplier({ ...freshAccount(), player: { ...freshAccount().player, league: { name: "Demonic Pacts League", xpMultiplier: m, points: 0 } } }, m);
+  const l5 = planRoute(league(5), [smithing, knights]), l1 = planRoute(league(1), [smithing, knights]);
+  const trainL = (plan) => plan.steps.find((s) => s.key.startsWith("skill:smithing:"));
+  assert.match(trainL(l1).note, /^12,725 XP of this comes from/);
+  assert.match(trainL(l5).note, /^63,625 XP of this comes from/, "5x the quest XP is taken off the training");
+  assert.match(l5.steps.find((s) => s.key === "quest:The Knight's Sword").note, /Gives 63,625 Smithing XP\./);
 });
 
 test("planner: a quest the training itself is needed for doesn't count towards it", async () => {
@@ -963,4 +1024,85 @@ test("quest cards: a quest goal says what it still needs, and a quest knows what
   assert.ok(questDetails("Druidic Ritual").unlocksSkills.includes("Herblore"));
   assert.ok(questDetails("Dragon Slayer I").opensQuests.length > 0, "quests that need it");
   assert.equal(questDetails("No such quest"), null);
+});
+
+// ---- League regions ----------------------------------------------------------------------------
+
+test("league regions: nothing is restricted until regions are picked, then locked content drops out", async () => {
+  const R = await import("../web/recommender.js");
+  loadDropRates();
+  const lg = sampleAccount("league");
+  assert.deepEqual(lg.player.league.regions, ["Karamja", "Kandarin", "Morytania", "Asgarnia"], "the sample comes with its regions picked");
+  delete lg.player.league.regions;
+  const names = (snap) => new Set(R.candidates(snap, [], { content: { minigames: true, wilderness: true, clues: true } }).map((c) => c.meta?.page ?? c.meta?.monster ?? c.meta?.quest));
+  // A league whose rules are known starts restricted to its always-open regions; one whose rules aren't
+  // known restricts nothing until regions are picked; normal accounts never are.
+  assert.deepEqual([...R.leagueRegions(lg).open], ["Varlamore"]);
+  const mystery = { ...lg, player: { ...lg.player, league: { ...lg.player.league, name: "Some Future League" } } };
+  assert.equal(R.leagueRegions(mystery), null);
+  assert.deepEqual(R.regionHiddenContent(mystery), []);
+  assert.deepEqual([...R.leagueRegions(R.withLeagueRegions(mystery, ["Kandarin"])).open], ["Kandarin"]);
+  const main = sampleAccount("main");
+  assert.equal(R.withLeagueRegions(main, ["Misthalin"]), main);
+  assert.equal(R.withLeagueRegions(lg, null), lg);
+  const open = names(R.withLeagueRegions(lg, R.leagueRegionList(lg)));
+  // Demonic Pacts: Varlamore is always open, Misthalin doesn't exist.
+  const m = R.withLeagueRegions(lg, ["Karamja", "Misthalin"]);
+  assert.deepEqual(R.leagueRules(m).always, ["Varlamore"]);
+  assert.ok(!R.leagueRegionList(m).includes("Misthalin"), "Demonic Pacts has no Misthalin");
+  assert.deepEqual([...R.leagueRegions(m).open].sort(), ["Karamja", "Varlamore"], "a region the league doesn't have can't be picked");
+  assert.notEqual(m, lg);
+  assert.equal(lg.player.league.regions, undefined, "the original is untouched");
+  // A quest needing every one of its regions, one finished for you by any of its auto regions, and a boss in any of its areas.
+  assert.deepEqual(R.regionLock(m, { quest: "Haunted Mine" }), { missing: ["Morytania"], either: false });
+  assert.deepEqual(R.regionLock(m, { quest: "Between a Rock..." }).missing.sort(), ["Asgarnia", "Fremennik", "Kandarin"]);
+  assert.deepEqual(R.regionLock(R.withLeagueRegions(lg, ["Kandarin"]), { quest: "Cook's Assistant" }), null, "Kandarin finishes Cook's Assistant for you");
+  assert.deepEqual(R.regionLock(m, { quest: "Cook's Assistant" }), { missing: ["Misthalin"], either: false });
+  assert.deepEqual(R.regionLock(m, { page: "Zulrah" }), { missing: ["Tirannwn"], either: false });
+  assert.equal(R.regionLock(R.withLeagueRegions(lg, ["Tirannwn"]), { page: "Zulrah" }), null);
+  assert.deepEqual(R.regionBlock(m, { quest: "A Quest Not In The Index" }), [], "unindexed things stay open");
+  assert.ok(R.regionHiddenContent(m).some((h) => h.content === "Zulrah" && h.regions[0] === "Tirannwn"));
+  assert.ok(!names(m).has("Zulrah") && names(R.withLeagueRegions(lg, ["Tirannwn"])).has("Zulrah") === open.has("Zulrah"));
+  // Every region of the league unlocked: only what needs Misthalin (which Demonic Pacts doesn't have) is out of reach.
+  const everything = R.regionHiddenContent(R.withLeagueRegions(lg, R.leagueRegionList(lg)));
+  assert.ok(everything.length > 0 && everything.every((h) => h.regions.length === 1 && h.regions[0] === "Misthalin"));
+  // Another league's rules: Raging Echoes starts in Misthalin with Karamja free.
+  const re = R.withLeagueRegions({ ...lg, player: { ...lg.player, league: { ...lg.player.league, name: "Raging Echoes League" } } }, []);
+  assert.deepEqual([...R.leagueRegions(re).open].sort(), ["Karamja", "Misthalin"]);
+  assert.equal(R.leagueRules(re).limit, 3);
+});
+
+test("league regions: the route names goals a region keeps you from finishing", async () => {
+  const R = await import("../web/recommender.js");
+  loadDropRates();
+  const lg = R.withLeagueRegions(sampleAccount("league"), ["Karamja"]);
+  const plan = R.planRoute(lg, [{ id: "h", type: "quest", quest: "Haunted Mine" }, { id: "g", type: "quest", quest: "Ghosts Ahoy" }]);
+  const hm = plan.blocked.find((x) => x.title.includes("Haunted Mine"));
+  assert.deepEqual(hm?.regions, ["Morytania"]);
+  const ga = plan.blocked.find((x) => x.title.includes("Ghosts Ahoy"));
+  assert.deepEqual(ga?.regions.sort(), ["Fremennik", "Morytania"]);
+  assert.equal(ga?.either, true, "either region finishes Ghosts Ahoy");
+  assert.deepEqual(plan.steps.find((s) => s.key === "quest:Haunted Mine")?.blocked, ["Morytania"]);
+  // Unlock Morytania in the planner and both go away.
+  const more = R.planRoute(R.withLeagueRegions(sampleAccount("league"), ["Karamja", "Morytania"]), [{ id: "h", type: "quest", quest: "Haunted Mine" }, { id: "g", type: "quest", quest: "Ghosts Ahoy" }]);
+  assert.deepEqual(more.blocked, []);
+  const mystery = sampleAccount("league");
+  mystery.player.league.name = "Some Future League";
+  assert.deepEqual(R.planRoute(mystery, [{ id: "h", type: "quest", quest: "Haunted Mine" }]).blocked, [], "unknown rules and no picks: nothing blocked");
+});
+
+test("league regions: the sample can play under any league's rules, or none", async () => {
+  const R = await import("../web/recommender.js");
+  loadDropRates();
+  const lg = sampleAccount("league");
+  assert.deepEqual(R.leagueRuleNames().sort(), ["Demonic Pacts League", "Raging Echoes League", "Trailblazer Reloaded League"]);
+  const re = R.withLeagueRules(lg, "Raging Echoes League");
+  assert.notEqual(re, lg);
+  assert.equal(lg.player.league.name, "Demonic Pacts League", "the original is untouched");
+  assert.ok(R.leagueRegionList(re).includes("Misthalin"), "Raging Echoes has Misthalin");
+  assert.ok(R.leagueRegions(re).open.has("Misthalin"), "and starts in it");
+  const custom = R.withLeagueRegions(R.withLeagueRules(lg, "Custom league"), ["Misthalin", "Varlamore"]);
+  assert.deepEqual(R.leagueRegionList(custom).length, 11, "a custom league has every region");
+  assert.deepEqual([...R.leagueRegions(custom).open].sort(), ["Misthalin", "Varlamore"]);
+  assert.equal(R.withLeagueRules(sampleAccount("main"), "Raging Echoes League").player.league, undefined, "a normal account has no league");
 });

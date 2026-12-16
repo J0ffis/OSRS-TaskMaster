@@ -4,7 +4,7 @@
 // Pasted profiles stay in localStorage; uploaded ones are read from, and their goals and picks saved to,
 // the sync service (config.js).
 
-import { setDropRates, setQuestReqs } from "./recommender.js";
+import { setDropRates, setLeagueRegions, setQuestReqs } from "./recommender.js";
 import { loadGameIcons } from "./game-icons.js";
 import { store } from "./storage.js";
 import { api, links, load, local, readHash } from "./ui/data.js";
@@ -29,6 +29,7 @@ window.addEventListener("hashchange", () => {
   // Drop rates are a static file in this project (a one-off wiki snapshot); no outside calls.
   try { setDropRates(await api("data/drop-rates.json")); } catch { /* fall back to the hand-made rules */ }
   try { setQuestReqs(await api("data/quest-reqs.json")); } catch { /* fall back to the hand-made quest tables */ }
+  try { setLeagueRegions(await api("data/league-regions.json")); } catch { /* no regions: leagues aren't restricted */ }
   // Game icons are local files too (exported from the game cache); without them the page uses text.
   await loadGameIcons();
   setupImport();

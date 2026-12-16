@@ -24,6 +24,7 @@ class ProfileReader
 	@Inject private CollectionLog collectionLog;
 	@Inject private ProgressStore store;
 	@Inject private SupplyTracker supplies;
+	@Inject private LeagueTrophies leagueTrophies;
 
 	/**
 	 * The profile, or null when it can't be read: not logged in, or the login's varbits aren't all
@@ -38,6 +39,7 @@ class ProfileReader
 		long started = System.nanoTime();
 		Map<String, Object> snapshot = collector.collect();
 		snapshot.put("collectionLog", collectionLog.snapshot());
+		attachLeagues(snapshot);
 		// A copy, because the profile becomes JSON off the client thread while chat messages keep
 		// changing the store's map. Everything else in the profile is built fresh for it.
 		snapshot.put("killCounts", new LinkedHashMap<>(store.killCounts));
@@ -53,6 +55,27 @@ class ProfileReader
 		}
 		return snapshot;
 	}
+
+	/**
+	 * A normal profile carries the league trophies the game's League Trophies screen showed (the
+	 * highest tier per league, saved when the player opened it), so badges come from what the game
+	 * reported and not from what a player says. A league profile carries none: the trophies belong
+	 * to the main account.
+	 */
+	private void attachLeagues(Map<String, Object> snapshot)
+	{
+		Object player = snapshot.get("player");
+		if (player instanceof Map && ((Map<?, ?>) player).get("league") != null)
+		{
+			return;
+		}
+		java.util.List<Map<String, Object>> rows = leagueTrophies.forProfile(client.getAccountHash());
+		if (rows != null)
+		{
+			snapshot.put("leagueTrophies", rows);
+		}
+	}
+
 
 	/** What the panel says when a profile can't be taken yet. */
 	String notReadyText()

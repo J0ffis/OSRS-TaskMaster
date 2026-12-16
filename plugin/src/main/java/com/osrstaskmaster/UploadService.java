@@ -186,7 +186,7 @@ class UploadService
 	 */
 	private void publish(Map<String, Object> snap, Upload u, boolean manual, boolean apply)
 	{
-		String name = ProfileFiles.nameOf(snap);
+		String name = ProfileFiles.fileLabelOf(snap);
 		int s = session;
 		if (u != null)
 		{
@@ -248,6 +248,11 @@ class UploadService
 		{
 			panel.setStatus("Profile up to date (" + UploadService.now() + "). Click Copy my profile to use it on the website.", true);
 		}
+		else if (LeagueInfo.sharesMainProfile(client))
+		{
+			// RuneLite files this league under the main account, so its key is the main account's: not uploaded.
+			panel.setStatus("This league isn't known to your RuneLite version yet, so it isn't uploaded (it would replace your main profile). Update RuneLite.", false);
+		}
 		else if (inFlight)
 		{
 			dirty = true; // goes with the next one
@@ -270,7 +275,7 @@ class UploadService
 		}
 		pendingAt = System.currentTimeMillis();
 		// The key is read now: once logged out, the account's own settings may not be readable.
-		pending = new Pending(snap, settings.autoUpload() ? keys.get(true) : null, keys.profileKey(), client.getAccountHash());
+		pending = new Pending(snap, settings.autoUpload() && !LeagueInfo.sharesMainProfile(client) ? keys.get(true) : null, keys.profileKey(), client.getAccountHash());
 	}
 
 	/**
