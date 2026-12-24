@@ -128,6 +128,19 @@ your progress on the real service, or to try a change safely.
 Your test uploads are kept between runs on your PC (in the `sync\.wrangler` folder). To start
 again with none, delete that folder, or start with `Local-TaskMaster Testing.bat -Reset`.
 
+## Leagues
+
+- **Playing a league?** Log in to a league world with the same RuneLite. A league gets its own profile
+  and its own link, so it never replaces your main one, and it's never listed publicly. If your
+  RuneLite doesn't know a new league yet, the panel says so and nothing is uploaded for it.
+- Set **League XP multiplier** in the plugin's settings to your league's multiplier (the game
+  doesn't tell the plugin), so the website's training times match.
+- **Trophies from past leagues:** on your main account, open the League Trophies screen in the League
+  Hall in your house once. The website then lets you pick which league badges show next to your
+  name, under **★ Showcase**; none show until you do.
+- **What's uploaded:** on a league account, the league's name, your league points and the multiplier
+  you set; on your main account, your highest trophy tier in each league.
+
 ## Getting a newer version
 
 When you're told there's a new version, download the ZIP again and extract it over the old
@@ -176,9 +189,9 @@ download, so they update when you download again.
 - **Clear all** next to **Goals** removes every goal at once (it asks first, and it can't be
   undone).
 - **Load sample data** on the start page shows a made-up account. Use **View the sample as** to
-  switch between six of them: a main, Ironman, Hardcore, Ultimate, Group and Hardcore Group
-  Ironman, each with its own levels and progress. A link like `.../#sample=hcim` opens a
-  particular one.
+  switch between seven of them: a main, Ironman, Hardcore, Ultimate, Group and Hardcore Group
+  Ironman, and a league account, each with its own levels and progress. A link like
+  `.../#sample=hcim` opens a particular one.
 
 ## About the Jagex login
 

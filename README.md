@@ -69,9 +69,8 @@ reads your client                          keeps your profile in this browser
    `%USERPROFILE%\.runelite\plugin-data\TaskMaster\<name>.json`.
 3. The website turns it into suggestions. It runs entirely in your browser; your profile and
    goals live in `localStorage`.
-4. With **Automatic upload** on (testing only for now: see [Testing it](#testing-it)), the
-   plugin also uploads the profile to the sync service
-   (`sync/`): the website then loads it from a link on any browser, goals are saved with it, and
+4. With **Automatic upload** on (optional, off by default), the plugin also uploads the
+   profile to the sync service (`sync/`): the website then loads it from a link on any browser, goals are saved with it, and
    the plugin's panel shows the website's latest picks. Profiles are private by default, with an
    optional public lookup by name. Details in [sync/README.md](sync/README.md).
 
