@@ -19,7 +19,9 @@
     2. Creates the standalone repository next to this one (first run), or fast-forwards it.
        It stops if the standalone repository has commits of its own that this project doesn't
        (history has diverged) or if it has uncommitted changes.
-    3. Prints the commit to put in the Plugin Hub entry, and the entry itself.
+    3. Prints the commit to put in the Plugin Hub entry, and the entry itself. The entry's warning
+       is docs\plugin-hub-warning.txt of this project: one line, the text only. The script stops
+       before doing anything if that file is missing, empty or longer than one line.
     4. With -Push: pushes main of the standalone repository to its remote (a plain push, never
        forced). Create the remote yourself first: see docs/plugin-hub.md.
 
@@ -57,6 +59,14 @@ function Git([string]$dir, [string[]]$gitArgs) {
   if ($LASTEXITCODE -ne 0) { Fail ("git " + ($gitArgs -join ' ') + " failed in $dir") }
   return $out
 }
+
+# ---- 0. The Hub entry's warning (checked first, so nothing is changed when it's wrong) ---------
+$warningFile = Join-Path $Root 'docs\plugin-hub-warning.txt'
+if (-not (Test-Path -LiteralPath $warningFile -PathType Leaf)) { Fail "The Plugin Hub warning is missing: $warningFile" }
+$warningLines = @(Get-Content -LiteralPath $warningFile -Encoding UTF8)
+if (-not ($warningLines -join '').Trim()) { Fail "The Plugin Hub warning is empty: $warningFile" }
+if ($warningLines.Count -ne 1) { Fail "The Plugin Hub warning must be one line, but has $($warningLines.Count): $warningFile" }
+$warning = $warningLines[0].Trim()
 
 # ---- 1. Split ---------------------------------------------------------------------------------
 Step "Splitting plugin/ out of $Root ($Ref)"
@@ -106,13 +116,10 @@ Step 'Plugin Hub entry (plugins/osrs-taskmaster in a fork of runelite/plugin-hub
 $url = 'https://github.com/J0ffis/osrs-taskmaster-plugin.git'
 & $git -C $Target remote get-url $Remote *> $null
 if ($LASTEXITCODE -eq 0) { $url = (Git $Target @('remote', 'get-url', $Remote)).Trim() }
-$warning = ''
-$props = Join-Path $Target 'runelite-plugin.properties'
-if (Test-Path $props) { $warning = (Get-Content $props | Where-Object { $_ -like 'warning=*' } | Select-Object -First 1) }
 Write-Host "   repository=$url"
 Write-Host "   commit=$tip"
-if ($warning) { Write-Host "   $warning" }
-Write-Host '   (the Hub keeps the warning in this entry file; it must say what is sent)'
+Write-Host "   warning=$warning"
+Write-Host '   (the Hub reads the warning from this entry file only; its text is docs\plugin-hub-warning.txt)'
 
 # ---- 4. Push (only when asked) ----------------------------------------------------------------
 if ($Push) {

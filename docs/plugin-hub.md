@@ -28,10 +28,13 @@ To publish for the first time:
    ```
    repository=https://github.com/J0ffis/osrs-taskmaster-plugin.git
    commit=<full commit hash the script prints>
-   warning=<the warning from runelite-plugin.properties, one line>
+   warning=<the text of docs/plugin-hub-warning.txt, one line>
    ```
-   The Hub shows `warning` before install for plugins that talk to a third-party server; other
-   plugins' entries keep it in this file, so keep both copies the same.
+   The file must be called `osrs-taskmaster`: the Hub's build fails unless the name equals
+   `internalName` in `TaskMasterPlugin.java`. The Hub shows `warning` before install for plugins
+   that talk to a third-party server. It belongs in this entry only: the build refuses it (and any
+   other key it doesn't know) in `runelite-plugin.properties`, so the text is kept in
+   [plugin-hub-warning.txt](plugin-hub-warning.txt), where the script reads it.
 4. Open a pull request and answer the reviewers. Each later plugin update is a new pull request
    with a new commit hash (run the script, then change `commit=`).
 
@@ -42,9 +45,16 @@ To publish for the first time:
 - **Decided 2026-12-08: the first Plugin Hub version ships with Automatic upload on.** The
   switch (`.\scripts\Set-UploadLive.ps1`, see [Going live](../README.md#going-live-one-switch))
   is already on in main.
-- Automatic upload is the reason `runelite-plugin.properties` carries a `warning`: it's off by
-  default, and the warning tells players what's sent if they switch it on. Keep the warning, the
-  plugin README's "What is sent" and the option texts in step with what the plugin sends.
+- Automatic upload is the reason the Hub entry carries a `warning`: it's off by default, and the
+  warning tells players what's sent if they switch it on. Keep `docs/plugin-hub-warning.txt`, the
+  plugin README's "What is sent" and the option texts in step with what the plugin sends. The
+  setting itself also has the warning RuneLite's guidelines ask for (`warning` on `autoUpload` in
+  `TaskMasterConfig.java`), which RuneLite shows with Yes and No each time the box is clicked.
+- **Decided 2026-12-29: the hiscores stay in the Hub version, with the All-time tab.** They are opt
+  in (**Join the hiscores**, off by default, needs Automatic upload to join) and rank TaskMaster's own
+  points, which the service works out and keeps. All-time also gives those points for the quests,
+  diaries, combat achievements and collection log ranks a player had before joining. The pull request must describe the hiscores plainly, the All-time
+  tab included, so a reviewer doesn't have to find them.
 - **Bank data (opt in).** "Include certain bank data within uploads" (off by default, needs Automatic
   upload) reads the bank container (and the potion storage, by running the same two client scripts as RuneLite's bank tags plugin) only when it is opened and keeps only the named items in
   `SupplyItems.java` (generated from `SUPPLY_ITEMS`; `tests/supply-items.test.mjs` checks the two
@@ -60,8 +70,10 @@ plugin-hub README) are checked against the plugin like this:
   `build.gradle`. The dependencies are only RuneLite's own (client, Lombok 1.18.30, JUnit 4.12,
   jshell), exactly the Hub's example plugin; Java 11.
 - **Files:** the plugin's own folder through `Plugin.getPluginDirectory()` and RuneLite's
-  `Filepath` (`internalName = "TaskMaster"`, and `legacyDataDirectory` moves the folder older
-  versions made). No `java.io` file code, no `Filepath.Unchecked` (not even in tests: the Hub
+  `Filepath` (`internalName = "osrs-taskmaster"`, so `.runelite/plugin-data/osrs-taskmaster`;
+  `legacyDataDirectory` moves the folder the oldest versions made in `.runelite`). The
+  `plugin-data/TaskMaster` folder of earlier test versions isn't moved: it only holds saved copies
+  of the profile, and the plugin saves a new one at the next login. No `java.io` file code, no `Filepath.Unchecked` (not even in tests: the Hub
   says it stops automatic review).
 - **Network:** only RuneLite's injected `OkHttpClient` and `Gson`. The upload service's address
   and the website's address are fixed constants; only RuneLite's developer mode (which
