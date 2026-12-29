@@ -43,7 +43,7 @@ To publish for the first time:
 - Deploy the sync service (`sync/README.md`) and make sure `DEFAULT_UPLOAD_SERVER` and
   `DEFAULT_WEBSITE` in `TaskMasterConfig.java` are the live addresses.
 - **Decided 2026-12-08: the first Plugin Hub version ships with Automatic upload on.** The
-  switch (`.\scripts\Set-UploadLive.ps1`, see [Going live](../README.md#going-live-one-switch))
+  switch (`.\scripts\Set-UploadLive.ps1`, see [Going live](development.md#going-live-one-switch))
   is already on in main.
 - Automatic upload is the reason the Hub entry carries a `warning`: it's off by default, and the
   warning tells players what's sent if they switch it on. Keep `docs/plugin-hub-warning.txt`, the
