@@ -232,12 +232,14 @@ async function upload(request, env) {
   let publicNote = null;
   // The hiscores show the name too, so they follow the same rule, and one covers the other.
   const joined = body.hiscore === true && !league;
-  let nameTaken = false;
+  let refused = null;
   if (isPublic || joined) {
-    nameTaken = !(await claimName(env, { id, nameKey, accountTag, now }));
-    if (isPublic && nameTaken) {
+    refused = await claimName(env, { id, nameKey, accountTag, now });
+    if (isPublic && refused) {
       isPublic = false;
-      publicNote = "Another account is already showing this name publicly, so your profile stays private for now.";
+      publicNote = refused === "blocked"
+        ? `This name was reported, so your profile can't show it publicly and stays private. ${BLOCKED_HELP}`
+        : "Another account is already showing this name publicly, so your profile stays private for now.";
     }
   }
   // Before the write below replaces the last profile: which tasks this upload finishes.
@@ -258,7 +260,7 @@ async function upload(request, env) {
   ...(known && !existing ? [env.DB.prepare("DELETE FROM hiscore_names WHERE id = ?").bind(id)] : [])]);
   if ((written.meta?.changes ?? 0) === 0) return tooSoon(Math.ceil(MIN_UPLOAD_GAP_MS / 1000));
 
-  const hiscore = await saveHiscore(env, { id, nameKey, joined, listed: joined && !nameTaken, finished, ever: joined ? allTime(finishedEver(profile), [...paid, ...finished]) : null });
+  const hiscore = await saveHiscore(env, { id, nameKey, joined, listed: joined && !refused, blocked: refused === "blocked", finished, ever: joined ? allTime(finishedEver(profile), [...paid, ...finished]) : null });
   // picksAt: when the website last saved its suggestions, so the plugin asks for them only if that
   // changed (one request fewer per upload).
   const newPicks = cleaning.picks && cleaned[0].meta?.changes > 0;
@@ -298,8 +300,11 @@ const storedWithoutBank = (picks, goals, bank) => ({ ...picksWithoutBank(picks, 
  * it, no. Older profiles of the same account, and names held by one that hasn't uploaded for
  * NAME_HOLD_MS, give it up. A holder on the hiscores may have no profile any more (the clean-up); one
  * with neither a profile nor a kept name has nothing to hold the name with.
+ * Returns null when it may, "taken", or "blocked": this profile (or another of the same account) was
+ * reported for this name and taken off by hand, which nothing but --unblock undoes.
  */
 async function claimName(env, { id, nameKey, accountTag, now }) {
+  if (await env.DB.prepare("SELECT 1 FROM name_blocks WHERE name_key = ?1 AND (id = ?2 OR account_tag = ?3)").bind(nameKey, id, accountTag).first()) return "blocked";
   const holders = (await env.DB.prepare(
     `SELECT id, account_tag, updated_at FROM profiles WHERE name_key = ?1 AND public = 1 AND id != ?2
      UNION SELECT h.id, COALESCE(p.account_tag, n.account_tag), COALESCE(p.updated_at, n.updated_at, 0)
@@ -307,7 +312,7 @@ async function claimName(env, { id, nameKey, accountTag, now }) {
        WHERE h.name_key = ?1 AND h.listed = 1 AND h.id != ?2`,
   ).bind(nameKey, id).all()).results ?? [];
   const keeps = (h) => !(accountTag && h.account_tag === accountTag) && now - h.updated_at <= NAME_HOLD_MS;
-  if (holders.some(keeps)) return false;
+  if (holders.some(keeps)) return "taken";
   if (holders.length) {
     await env.DB.batch(holders.flatMap((h) => [
       env.DB.prepare("UPDATE profiles SET public = 0 WHERE id = ?").bind(h.id),
@@ -315,8 +320,9 @@ async function claimName(env, { id, nameKey, accountTag, now }) {
       env.DB.prepare("DELETE FROM hiscore_names WHERE id = ?").bind(h.id),
     ]));
   }
-  return true;
+  return null;
 }
+const BLOCKED_HELP = "If it's your name, write to reports@taskmasterhq.app.";
 
 // ---- Hiscores (opt in) ------------------------------------------------------------------------
 
@@ -349,7 +355,7 @@ async function newlyFinished(env, id, profile, known) {
 }
 
 /** Note the finished tasks and the totals, and the All-time ones (`ever`); the reply's `hiscore` part (null when not joined). */
-async function saveHiscore(env, { id, nameKey, joined, listed, finished, ever }) {
+async function saveHiscore(env, { id, nameKey, joined, listed, blocked, finished, ever }) {
   if (!joined) {
     // Points already earned are kept for if they join again; Delete my uploaded data removes them.
     await env.DB.prepare("UPDATE hiscores SET joined = 0, listed = 0 WHERE id = ? AND joined = 1").bind(id).run();
@@ -383,7 +389,8 @@ async function saveHiscore(env, { id, nameKey, joined, listed, finished, ever })
   ).bind(id).first();
   return {
     listed, pts: me.pts, tasks: me.tasks, rank: listed && me.tasks > 0 ? me.rank : null,
-    note: listed ? null : "Another account is already showing this name, so you aren't on the hiscores. Your points still count.",
+    note: listed ? null : blocked ? `This name was reported, so you aren't on the hiscores. Your points still count. ${BLOCKED_HELP}`
+      : "Another account is already showing this name, so you aren't on the hiscores. Your points still count.",
   };
 }
 
@@ -401,7 +408,10 @@ async function hiscoreRanks(env, id, lists) {
     "SELECT h.joined, h.listed, h.pts, h.tasks, t.pts AS allPts, t.tasks AS allTasks FROM hiscores h LEFT JOIN hiscore_alltime t ON t.id = h.id WHERE h.id = ?",
   ).bind(id).first();
   if (!me?.joined) return { state: "out", ranks: {} };
-  if (!me.listed) return { state: "taken", ranks: {} };
+  if (!me.listed) {
+    const blocked = await env.DB.prepare("SELECT 1 FROM name_blocks b JOIN hiscores h ON h.name_key = b.name_key WHERE h.id = ?1 AND (b.id = ?1 OR b.account_tag = (SELECT account_tag FROM profiles WHERE id = ?1))").bind(id).first();
+    return { state: blocked ? "blocked" : "taken", ranks: {} };
+  }
   const mine = { alltime: { pts: me.allPts, tasks: me.allTasks }, pts: { pts: me.pts, tasks: me.tasks }, tasks: { pts: me.pts, tasks: me.tasks } };
   const on = lists.filter((l) => mine[l].tasks > 0);
   if (!on.length) return { state: "listed", ranks: {} };
@@ -487,7 +497,7 @@ function tooSoon(wait) {
   return json({ error: "Uploaded less than 30 seconds ago. Send it again shortly.", retryAfter: wait }, 429, { "Retry-After": String(wait) });
 }
 
-/** Every table with something about a player, under their profile id. */
+/** Every table with something about a player, under their profile id (and name_blocks, which a delete leaves). */
 const PLAYER_TABLES = ["profiles", "hiscores", "hiscore_tasks", "hiscore_alltime", "hiscore_names"];
 
 async function remove(request, env) {
@@ -548,6 +558,7 @@ async function rotate(request, env) {
   await env.DB.batch([
     env.DB.prepare("UPDATE profiles SET id = ?, edit_hash = ? WHERE id = ?").bind(to.id, to.editHash, from.id),
     ...PLAYER_TABLES.filter((t) => t !== "profiles").map((t) => env.DB.prepare(`UPDATE ${t} SET id = ? WHERE id = ?`).bind(to.id, from.id)),
+    env.DB.prepare("UPDATE OR REPLACE name_blocks SET id = ? WHERE id = ?").bind(to.id, from.id),
   ]);
   return json({ ok: true, id: to.id }, 200);
 }

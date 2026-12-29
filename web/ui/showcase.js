@@ -4,7 +4,7 @@
 
 import { store } from "../storage.js";
 import { showcasePicks, SHOWCASE_KINDS, showcaseChoices, showcaseSuggestion, leagueBadgePicks, hiscoreBadges, hiscoreRankUrl, HISCORE_BADGES, leagueInfo } from "../recommender.js";
-import { HISCORES_URL } from "../config.js";
+import { HISCORES_URL, REPORT_EMAIL } from "../config.js";
 import { iconImg, itemUrl, spriteUrl } from "../game-icons.js";
 import { isReadOnly, keyOf, syncApi } from "./data.js";
 import { state, storeName } from "./state.js";
@@ -69,6 +69,7 @@ function noBadgeText() {
   if (leagueInfo(state.snap)) return "League accounts aren't on the hiscores.";
   const at = state.source?.kind === "sync" ? state.source.hiscore?.state : "out";
   if (at === "listed") return "You're on the hiscores, but there's nothing to rank yet. Open this page again after your next upload.";
+  if (at === "blocked") return `This name was reported, so it isn't shown on the hiscores. If it's your name, write to ${REPORT_EMAIL}.`;
   if (at === "taken") return "Another account is showing this name on the hiscores, so there's no rank to show.";
   if (at === "out") return "Join the hiscores to show your rank: in RuneLite, open the OSRS TaskMaster plugin's settings and switch on Automatic upload and Join the hiscores. It's here after your next upload.";
   return "Your hiscores rank isn't available right now. Try again later.";

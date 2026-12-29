@@ -236,7 +236,17 @@ for reports, **reports@taskmasterhq.app** (`REPORT_EMAIL` in `web/config.js`). W
 cd sync
 npm run remove-public -- "Zezima"            # off the public name lookup and the hiscores; the owner's private links keep working
 npm run remove-public -- "Zezima" --delete   # delete the profile, goals and picks as well
+npm run remove-public -- "Zezima" --block    # off both, and whoever was showing it can't show it again
+npm run remove-public -- "Zezima" --unblock  # they can again, from their next upload
 ```
+
+Without `--block` the same player is back with their next upload if nobody else has the name by then,
+so use it for a stolen name. It blocks only who is showing the name at that moment; a private profile
+with the same name may be the real owner's. Add `--id <profile id>` (it prints them) to deal with one
+profile, showing the name or not. The block (`name_blocks`: profile id, name, account tag, date) holds
+through *Reset my links*, the three-month clean-up, *Delete my uploaded data* and a new key for the same
+RuneLite account. Someone who writes their own uploads can still come back under a new made-up key and
+account; block that one too. The blocked player's panel says the name was reported and where to write.
 
 It acts on the deployed database (it needs `npx wrangler login` first). Add `--local` to try it
 on the local test database. It prints the profiles it found for that name before it changes
