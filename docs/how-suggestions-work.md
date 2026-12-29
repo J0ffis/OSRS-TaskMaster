@@ -150,7 +150,7 @@ panel, and counted on the opt-in [hiscores](../sync/README.md#how-it-works). The
 |---|---|
 | Level | 5 below 50, 10 from 50, 20 from 70, 40 from 80, 75 from 90, 150 for 99 |
 | XP past 99 | 100 (25M), 150 (50M), 250 (100M), 400 (200M) |
-| Quest | 10 to 100 by the wiki's length |
+| Quest | 10 to 100 by the wiki's length; Recipe for Disaster as a whole, nothing for its ten parts |
 | Diary tier | 10, 25, 60, 120 |
 | Combat achievement | 5, 10, 20, 40, 75, 120 by tier; every task of a tier at a boss is worth one more |
 | Combat achievement reward tier (goal) | 25, 50, 100, 200, 350, 500 |

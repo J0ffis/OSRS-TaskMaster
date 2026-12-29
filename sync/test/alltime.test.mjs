@@ -71,7 +71,7 @@ test("all-time: TaskMaster's tasks are added, and one in both counts once at the
   assert.deepEqual(allTime(p, [["ca:7", 1], ["diary:Desert:easy", 60]]), { pts: alone.pts + 50, tasks: 5 }, "the higher of the two, either way");
   assert.deepEqual(allTime(p, [["quest:X", 0], ["ca:7", 0]]), alone, "noted without points: not TaskMaster's");
   // Paid once, no longer shown by the profile (a threshold moved, say): still counted.
-  assert.deepEqual(allTime({}, [["catier:Easy", 25], ["quest:Recipe for Disaster - Evil Dave", 25]]), { pts: 50, tasks: 2 });
+  assert.deepEqual(allTime({}, [["catier:Easy", 25], ["ca:9", 40]]), { pts: 65, tasks: 2 });
 });
 
 test("all-time: the keys are the ones TaskMaster's tasks are noted under", () => {

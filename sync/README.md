@@ -57,8 +57,8 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   The **All-time** tab (`by=alltime`) is the full total (`src/alltime.js`): every finished quest and
   miniquest, diary tier, combat task, combat reward tier and collection log rank in the uploaded
   profile, whenever it was done, plus every task that paid points above. A task in both counts once,
-  at the higher points, so All-time is never below Points. From the profile, Recipe for Disaster
-  counts once and levels, XP and single log items, pets or pages don't count. Each joined upload
+  at the higher points, so All-time is never below Points. Recipe for Disaster
+  counts once, as the whole quest, on every tab. From the profile, levels, XP and single log items, pets or pages don't count. Each joined upload
   works it out again, after its own new points, and writes it only when it changed (one row per
   player, `hiscore_alltime`). The other two tabs count only TaskMaster's tasks. League accounts can't join. Leaving takes the name off
   with the next upload and keeps the points; *Delete my uploaded data* removes them. Like profiles,

@@ -14,7 +14,7 @@ const samples = json("samples/index.json").accounts.map((a) => json(`samples/${a
 test("points: every suggestion is worth a whole number the service accepts", () => {
   for (const snap of samples) {
     for (const c of candidates(snap, [], everything)) {
-      const none = ["quest:cape", "ca:points", "clog:unknown"].includes(c.id);
+      const none = ["quest:cape", "ca:points", "clog:unknown"].includes(c.id) || c.id.startsWith("quest:Recipe for Disaster - ");
       assert.ok(Number.isInteger(c.pts) && (none ? c.pts === 0 : c.pts > 0) && c.pts <= MAX_TASK_POINTS, `${c.id}: ${c.pts}`);
     }
   }
@@ -45,6 +45,19 @@ test("points: a goal is worth what its suggestion is; made-up steps are worth no
   ];
   const got = Object.fromEntries(candidates(snap, goals, everything).filter((c) => c.category === "goals").map((c) => [c.goal.id, c.pts]));
   assert.deepEqual(got, { q: quest.pts, l: log.pts, i: item.pts, s99: 150, odd: 0, xp: 0, c: 0 });
+});
+
+test("points: Recipe for Disaster is worth points as the whole quest, not for its parts", () => {
+  const snap = structuredClone(samples[0]);
+  for (const q of snap.quests) if (q.name.startsWith("Recipe for Disaster")) q.state = "IN_PROGRESS";
+  const got = Object.fromEntries(candidates(snap, [], everything).filter((c) => c.id.startsWith("quest:Recipe for Disaster")).map((c) => [c.id, c.pts]));
+  assert.equal(got["quest:Recipe for Disaster"], 100);
+  const parts = Object.keys(got).filter((id) => id !== "quest:Recipe for Disaster");
+  assert.equal(parts.length, 10, "still suggested");
+  for (const id of parts) {
+    assert.equal(got[id], 0, id);
+    assert.equal(stepPoints(id), 0, "nor on a route");
+  }
 });
 
 test("points: route steps pay for quests and diaries only", () => {

@@ -8,11 +8,8 @@
 // joining don't count. Kept small, like tasks.js: it runs inside an upload.
 
 import { CLOG_RANKS } from "../../web/knowledge-base.js";
-import { POINTS } from "../../web/points.js";
+import { POINTS, isQuestPart } from "../../web/points.js";
 import { QUEST_LENGTHS } from "./quest-lengths.js";
-
-// Recipe for Disaster counts once, as the whole quest; the game also lists its ten parts.
-const QUEST_PART = "Recipe for Disaster - ";
 
 /** The points for `key`, or `other`. The key comes from an upload, so "constructor" is no key. */
 const worth = (table, key, other = 0) => (Object.hasOwn(table, key) ? table[key] : other);
@@ -20,7 +17,7 @@ const worth = (table, key, other = 0) => (Object.hasOwn(table, key) ? table[key]
 const PARTS = [
   function quests(profile, add) {
     for (const q of profile.quests ?? []) {
-      if (q?.state !== "FINISHED" || typeof q.name !== "string" || q.name.startsWith(QUEST_PART)) continue;
+      if (q?.state !== "FINISHED" || typeof q.name !== "string" || isQuestPart(q.name)) continue;
       add(`quest:${q.name}`, worth(POINTS.quest, worth(QUEST_LENGTHS, q.name, null), POINTS.questUnknown));
     }
   },

@@ -29,6 +29,9 @@ export const POINTS = {
   logRank: 25,
 };
 
+/** One of the ten parts the game lists beside Recipe for Disaster itself. Only the whole quest is worth points. */
+export const isQuestPart = (name) => String(name).startsWith("Recipe for Disaster - ");
+
 /**
  * Points for a suggestion id ("quest:Dragon Slayer II", "lvl:slayer:85", ...), or 0 when it isn't
  * worth any. `about`: what the id alone doesn't say: `effort` (log items), `caTier` (one combat
@@ -41,7 +44,7 @@ export function taskPoints(id, about = {}) {
   switch (kind) {
     case "lvl": return POINTS.level.find(([from]) => Number(last) >= from)?.[1] ?? 0;
     case "xp": return POINTS.xp[last] ?? 0;
-    case "quest": return rest === "cape" ? 0 : POINTS.quest[about.questLength] ?? POINTS.questUnknown;
+    case "quest": return rest === "cape" || isQuestPart(rest) ? 0 : POINTS.quest[about.questLength] ?? POINTS.questUnknown;
     case "diary": return POINTS.diary[last] ?? 0;
     case "ca": return POINTS.ca[about.caTier] ?? 0;
     case "cabundle": return POINTS.ca[rest.slice(rest.lastIndexOf("|") + 1)] ?? 0;

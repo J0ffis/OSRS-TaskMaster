@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { candidates, goalProgress } from "../../web/recommender.js";
+import { isQuestPart } from "../../web/points.js";
 import { finishedTasks, listedTasks } from "../src/tasks.js";
 
 const json = (f) => JSON.parse(readFileSync(new URL(`../../web/samples/${f}`, import.meta.url), "utf8"));
@@ -15,7 +16,7 @@ function everyGoal(snap) {
   const goals = [];
   const add = (g) => goals.push({ id: `g${goals.length}`, ...g });
   for (const s of Object.keys(snap.skills)) { add({ type: "skill", skill: s, level: 70 }); add({ type: "xp", skill: s, xp: 25e6 }); }
-  for (const q of snap.quests) add({ type: "quest", quest: q.name });
+  for (const q of snap.quests) if (!isQuestPart(q.name)) add({ type: "quest", quest: q.name });
   for (const region of Object.keys(snap.diaries)) for (const tier of ["easy", "medium", "hard", "elite"]) add({ type: "diary", region, tier });
   for (const t of snap.combatAchievements.tasks) { add({ type: "catask", task: t.id }); add({ type: "cabundle", monster: t.monster, tier: t.tier }); }
   for (const tier of Object.keys(snap.combatAchievements.thresholds)) add({ type: "ca", tier });
@@ -47,6 +48,14 @@ test("tasks: nothing the website suggests counts as finished yet", () => {
     assert.ok(all.length > 20);
     assert.deepEqual([...finishedTasks(listedTasks({ tiers }, []), snap).keys()], [], id);
   }
+});
+
+test("tasks: Recipe for Disaster pays as the whole quest, never for its parts", () => {
+  const whole = "Recipe for Disaster", part = "Recipe for Disaster - Evil Dave";
+  const quests = [whole, part].map((name) => ({ name, state: "FINISHED" }));
+  // As a list saved before the parts were worth nothing has them: a card, a route step and a goal.
+  const picks = { tiers: { Quick: [{ id: `quest:${part}`, pts: 25 }, { id: `quest:${whole}`, pts: 100 }] }, route: { steps: [{ key: `quest:${part}`, pts: 25 }] }, goalPts: { g: 25 } };
+  assert.deepEqual([...finishedTasks(listedTasks(picks, [{ id: "g", type: "quest", quest: part }]), { quests })], [[`quest:${whole}`, 100]]);
 });
 
 test("tasks: a piece of a family, a pet and a pet goal count as the item logged", () => {

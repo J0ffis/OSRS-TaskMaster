@@ -7,6 +7,7 @@
 // it runs inside an upload, on the free Workers plan's 10 ms of CPU.
 
 import { CLOG_RANKS } from "../../web/knowledge-base.js";
+import { isQuestPart } from "../../web/points.js";
 
 export const MAX_TASK_POINTS = 500;
 
@@ -34,7 +35,9 @@ function goalTask(g) {
 /** Every task with points in the saved picks and goals: [{ key | names, pts }]. */
 export function listedTasks(picks, goals) {
   const out = [];
-  const add = (task, pts) => { if (task && pts > 0) out.push({ ...task, pts }); };
+  // A list saved before the parts of Recipe for Disaster were worth nothing may still give them points.
+  const part = (key) => !!key?.startsWith("quest:") && isQuestPart(key.slice(6));
+  const add = (task, pts) => { if (task && pts > 0 && !part(task.key)) out.push({ ...task, pts }); };
   for (const p of Object.values(picks?.tiers ?? {}).flat()) {
     if (!p?.id || p.id.startsWith("goal:")) continue; // goals: below
     if (p.id.startsWith("clogfam:")) add(goalTask(p.goal), p.pts);
