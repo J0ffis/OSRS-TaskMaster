@@ -166,7 +166,7 @@ website (`DEFAULT_WEBSITE`, https://tasks.taskmasterhq.app/), which the service 
 uploaded is real; *Delete my uploaded data* removes it. If the service doesn't answer, the launcher
 offers to carry on without Automatic upload (copy and paste).
 
-A website change only shows up there once it's published (a push to `main`). To try a website
+A website change only shows up there once it's published (a pull request merged into `main`). To try a website
 change first, use `Local-TaskMaster Testing.bat`, which serves this folder's `web/` against a
 local service.
 
@@ -221,8 +221,8 @@ service, so they aren't counted.
 ## Removing a public profile
 
 The service can't check that a profile belongs to the name on it (anyone can upload under any
-name), so every public page says it is unverified and links to **Report this profile**
-(`REPORT_URL` in `web/config.js`), as does the hiscores page. When a report comes in, take the profile off by hand:
+name), so every public page and the hiscores page say it is unverified and give the private address
+for reports, **reports@taskmasterhq.app** (`REPORT_EMAIL` in `web/config.js`). When a report comes in, take the profile off by hand:
 
 ```powershell
 cd sync
@@ -256,7 +256,8 @@ real owner can then claim the name by switching **Show my profile publicly** on.
    `https://sync.taskmasterhq.app` (the domain has to be in the same Cloudflare account;
    Cloudflare creates the DNS record and certificate on deploy). Without a `routes` entry it
    prints a `https://osrs-taskmaster-sync.<your-subdomain>.workers.dev` address instead.
-5. If the address differs from the one in the project, update it everywhere and push:
+5. If the address differs from the one in the project, update it everywhere and publish it (a pull request
+   into `main`, which doesn't take direct pushes):
    - `web/config.js` → `SYNC_API`
    - `web/index.html` → `connect-src` in the Content-Security-Policy (`tests/site.test.mjs` checks it)
    - `plugin/.../TaskMasterConfig.java` → `DEFAULT_UPLOAD_SERVER`

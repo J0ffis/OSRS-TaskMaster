@@ -33,11 +33,12 @@ test("server text: every reply from the upload service goes through it", () => {
   assert.match(app, /from "\.\.\/server-text\.js"/);
 });
 
-test("server text: the public profile note is only shown to visitors, with a report link", () => {
+test("server text: the public profile note is only shown to visitors, with the private report address", () => {
   const app = pageSource();
   const fn = app.match(/function publicNoteHTML\([\s\S]*?\r?\n}\r?\n/)?.[0] ?? "";
   assert.match(fn, /s\.public/, "only for public profiles");
   assert.match(fn, /isReadOnly\(\)/, "not for the owner's own view");
-  assert.match(fn, /REPORT_URL/, "links to where a profile is reported");
+  assert.match(fn, /href="\$\{esc\(reportMailto\(/, "links to where a profile is reported");
+  assert.match(fn, />\$\{esc\(REPORT_EMAIL\)\}<\/a>/, "and shows the address, for a browser with no email program");
   assert.match(fn, /isn't verified/, "says the name isn't verified");
 });
