@@ -179,7 +179,7 @@ public class UploadServiceTest
 
 		r.scheduled.get(0).task.run();
 		r.clientThread.runAll();
-		await(() -> r.server.bodies.size() == 2);
+		await(() -> puts(r) == 2);
 		await(() -> r.view.said("Uploaded at"));
 	}
 
@@ -204,7 +204,7 @@ public class UploadServiceTest
 		r.reader.snap = null;
 		r.scheduled.get(0).task.run();
 		r.clientThread.runAll();
-		await(() -> r.server.bodies.size() == 2);
+		await(() -> puts(r) == 2);
 		assertEquals(r.server.bodies.get(0), r.server.bodies.get(1));
 	}
 
@@ -235,7 +235,7 @@ public class UploadServiceTest
 		r.server.answer = req -> req.method().equals("PUT") ? OK : NO_PICKS;
 		r.clientThread.runAll(); // marks the profile as due again
 		r.upload.tick();
-		await(() -> r.server.bodies.size() == 2);
+		await(() -> puts(r) == 2);
 	}
 
 	@Test
@@ -247,7 +247,7 @@ public class UploadServiceTest
 		await(() -> r.view.said("Upload failed: server error 503"));
 		r.clientThread.runAll();
 		r.upload.tick();
-		await(() -> r.server.bodies.size() == 2);
+		await(() -> puts(r) == 2);
 		await(() -> !r.upload.busy());
 
 		Rig refused = rig();
@@ -290,7 +290,7 @@ public class UploadServiceTest
 		r.upload.tick(); // too soon for an update: a copy is kept instead
 		assertEquals(1, puts(r));
 		r.upload.flushPending();
-		await(() -> r.server.bodies.size() == 2);
+		await(() -> puts(r) == 2);
 		r.clientThread.runAll();
 		assertEquals("the player has left the world: not judged for alerts", judged, r.alerts.applied.size());
 	}
