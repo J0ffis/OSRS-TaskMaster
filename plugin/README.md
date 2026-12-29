@@ -23,11 +23,12 @@ This way nothing is uploaded: the website keeps your profile in your browser.
 ## Automatic upload (optional)
 
 Switch on **Automatic upload** in the plugin's settings to skip the copying. Your profile then uploads
-as you play, and the panel shows:
+as you play, and you get:
 
-- **Your next grinds:** suggestions from quick wins to long hauls. Click one to open it on the website,
-  or right-click it to make it a goal.
-- **Your route:** the next steps of a route you pinned on the website. It can also show on the game screen.
+- **Your next grinds** in the panel: suggestions from quick wins to long hauls. Click one to open it on
+  the website, or right-click it to make it a goal.
+- **Your route** in the panel: the next steps of a route you pinned on the website. It can also show on the
+  game screen.
 - **Completed!** alerts when you finish a goal, suggestion or route step.
 
 New suggestions are made by the website, so open it now and then for a fresh list.
@@ -52,10 +53,11 @@ Nothing is sent unless you switch on Automatic upload. It sends your profile to
 - Slayer points, streak, current and stored tasks, and up to 20 recent tasks with the time each was finished.
 - League name, points, XP multiplier and trophies.
 - Goals you add from the panel, and a secret upload key the plugin makes for each account.
+- The time your profile was last updated.
 - **Only with a public profile or the hiscores on:** a one-way tag made from your account hash, to tell
   whether a name is yours. The hash itself is never sent.
 - **Only with "Include certain bank data within uploads" on:** how many you have of a
-  [fixed list of supplies](src/main/java/com/osrstaskmaster/SupplyItems.java), read when you open your
+  [fixed list of supplies](src/main/java/com/osrstaskmaster/SupplyItems.java), and when you last opened your
   bank. Only you can see these.
 
 Your inventory, equipment and wealth are never read.
