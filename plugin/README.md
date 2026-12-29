@@ -27,6 +27,7 @@ uploaded.
 | Collection log | Totals, the page layout from the game cache, and obtained items when you click Search |
 | Pets | The collection log's "All Pets" page |
 | League trophies | The League Trophies screen in your player-owned house (the League Hall), read when you open it: the game only shows the trophies your account owns |
+| League details | On a league account only: the league's name and your league points from the game, and the **League XP multiplier** you set in the settings |
 | Kill counts | The game's kill-count chat messages (bosses, raids, Wintertodt and the like), and the kill count shown at the top of a boss's collection log page when you open it |
 
 **Never read:** your inventory, equipment or anything about your wealth. Your bank is read only if you
@@ -123,7 +124,7 @@ Trophies from past leagues appear on your **main** profile once you have opened 
   (25 in a row)*. Wilderness tasks from Krystilia count too.
 - **League XP multiplier**: your league's XP multiplier, used on a league account only (see *Leagues*).
 - **Automatic upload**, **Include certain bank data within uploads**, **Show my profile publicly**:
-  see above. All off by default, in a section that stays closed until Automatic upload is live.
+  see above. All off by default.
 
 ## Support
 

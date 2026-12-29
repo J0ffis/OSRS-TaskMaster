@@ -138,11 +138,11 @@ public interface TaskMasterConfig extends Config
 		keyName = "autoUpload",
 		name = "Automatic upload",
 		description = "Uploads your levels, quests, diaries, combat<br>"
-			+ "tasks, collection log, kill counts, Slayer tasks<br>"
-			+ "and kill pace to the TaskMaster server so the<br>"
-			+ "website stays up to date. Never your gear. Bank<br>"
-			+ "only if you enable the option below. Off by<br>"
-			+ "default."
+			+ "tasks, collection log, kill counts, Slayer tasks,<br>"
+			+ "kill pace, league details and league trophies to<br>"
+			+ "the TaskMaster server so the website stays up to<br>"
+			+ "date. Never your gear. Bank only if you enable the<br>"
+			+ "option below. Off by default."
 			+ (UPLOAD_LIVE ? "" : "<br>Not live yet: use Local-TaskMaster Testing.bat."),
 		section = uploadSection,
 		position = 11
