@@ -16,4 +16,7 @@ interface UploadView
 	void goalAdded(String pickId);
 
 	void setUploadEnabled(boolean on, boolean hasKey);
+
+	/** The hiscores tick box, and the line under it (null: what joining means). */
+	void setHiscore(boolean joined, String line);
 }

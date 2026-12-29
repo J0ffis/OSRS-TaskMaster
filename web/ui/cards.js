@@ -82,6 +82,7 @@ export function renderChallenge() {
       <div class="challengehead">
         <span class="tierbadge t-Challenge" title="Third age tier: above Long haul">Challenge</span>
         <span class="muted small">A long-term goal: weeks to months of grinding, beyond Long haul.</span>
+        ${pointsHTML(c)}
       </div>
       ${wildBadge(c)}${titleHTML(c)}
       <p class="detail">${esc(c.detail)}</p>
@@ -232,7 +233,7 @@ function cardHTML(c, i) {
   const colour = isMix() ? `--c:var(--t-${c.effort}); --cat:var(--c-${c.category})` : `--c:var(--c-${c.category})`;
   return `
     <article class="card t-${c.effort}${spinning ? " spin" : ""}" style="${colour}; --i:${spinner.mode === "all" ? i : 0}">
-      <div class="cat"><span class="catname">${esc(CATEGORIES[c.category])}</span><span class="catright">${estHTML(c)}${isMix()
+      <div class="cat"><span class="catname">${esc(CATEGORIES[c.category])}</span><span class="catright">${estHTML(c)}${pointsHTML(c)}${isMix()
         ? `<span class="tierbadge t-${c.effort}" title="${TIER_METAL[c.effort]} tier">${esc(TIER_LABEL[c.effort])}</span>`
         : `<span class="effort">${esc(c.effort)}</span>`}</span></div>
       ${wildBadge(c)}${titleHTML(c)}
@@ -243,6 +244,10 @@ function cardHTML(c, i) {
       <div class="actions">${actionsHTML(c, i)}</div>
     </article>`;
 }
+
+/** What finishing this is worth (points.js), for the hiscores. */
+const pointsHTML = (c) => (c.pts > 0
+  ? `<span class="pts" title="What this task is worth on the hiscores, for players who join them in the RuneLite plugin">${c.pts} pts</span>` : "");
 
 /** Under "Fastest logs first", the rough time a log or pet card takes, so the order makes sense. */
 function estHTML(c) {

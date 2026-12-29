@@ -121,6 +121,14 @@ final class UploadFakes
 			uploadModes.add(on + "/" + hasKey);
 		}
 
+		final List<String> hiscores = Collections.synchronizedList(new ArrayList<>());
+
+		@Override
+		public void setHiscore(boolean joined, String line)
+		{
+			hiscores.add(joined + "/" + line);
+		}
+
 		String last()
 		{
 			synchronized (statuses)
@@ -424,6 +432,20 @@ final class UploadFakes
 				byProfile.put(profileKey, current);
 			}
 			return current;
+		}
+
+		final Map<String, Boolean> hiscores = new java.util.concurrent.ConcurrentHashMap<>();
+
+		@Override
+		boolean hiscore(String pk)
+		{
+			return pk != null && hiscores.getOrDefault(pk, false);
+		}
+
+		@Override
+		void setHiscore(String pk, boolean on)
+		{
+			hiscores.put(pk, on);
 		}
 
 		@Override

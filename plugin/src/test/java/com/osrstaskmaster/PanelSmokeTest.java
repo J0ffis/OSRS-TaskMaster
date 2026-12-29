@@ -37,6 +37,7 @@ public class PanelSmokeTest
 			@Override public void copyShareLink() { calls.add("share"); }
 			@Override public void deleteUploaded() { calls.add("delete"); }
 			@Override public void resetLinks() { calls.add("reset"); }
+			@Override public void setHiscore(boolean join) { calls.add("hiscore " + join); }
 			@Override public void syncPicks() { calls.add("sync"); }
 			@Override public void routeChanged(Picks picks, LiveProgress live) { }
 			@Override public void openPick(String id) { calls.add("pick " + id); }
@@ -106,6 +107,34 @@ public class PanelSmokeTest
 		panel.setPicks(null, 0);
 		flush();
 		assertEquals(Picks.CLOG, tiers.getItemCount());
+	}
+
+	@Test
+	public void theHiscoresAreOptInAndNeedAutomaticUpload() throws Exception
+	{
+		TaskMasterPanel panel = panel();
+		flush();
+		AbstractButton box = need(panel, AbstractButton.class, "Join the hiscores");
+		assertTrue("shown, so players find it", box.isVisible());
+		assertTrue("but can't be ticked without Automatic upload", !box.isEnabled());
+		assertTrue("off by default", !box.isSelected());
+		panel.setUploadEnabled(true, true);
+		flush();
+		box.doClick();
+		assertEquals(List.of("hiscore true"), calls);
+		// Refused, or another account logged in: the box follows, without calling back.
+		panel.setHiscore(false, null);
+		flush();
+		assertTrue(!box.isSelected());
+		assertEquals(1, calls.size());
+	}
+
+	@Test
+	public void rowsSayWhatTheyAreWorth()
+	{
+		Picks.Pick p = new Gson().fromJson("{\"id\":\"a\",\"title\":\"t\",\"pts\":25}", Picks.Pick.class);
+		assertEquals(" · 25 pts", PicksSection.pointsLabel(p));
+		assertEquals("", PicksSection.pointsLabel(new Gson().fromJson("{\"id\":\"a\"}", Picks.Pick.class)));
 	}
 
 	@Test

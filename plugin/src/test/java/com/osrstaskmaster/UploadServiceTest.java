@@ -105,6 +105,48 @@ public class UploadServiceTest
 	}
 
 	@Test
+	public void joiningTheHiscoresUploadsStraightAwayAndShowsThePoints()
+	{
+		Rig r = new Rig();
+		r.server.answer = req -> req.method().equals("PUT")
+			? new Reply(200, "{\"ok\":true,\"public\":false,\"hiscore\":{\"listed\":true,\"pts\":1250,\"tasks\":34,\"rank\":12,\"note\":null}}", null) : NO_PICKS;
+		r.actions.setHiscore(true);
+		await(() -> r.view.hiscores.contains("true/1,250 pts · 34 tasks · rank 12"));
+		String body = r.server.bodies.get(0);
+		assertTrue(body, body.contains("\"hiscore\":true"));
+		assertTrue(body, body.contains("\"public\":false"));
+		assertTrue(body, body.contains(UploadKeys.accountTag(UploadFakes.ACCOUNT)));
+
+		await(() -> !r.upload.busy());
+		r.actions.setHiscore(false);
+		await(() -> r.server.bodies.size() == 2);
+		String left = r.server.bodies.get(1);
+		assertFalse(left, left.contains("hiscore"));
+		assertEquals("false/null", r.view.hiscores.get(r.view.hiscores.size() - 1));
+	}
+
+	@Test
+	public void joiningTheHiscoresWithoutUploadsPutsTheTickBack()
+	{
+		Rig r = rig();
+		r.settings.auto = false;
+		r.actions.setHiscore(true);
+		assertFalse(r.keys.hiscore(UploadFakes.PROFILE_KEY));
+		assertEquals("false/null", r.view.hiscores.get(0));
+		assertEquals(0, r.server.count());
+	}
+
+	@Test
+	public void theHiscoreLineCoversEachReply()
+	{
+		com.google.gson.Gson g = new com.google.gson.Gson();
+		assertTrue("a server from before the hiscores", HiscoreText.line(new java.util.HashMap<>()).contains("no hiscores yet"));
+		assertTrue(HiscoreText.line(g.fromJson("{\"hiscore\":{\"pts\":0,\"tasks\":0}}", java.util.Map.class)).startsWith("You're in."));
+		assertEquals("5 pts · 1 task Name taken.",
+			HiscoreText.line(g.fromJson("{\"hiscore\":{\"pts\":5,\"tasks\":1,\"rank\":null,\"note\":\"Name taken.\"}}", java.util.Map.class)));
+	}
+
+	@Test
 	public void aNoteFromTheServerIsShownInPlaceOfTheUsualMessage()
 	{
 		Rig r = rig();
@@ -137,7 +179,7 @@ public class UploadServiceTest
 
 		r.scheduled.get(0).task.run();
 		r.clientThread.runAll();
-		await(() -> puts(r) == 2);
+		await(() -> r.server.bodies.size() == 2);
 		await(() -> r.view.said("Uploaded at"));
 	}
 
@@ -162,7 +204,7 @@ public class UploadServiceTest
 		r.reader.snap = null;
 		r.scheduled.get(0).task.run();
 		r.clientThread.runAll();
-		await(() -> puts(r) == 2);
+		await(() -> r.server.bodies.size() == 2);
 		assertEquals(r.server.bodies.get(0), r.server.bodies.get(1));
 	}
 
@@ -193,7 +235,7 @@ public class UploadServiceTest
 		r.server.answer = req -> req.method().equals("PUT") ? OK : NO_PICKS;
 		r.clientThread.runAll(); // marks the profile as due again
 		r.upload.tick();
-		await(() -> puts(r) == 2);
+		await(() -> r.server.bodies.size() == 2);
 	}
 
 	@Test
@@ -205,7 +247,7 @@ public class UploadServiceTest
 		await(() -> r.view.said("Upload failed: server error 503"));
 		r.clientThread.runAll();
 		r.upload.tick();
-		await(() -> puts(r) == 2);
+		await(() -> r.server.bodies.size() == 2);
 		await(() -> !r.upload.busy());
 
 		Rig refused = rig();
@@ -248,7 +290,7 @@ public class UploadServiceTest
 		r.upload.tick(); // too soon for an update: a copy is kept instead
 		assertEquals(1, puts(r));
 		r.upload.flushPending();
-		await(() -> puts(r) == 2);
+		await(() -> r.server.bodies.size() == 2);
 		r.clientThread.runAll();
 		assertEquals("the player has left the world: not judged for alerts", judged, r.alerts.applied.size());
 	}

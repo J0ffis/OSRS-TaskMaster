@@ -366,7 +366,7 @@ test("picks: the pinned route is saved for the panel, cleaned and capped", async
   await api("PUT", `/v1/picks/${id}`, { body: { tiers: { Quick: [pick("a")] }, route, view }, headers: { "X-Edit-Token": edit } });
   const got = (await api("GET", `/v1/picks/${id}`)).data.picks;
   assert.equal(got.route.steps.length, 30, "at most 30 steps");
-  assert.deepEqual(got.route.steps[0], { key: "quest:Q0", title: "Do Q0", hours: "about 3–5 hours", for: ["Dragon Slayer II"], goal: false, note: null });
+  assert.deepEqual(got.route.steps[0], { key: "quest:Q0", title: "Do Q0", hours: "about 3–5 hours", for: ["Dragon Slayer II"], goal: false, note: null, pts: 0 });
   assert.equal(got.route.steps[1].goal, true);
   assert.equal(got.route.steps[2].note, "Also needs: 100 Kudos.");
   assert.deepEqual([got.route.done, got.route.total, got.route.left, got.route.time], [3, 40, 37, "About 1 hour"]);
@@ -527,6 +527,94 @@ test("removing a public profile by hand: off the name lookup, private link still
 test("removing a public profile by hand refuses anything that isn't a player name", () => {
   const r = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "remove-public.mjs"), "x'; DROP TABLE profiles; --"], { encoding: "utf8" });
   assert.equal(r.status, 2, "usage error, nothing run");
+});
+
+// The hiscore tests upload the same profile several times, so they move its last upload back past the
+// 30 s gap in the scratch database.
+const backdate = (id, ms = 60_000) => {
+  const r = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "..", "node_modules", "wrangler", "bin", "wrangler.js"),
+    "d1", "execute", "taskmaster", "--local", "--persist-to", process.env.SYNC_STATE, "--command", `UPDATE profiles SET updated_at = updated_at - ${ms} WHERE id = '${id}'`],
+  { cwd: join(dirname(fileURLToPath(import.meta.url)), ".."), encoding: "utf8", env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
+  assert.equal(r.status, 0, r.stderr);
+};
+const scratch = { skip: !process.env.SYNC_STATE && "needs npm run test:local" };
+const quests = (...done) => ({ quests: ["A", "B", "C", "D"].map((name) => ({ name, state: done.includes(name) ? "FINISHED" : "NOT_STARTED" })) });
+const quest = (name, pts) => ({ id: `quest:${name}`, title: name, category: "quests", pts });
+
+test("hiscores: tasks finished after joining count once, old progress never, and leaving takes the name off", scratch, async () => {
+  const key = newKey(), name = uniq(), { id, edit } = await ids(key);
+  const put = (done, hiscore) => api("PUT", "/v1/profile", { key, body: { profile: profile(name, quests(...done)), hiscore, account: "acct-" + name } });
+  const find = async (by = "pts") => (await api("GET", `/v1/hiscores?by=${by}`)).data.players.find((p) => p.name === name);
+
+  const first = await put([], false);
+  assert.equal(first.data.hiscore, null, "not joined: nothing about hiscores");
+  const picks = { tiers: { Medium: [quest("A", 25), quest("B", 50)], Mix: [quest("B", 50)] }, goalPts: { g1: 15, g2: 40 } };
+  assert.equal((await api("PUT", `/v1/picks/${id}`, { headers: { "X-Edit-Token": edit }, body: picks })).status, 200);
+  assert.equal((await api("GET", `/v1/picks/${id}`)).data.picks.tiers.Medium[0].pts, 25, "the panel gets the points");
+
+  // A was finished before joining: it never counts.
+  backdate(id);
+  const joined = await put(["A"], true);
+  assert.deepEqual(joined.data.hiscore, { listed: true, pts: 0, tasks: 0, rank: null, note: null });
+  assert.equal(await find(), undefined, "no tasks yet, so not shown");
+
+  // A goal for something already done doesn't count either; a real one (C) does.
+  await api("PUT", `/v1/goals/${id}`, { headers: { "X-Edit-Token": edit }, body: [{ id: "g1", type: "quest", quest: "C" }, { id: "g2", type: "quest", quest: "A" }] });
+  backdate(id);
+  const two = await put(["A", "B", "C"], true);
+  assert.equal(two.data.hiscore.pts, 65, "B (listed twice) once, and the goal C");
+  assert.equal(two.data.hiscore.tasks, 2);
+  assert.ok(two.data.hiscore.rank >= 1);
+  const row = await find();
+  assert.deepEqual({ ...row, rank: 0 }, { rank: 0, name, pts: 65, tasks: 2, public: false }, "a name and totals, never an id");
+  assert.equal((await find("tasks")).tasks, 2);
+
+  backdate(id);
+  assert.equal((await put(["A", "B", "C"], true)).data.hiscore.pts, 65, "not twice");
+
+  // Reset my links keeps the points; the old key has none.
+  const key2 = newKey(), id2 = (await ids(key2)).id;
+  assert.equal((await api("POST", "/v1/profile/rotate", { key, body: { newKey: key2 } })).status, 200);
+  assert.equal((await find()).pts, 65);
+  const put2 = (done, hiscore) => api("PUT", "/v1/profile", { key: key2, body: { profile: profile(name, quests(...done)), hiscore, account: "acct-" + name } });
+
+  // Leaving takes the name off and stops the count; joining again brings the points back.
+  backdate(id2);
+  assert.equal((await put2(["A", "B", "C"], false)).data.hiscore, null);
+  assert.equal(await find(), undefined, "off the hiscores");
+  backdate(id2);
+  assert.equal((await put2(["A", "B", "C"], true)).data.hiscore.pts, 65);
+
+  assert.equal((await api("DELETE", "/v1/profile", { key: key2 })).status, 200);
+  assert.equal(await find(), undefined, "Delete my uploaded data removes the entry");
+});
+
+test("hiscores: one account per name, shared with public profiles; leagues never join", async () => {
+  const name = uniq();
+  const up = (key, extra, prof = profile(name)) => api("PUT", "/v1/profile", { key, body: { profile: prof, ...extra } });
+  assert.equal((await up(newKey(), { hiscore: true, account: "owner" })).data.hiscore.listed, true);
+  const other = (await up(newKey(), { hiscore: true, account: "impostor" })).data;
+  assert.equal(other.hiscore.listed, false);
+  assert.match(other.hiscore.note, /Another account/);
+  assert.equal((await up(newKey(), { public: true, account: "impostor" })).data.public, false, "nor as a public profile");
+  assert.equal((await up(newKey(), { hiscore: true, account: "owner" })).data.hiscore.listed, true, "the same account with a new key takes over");
+  const league = profile(uniq());
+  league.player.league = { name: "L", xpMultiplier: 5 };
+  assert.equal((await up(newKey(), { hiscore: true, account: "x" }, league)).data.hiscore, null);
+});
+
+test("hiscores: odd points and addresses are cleaned", async () => {
+  const key = newKey(), { id, edit } = await ids(key);
+  await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq()) } });
+  const tiers = { Quick: [quest("A", 1e9), quest("B", -5), quest("C", "9"), quest("D", 1.5)] };
+  assert.equal((await api("PUT", `/v1/picks/${id}`, { headers: { "X-Edit-Token": edit }, body: { tiers, goalPts: { g: 1e9, h: "x", ["i".repeat(50)]: 5 } } })).status, 200);
+  const { picks } = (await api("GET", `/v1/picks/${id}`)).data;
+  assert.deepEqual(picks.tiers.Quick.map((p) => p.pts), [500, 0, 0, 0]);
+  assert.deepEqual(picks.goalPts, { g: 500 });
+  const odd = await api("GET", "/v1/hiscores?by=name;drop&page=-3");
+  assert.equal(odd.status, 200);
+  assert.equal(odd.data.by, "pts");
+  assert.equal(odd.data.page, 1);
 });
 
 test("admin stats: needs the admin token, and returns counts only", async () => {

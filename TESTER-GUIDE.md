@@ -128,6 +128,15 @@ your progress on the real service, or to try a change safely.
 Your test uploads are kept between runs on your PC (in the `sync\.wrangler` folder). To start
 again with none, delete that folder, or start with `Local-TaskMaster Testing.bat -Reset`.
 
+## Hiscores
+
+1. With Automatic upload on, tick **Join the hiscores** in the **OSRS TaskMaster** panel. The line under
+   it changes to *You're in*.
+2. Open the website once, so your suggestions carry points (each card and panel row says how many).
+3. Finish a suggestion or goal, then click **Sync**. Your points, tasks and rank show under the tick
+   box, and your name is on **Hiscores** at the top of the website.
+4. Untick it: your name comes off the hiscores.
+
 ## Getting a newer version
 
 When you're told there's a new version, download the ZIP again and extract it over the old

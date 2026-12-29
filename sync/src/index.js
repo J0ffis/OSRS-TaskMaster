@@ -8,7 +8,7 @@
 // one-way tag, never the RuneLite account hash itself, and only for a public profile).
 // It never stores the upload key, and it doesn't log IP addresses.
 //
-//   PUT    /v1/profile            Authorization: Bearer <key>   upload { profile, public, account }
+//   PUT    /v1/profile            Authorization: Bearer <key>   upload { profile, public, hiscore, account }
 //                                                               (429 + Retry-After within 30 s of the last)
 //   DELETE /v1/profile            Authorization: Bearer <key>   delete everything for this key (*)
 //   POST   /v1/profile/rotate     Authorization: Bearer <old key>  { newKey }: move the profile,
@@ -16,6 +16,7 @@
 //                                                               every old link stops working (*)
 //   GET    /v1/profile/:id                                      profile + goals (anyone with the id)
 //   GET    /v1/public/:name                                     same, for profiles marked public (*)
+//   GET    /v1/hiscores           ?by=pts|tasks&page=1          the opt-in hiscores: names, points, tasks (*)
 //   GET    /v1/admin/stats        Authorization: Bearer <ADMIN_TOKEN>  the owner's small, anonymous counts
 //                                                               (no names, ids or profiles; 404 until the
 //                                                               ADMIN_TOKEN secret is set)
@@ -37,6 +38,8 @@
 // Suggestions are worked out by the website (web/recommender.js), not here: the engine needs more
 // CPU than the free Workers plan allows per request. The owner's browser saves its picks, and
 // the plugin shows them.
+
+import { cleanTaskPoints, finishedTasks, listedTasks } from "./tasks.js";
 
 const MAX_PROFILE_BYTES = 1_500_000;
 const MAX_GOALS_BYTES = 64_000;
@@ -81,6 +84,7 @@ async function route(request, env) {
   const limited = m === "GET" && path.startsWith("/v1/public/") ? "lookup"
     : path === "/v1/profile" && m === "DELETE" ? "delete"
     : path === "/v1/profile/rotate" && m === "POST" ? "rotate"
+    : path === "/v1/hiscores" && m === "GET" ? "hiscores"
     : path === "/v1/admin/stats" && m === "GET" ? "admin" : null;
   if (limited && await tooMany(request, env, limited)) {
     return json({ error: "Too many requests from here. Try again in a minute." }, 429, { "Retry-After": "60" });
@@ -96,6 +100,7 @@ async function route(request, env) {
   if ((p = path.match(/^\/v1\/goals\/([^/]+)$/)) && m === "POST") return addGoal(request, env, p[1]);
   if ((p = path.match(/^\/v1\/picks\/([^/]+)$/)) && m === "PUT") return savePicks(request, env, p[1]);
   if ((p = path.match(/^\/v1\/picks\/([^/]+)$/)) && m === "GET") return readPicks(env, p[1]);
+  if (path === "/v1/hiscores" && m === "GET") return readHiscores(env, url.searchParams);
   if (path === "/v1/admin/stats" && m === "GET") return adminStats(request, env);
   if (path === "" || path === "/v1") return json({ service: "osrs-taskmaster-sync", ok: true });
   throw new HttpError(404, "Not found");
@@ -168,22 +173,18 @@ async function upload(request, env) {
   // A league account has its main account's name, which keeps the public name: leagues stay link-only.
   let isPublic = body.public === true && !league;
   let publicNote = null;
-  if (isPublic) {
-    const holders = await env.DB.prepare(
-      "SELECT id, account_tag, updated_at FROM profiles WHERE name_key = ? AND public = 1 AND id != ?",
-    ).bind(nameKey, id).all();
-    const stmts = [];
-    for (const h of holders.results ?? []) {
-      const sameAccount = accountTag && h.account_tag === accountTag;
-      if (sameAccount || now - h.updated_at > NAME_HOLD_MS) {
-        stmts.push(env.DB.prepare("UPDATE profiles SET public = 0 WHERE id = ?").bind(h.id));
-      } else {
-        isPublic = false;
-        publicNote = "Another account is already showing this name publicly, so your profile stays private for now.";
-      }
+  // The hiscores show the name too, so they follow the same rule, and one covers the other.
+  const joined = body.hiscore === true && !league;
+  let nameTaken = false;
+  if (isPublic || joined) {
+    nameTaken = !(await claimName(env, { id, nameKey, accountTag, now }));
+    if (isPublic && nameTaken) {
+      isPublic = false;
+      publicNote = "Another account is already showing this name publicly, so your profile stays private for now.";
     }
-    if (isPublic && stmts.length) await env.DB.batch(stmts);
   }
+  // Before the write below replaces the last profile: which tasks this upload finishes.
+  const finished = joined ? await newlyFinished(env, id, profile, !!existing) : [];
 
   // The gap is checked again inside the write (the WHERE below), so two uploads that both passed
   // the read above can't both go through: the second changes no row and is refused like the first.
@@ -197,7 +198,109 @@ async function upload(request, env) {
   ).bind(id, editHash, accountTag, name, nameKey, isPublic ? 1 : 0, profileJson, now, now, now - MIN_UPLOAD_GAP_MS).run();
   if ((written.meta?.changes ?? 0) === 0) return tooSoon(Math.ceil(MIN_UPLOAD_GAP_MS / 1000));
 
-  return json({ ok: true, id, public: isPublic, note: publicNote }, 200);
+  const hiscore = await saveHiscore(env, { id, nameKey, joined, listed: joined && !nameTaken, finished });
+  return json({ ok: true, id, public: isPublic, note: publicNote, hiscore }, 200);
+}
+
+/**
+ * Whether this profile may show its name (public profile or hiscores). If another account shows
+ * it, no. Older profiles of the same account, and names held by one that hasn't uploaded for
+ * NAME_HOLD_MS, give it up.
+ */
+async function claimName(env, { id, nameKey, accountTag, now }) {
+  const holders = (await env.DB.prepare(
+    `SELECT id, account_tag, updated_at FROM profiles WHERE name_key = ?1 AND public = 1 AND id != ?2
+     UNION SELECT p.id, p.account_tag, p.updated_at FROM hiscores h JOIN profiles p ON p.id = h.id
+       WHERE h.name_key = ?1 AND h.listed = 1 AND h.id != ?2`,
+  ).bind(nameKey, id).all()).results ?? [];
+  const keeps = (h) => !(accountTag && h.account_tag === accountTag) && now - h.updated_at <= NAME_HOLD_MS;
+  if (holders.some(keeps)) return false;
+  if (holders.length) {
+    await env.DB.batch(holders.flatMap((h) => [
+      env.DB.prepare("UPDATE profiles SET public = 0 WHERE id = ?").bind(h.id),
+      env.DB.prepare("UPDATE hiscores SET listed = 0 WHERE id = ?").bind(h.id),
+    ]));
+  }
+  return true;
+}
+
+// ---- Hiscores (opt in) ------------------------------------------------------------------------
+
+/**
+ * Tasks TaskMaster listed for this player that the new profile shows finished, not yet noted:
+ * [[task, points]]. One counts only if the last upload showed it unfinished while the player had
+ * joined; otherwise it's noted with 0 points, so old progress (or a goal set for something already
+ * done) never counts. The last profile is only read when there is something to check against it.
+ */
+async function newlyFinished(env, id, profile, uploadedBefore) {
+  if (!uploadedBefore) return [];
+  const [saved, noted, row] = await env.DB.batch([
+    env.DB.prepare("SELECT picks, goals FROM profiles WHERE id = ?").bind(id),
+    env.DB.prepare("SELECT task FROM hiscore_tasks WHERE id = ?").bind(id),
+    env.DB.prepare("SELECT joined FROM hiscores WHERE id = ?").bind(id),
+  ]);
+  if (!saved.results[0]?.picks) return [];
+  const listed = listedTasks(JSON.parse(saved.results[0].picks), JSON.parse(saved.results[0].goals || "[]"));
+  const done = finishedTasks(listed, profile);
+  for (const r of noted.results) done.delete(r.task);
+  if (!done.size) return [];
+  if (row.results[0]?.joined !== 1) return [...done.keys()].map((task) => [task, 0]);
+  const last = await env.DB.prepare("SELECT profile FROM profiles WHERE id = ?").bind(id).first();
+  const before = finishedTasks(listed, JSON.parse(last.profile));
+  return [...done].map(([task, pts]) => [task, before.has(task) ? 0 : pts]);
+}
+
+/** Note the finished tasks and the totals; the reply's `hiscore` part (null when not joined). */
+async function saveHiscore(env, { id, nameKey, joined, listed, finished }) {
+  if (!joined) {
+    // Points already earned are kept for if they join again; Delete my uploaded data removes them.
+    await env.DB.prepare("UPDATE hiscores SET joined = 0, listed = 0 WHERE id = ? AND joined = 1").bind(id).run();
+    return null;
+  }
+  const stmts = [];
+  if (finished.length) {
+    stmts.push(env.DB.prepare(
+      `INSERT OR IGNORE INTO hiscore_tasks (id, task, pts)
+       SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?)`,
+    ).bind(id, JSON.stringify(finished)));
+  }
+  stmts.push(env.DB.prepare(
+    `INSERT INTO hiscores (id, name_key, joined, listed) VALUES (?, ?, 1, ?)
+     ON CONFLICT(id) DO UPDATE SET name_key = excluded.name_key, joined = 1, listed = excluded.listed`,
+  ).bind(id, nameKey, listed ? 1 : 0));
+  if (finished.length) {
+    stmts.push(env.DB.prepare(
+      `UPDATE hiscores SET (pts, tasks) = (SELECT COALESCE(SUM(pts), 0), COUNT(*) FROM hiscore_tasks WHERE id = ?1 AND pts > 0) WHERE id = ?1`,
+    ).bind(id));
+  }
+  await env.DB.batch(stmts);
+  const me = await env.DB.prepare(
+    `SELECT pts, tasks, (SELECT COUNT(*) + 1 FROM hiscores o WHERE o.listed = 1 AND o.pts > h.pts) AS rank FROM hiscores h WHERE id = ?`,
+  ).bind(id).first();
+  return {
+    listed, pts: me.pts, tasks: me.tasks, rank: listed && me.tasks > 0 ? me.rank : null,
+    note: listed ? null : "Another account is already showing this name, so you aren't on the hiscores. Your points still count.",
+  };
+}
+
+const HISCORE_PAGE = 25;
+/** A page of the hiscores: names and totals only, never a profile id. `public`: the name can be looked up. */
+async function readHiscores(env, params) {
+  const by = params.get("by") === "tasks" ? "tasks" : "pts";
+  const page = Math.max(1, Math.min(1_000, Math.floor(Number(params.get("page"))) || 1));
+  const [rows, count] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT RANK() OVER (ORDER BY h.${by} DESC) AS rank, p.name, h.pts, h.tasks, p.public
+       FROM hiscores h JOIN profiles p ON p.id = h.id WHERE h.listed = 1 AND h.tasks > 0
+       ORDER BY h.${by} DESC, h.pts DESC, h.tasks DESC, h.name_key LIMIT ? OFFSET ?`,
+    ).bind(HISCORE_PAGE, (page - 1) * HISCORE_PAGE),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM hiscores WHERE listed = 1 AND tasks > 0"),
+  ]);
+  const total = count.results[0].n;
+  return json({
+    by, page, pages: Math.max(1, Math.ceil(total / HISCORE_PAGE)), total,
+    players: rows.results.map((r) => ({ rank: r.rank, name: r.name, pts: r.pts, tasks: r.tasks, public: r.public === 1 })),
+  });
 }
 
 function tooSoon(wait) {
@@ -206,7 +309,7 @@ function tooSoon(wait) {
 
 async function remove(request, env) {
   const { id } = await deriveIds(bearer(request));
-  const r = await env.DB.prepare("DELETE FROM profiles WHERE id = ?").bind(id).run();
+  const [r] = await env.DB.batch(["profiles", "hiscores", "hiscore_tasks"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE id = ?`).bind(id)));
   return json({ ok: true, deleted: (r.meta?.changes ?? 0) > 0 }, 200);
 }
 
@@ -229,7 +332,11 @@ async function rotate(request, env) {
   if (!row) throw new HttpError(404, "Nothing uploaded with this key");
   const taken = await env.DB.prepare("SELECT id FROM profiles WHERE id = ?").bind(to.id).first();
   if (taken) throw new HttpError(409, "That new key is already in use");
-  await env.DB.prepare("UPDATE profiles SET id = ?, edit_hash = ? WHERE id = ?").bind(to.id, to.editHash, from.id).run();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE profiles SET id = ?, edit_hash = ? WHERE id = ?").bind(to.id, to.editHash, from.id),
+    env.DB.prepare("UPDATE hiscores SET id = ? WHERE id = ?").bind(to.id, from.id),
+    env.DB.prepare("UPDATE hiscore_tasks SET id = ? WHERE id = ?").bind(to.id, from.id),
+  ]);
   return json({ ok: true, id: to.id }, 200);
 }
 
@@ -332,7 +439,7 @@ async function savePicks(request, env, id) {
   }
   const now = Date.now();
   await env.DB.prepare("UPDATE profiles SET picks = ?, picks_at = ? WHERE id = ?")
-    .bind(JSON.stringify({ tiers: clean, filters: cleanText(body.filters, 200), view: cleanView(body.view), route: cleanRoute(body.route) }), now, id).run();
+    .bind(JSON.stringify({ tiers: clean, filters: cleanText(body.filters, 200), view: cleanView(body.view), route: cleanRoute(body.route), goalPts: cleanGoalPoints(body.goalPts) }), now, id).run();
   return json({ ok: true, picksAt: now }, 200);
 }
 
@@ -390,8 +497,16 @@ function cleanRoute(r) {
     .map((s) => ({
       key: cleanText(s.key, 160), title: cleanText(s.title, 160), hours: cleanText(s.hours, 40) || null,
       for: strings(s.for, 6, 120), goal: s.goal === true, note: cleanText(s.note, 300) || null,
+      pts: cleanTaskPoints(s.pts),
     }));
   return { goals: strings(r.goals, 20, 120), done: count(r.done), total: count(r.total), left: count(r.left), time: cleanText(r.time, 200), steps };
+}
+
+/** What each goal is worth: { goal id: points }, for the hiscores. */
+function cleanGoalPoints(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  return Object.fromEntries(Object.entries(v).slice(0, MAX_GOALS)
+    .map(([id, n]) => [id, cleanTaskPoints(n)]).filter(([id, n]) => id.length <= 40 && n > 0));
 }
 
 const strings = (a, n, max) => (Array.isArray(a) ? a.filter((s) => typeof s === "string").slice(0, n).map((s) => s.slice(0, max)) : []);
@@ -418,6 +533,8 @@ function cleanPick(p, tier) {
     goal: cleanGoal(p.goal),
     // Rough time for a log or pet row under "Fastest logs first" ("~12 h", "20+ h"), or null.
     est: cleanText(p.est, 20) || null,
+    // What it's worth on the hiscores (web/points.js).
+    pts: cleanTaskPoints(p.pts),
   };
 }
 

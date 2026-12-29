@@ -15,17 +15,21 @@ final class Upload
 	final String profileKey;
 	final long account;
 	final boolean isPublic;
+	/** The player joined the hiscores ({@link UploadKeyStore#hiscore}). */
+	final boolean hiscore;
 	final Map<String, Object> snap;
 	/** The profile as JSON, once made (by publish, or by body()). */
 	volatile String profileJson;
 
-	Upload(String key, String profileKey, long account, boolean isPublic, Map<String, Object> snap)
+	Upload(String key, String profileKey, long account, boolean isPublic, boolean hiscore, Map<String, Object> snap)
 	{
 		this.key = key;
 		this.profileKey = profileKey;
 		this.account = account;
 		// A league account has the same name as its main account, which keeps the public name.
 		this.isPublic = isPublic && !LeagueInfo.isLeague(snap);
+		// Leagues have boosted XP and drops, so they aren't on the hiscores.
+		this.hiscore = hiscore && !LeagueInfo.isLeague(snap);
 		this.snap = snap;
 	}
 
@@ -37,6 +41,6 @@ final class Upload
 		{
 			profileJson = p = gson.toJson(snap);
 		}
-		return UploadWire.body(gson, p, isPublic, account);
+		return UploadWire.body(gson, p, isPublic, hiscore, account);
 	}
 }

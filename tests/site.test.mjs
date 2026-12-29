@@ -134,6 +134,16 @@ test("site: the owner's usage page has the same Content-Security-Policy as the m
   assert.doesNotMatch(read("admin.js"), /innerHTML|localStorage/, "the token stays in this tab, and nothing from the service is markup");
 });
 
+test("site: the hiscores page has the same Content-Security-Policy as the main page (minus the visit counter) and draws names as text", () => {
+  const page = read("hiscores.html");
+  const policy = (h) => h.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)?.[1].replace(/form-action [^;]+/, "").replace(/ https:\/\/(static\.)?cloudflareinsights\.com/g, "");
+  assert.equal(policy(page), policy(html));
+  assert.doesNotMatch(page, /<script(?![^>]*\bsrc=)[^>]*>/i, "hiscores.html has an inline script");
+  assert.doesNotMatch(read("hiscores.js"), /innerHTML/, "nothing from the service is markup");
+  const ids = new Set([...page.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+  for (const m of read("hiscores.js").matchAll(/\$\("(\w+)"\)/g)) assert.ok(ids.has(m[1]), `hiscores.js uses #${m[1]}`);
+});
+
 test("analytics: the visit counter loads only with a token, on the live bare start page, with no Do Not Track", async () => {
   const { beaconFor, BEACON_SRC } = await import("../web/analytics.js");
   const ok = { token: "abc123", local: false, hash: "", dnt: false, gpc: false };

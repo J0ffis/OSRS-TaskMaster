@@ -98,6 +98,26 @@ class AccountActions
 		});
 	}
 
+	/**
+	 * The panel's "Join the hiscores" tick box: remembered for this account, and sent straight away
+	 * so the name goes up (or comes off) now. Client thread.
+	 */
+	void setHiscore(boolean join)
+	{
+		String profileKey = keys.profileKey();
+		if (!settings.autoUpload() || profileKey == null)
+		{
+			panel.setStatus("Turn on Automatic upload in the plugin settings and log in first.", false);
+			showUploadMode(); // puts the tick box back
+			return;
+		}
+		keys.setHiscore(profileKey, join);
+		panel.setHiscore(join, null);
+		// Due even if it can't go out this moment (still logging in, or an upload on its way).
+		upload.changed();
+		upload.syncPicks();
+	}
+
 	/** Copy share link: a read-only link to your uploaded profile. */
 	void copyShareLink()
 	{
@@ -256,6 +276,8 @@ class AccountActions
 					settings.endTestUpload();
 					settings.switchOffAutoUpload();
 					keys.set(profileKey, null);
+					// Switching uploads back on later mustn't put the name on the hiscores again.
+					keys.setHiscore(profileKey, false);
 					// Straight to the panel and the alerts: the setting may not have changed (a test
 					// run has it off already), so no ConfigChanged would do it.
 					clientThread.invokeLater(() ->
@@ -313,5 +335,6 @@ class AccountActions
 	void showUploadMode()
 	{
 		panel.setUploadEnabled(settings.autoUpload(), keys.get(false) != null);
+		panel.setHiscore(keys.hiscore(keys.profileKey()), null);
 	}
 }

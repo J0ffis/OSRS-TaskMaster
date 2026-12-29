@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Same policy as index.html: this site's own files plus the upload service. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' http://127.0.0.1:8789 https://sync.taskmasterhq.app; img-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hiscores · OSRS TaskMaster</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./" title="Back to the start page">
+      <img class="mark" src="icon.svg" alt="" aria-hidden="true">
+      <span>OSRS TaskMaster</span>
+    </a>
+  </header>
+  <main class="hiscores">
+    <h1>Hiscores</h1>
+    <p class="muted">Points for tasks TaskMaster suggested, or you set as goals, and you then finished in game.</p>
+    <div class="seg" role="radiogroup" aria-label="Rank by">
+      <button type="button" data-by="pts" role="radio" aria-checked="true">Points</button>
+      <button type="button" data-by="tasks" role="radio" aria-checked="false">Tasks done</button>
+    </div>
+    <p id="status" class="muted" role="status">Loading…</p>
+    <table id="table" hidden>
+      <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Points</th><th scope="col">Tasks</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div id="pager" class="pager" hidden>
+      <button type="button" class="btn tiny" id="prev">Previous</button>
+      <span id="page" class="muted small"></span>
+      <button type="button" class="btn tiny" id="next">Next</button>
+    </div>
+    <h2>Joining</h2>
+    <p class="muted">Tick <b>Join the hiscores</b> in the RuneLite plugin's side panel (it needs <b>Automatic upload</b>). Only tasks you finish after joining count, each once. Untick it and your name comes off.</p>
+    <p class="muted small">Names and progress are uploaded by players and aren't verified. <a id="report" target="_blank" rel="noopener noreferrer">Report an entry</a></p>
+  </main>
+  <script type="module" src="hiscores.js"></script>
+</body>
+</html>

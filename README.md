@@ -85,6 +85,7 @@ full list of what the plugin reads is in [docs/data-sources.md](docs/data-source
   [README](plugin/README.md).
 - `web/` – the website, plain static files with no build step.
   - `recommender.js` – picks the suggestions: profile + goals in, ranked suggestions out.
+  - `points.js` – what each task is worth on the opt-in hiscores (`hiscores.html`, `hiscores.js`).
   - `knowledge-base.js` – hand-written game facts (quest requirements, diary rewards, effort
     estimates). Edit this to tune suggestions.
   - `app.js` – the page's entry point; the page itself lives in `ui/` (one module per part:

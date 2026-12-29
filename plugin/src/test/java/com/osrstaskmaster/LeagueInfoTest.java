@@ -48,8 +48,10 @@ public class LeagueInfoTest
 		assertFalse(LeagueInfo.isLeague(snap("Zezima", false)));
 		assertFalse(LeagueInfo.isLeague(new HashMap<>()));
 		assertFalse(LeagueInfo.isLeague(null));
-		assertFalse("a league upload never asks for the public name", new Upload("k", "p", 1L, true, snap("Zezima", true)).isPublic);
-		assertTrue(new Upload("k", "p", 1L, true, snap("Zezima", false)).isPublic);
+		assertFalse("a league upload never asks for the public name", new Upload("k", "p", 1L, true, true, snap("Zezima", true)).isPublic);
+		assertTrue(new Upload("k", "p", 1L, true, true, snap("Zezima", false)).isPublic);
+		assertFalse("nor joins the hiscores", new Upload("k", "p", 1L, true, true, snap("Zezima", true)).hiscore);
+		assertTrue(new Upload("k", "p", 1L, true, true, snap("Zezima", false)).hiscore);
 	}
 
 	@Test

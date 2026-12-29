@@ -11,6 +11,7 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -39,6 +40,8 @@ class TaskMasterPanel extends PluginPanel implements UploadView
 		void deleteUploaded();
 		/** New links for this account: every old link (yours and shared ones) stops working. */
 		void resetLinks();
+		/** The hiscores tick box was ticked or unticked. */
+		void setHiscore(boolean join);
 		/** Sync: upload the profile now and fetch the website's latest list. */
 		void syncPicks();
 		/** The pinned route or progress changed (Swing thread): the on-screen route follows it. */
@@ -54,6 +57,12 @@ class TaskMasterPanel extends PluginPanel implements UploadView
 	private final JPanel uploadButtons = new JPanel(new GridLayout(0, 1, 0, 8));
 	private final JButton deleteButton = new JButton("Delete my uploaded data");
 	private final JButton resetButton = new JButton("Reset my links");
+	private final JCheckBox hiscoreBox = new JCheckBox("Join the hiscores");
+	private final JLabel hiscoreNote = new JLabel();
+	private static final String HISCORE_ABOUT = "Off by default. Shows your name, points and tasks done to everyone on the website.";
+	private static final String HISCORE_NEEDS_UPLOAD = "Needs Automatic upload, in this plugin's settings.";
+	/** The line under the tick box while Automatic upload is on. Swing thread. */
+	private String hiscoreLine = HISCORE_ABOUT;
 	private final IconSources icons = new IconSources();
 	private final PicksSection picksSection;
 
@@ -84,10 +93,16 @@ class TaskMasterPanel extends PluginPanel implements UploadView
 		share.addActionListener(e -> actions.copyShareLink());
 		uploadButtons.add(share);
 
-		for (JComponent c : new JComponent[]{site, copy, uploadButtons, status})
+		hiscoreBox.setBackground(ColorScheme.DARK_GRAY_COLOR);
+		hiscoreBox.setToolTipText(PanelStyle.tip("Get points for each suggestion or goal you finish from now on. "
+			+ "For this account only. Untick it to take your name off."));
+		hiscoreBox.addActionListener(e -> actions.setHiscore(hiscoreBox.isSelected()));
+		hiscoreNote.setForeground(Color.LIGHT_GRAY);
+
+		for (JComponent c : new JComponent[]{site, copy, uploadButtons, status, hiscoreBox, hiscoreNote})
 		{
 			c.setAlignmentX(LEFT_ALIGNMENT);
-			if (c != status)
+			if (c != status && c != hiscoreNote)
 			{
 				c.setMaximumSize(new Dimension(Integer.MAX_VALUE, c.getPreferredSize().height));
 			}
@@ -195,6 +210,10 @@ class TaskMasterPanel extends PluginPanel implements UploadView
 			picksSection.setVisible(on);
 			resetButton.setVisible(on);
 			deleteButton.setVisible(on || hasKey);
+			hiscoreBox.setEnabled(on);
+			hiscoreBox.setVisible(on || TaskMasterConfig.UPLOAD_LIVE);
+			hiscoreNote.setVisible(hiscoreBox.isVisible());
+			showHiscoreNote();
 			help.setText(on ? PanelHelp.UPLOAD : PanelHelp.MANUAL);
 			if (on)
 			{
@@ -203,6 +222,22 @@ class TaskMasterPanel extends PluginPanel implements UploadView
 			revalidate();
 			repaint();
 		});
+	}
+
+	@Override
+	public void setHiscore(boolean joined, String line)
+	{
+		SwingUtilities.invokeLater(() ->
+		{
+			hiscoreBox.setSelected(joined);
+			hiscoreLine = line == null ? HISCORE_ABOUT : line;
+			showHiscoreNote();
+		});
+	}
+
+	private void showHiscoreNote()
+	{
+		hiscoreNote.setText("<html><body style='width:145px'>" + esc(hiscoreBox.isEnabled() ? hiscoreLine : HISCORE_NEEDS_UPLOAD) + "</body></html>");
 	}
 
 	@Override

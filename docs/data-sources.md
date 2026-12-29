@@ -20,6 +20,10 @@ contains wealth data.
 Collection log items, kill counts and your pace are only visible at certain moments, so the
 plugin remembers them per account in RuneLite's own config (`ProgressStore.java`).
 
+**Hiscores (opt-in).** Nothing extra is read from the game. With **Join the hiscores** ticked, uploads
+say so and carry the one-way account tag, and the upload service works out from the profile which
+suggestions and goals you finished. It stores which ones and their points, not when.
+
 Item goals on the website are tracked through the collection log. Items that aren't in it can be
 ticked off by hand.
 

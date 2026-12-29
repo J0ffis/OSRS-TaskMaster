@@ -19,3 +19,28 @@ CREATE TABLE IF NOT EXISTS profiles (
 );
 
 CREATE INDEX IF NOT EXISTS profiles_public_name ON profiles (name_key) WHERE public = 1;
+
+-- The opt-in hiscores: one row per profile that has ever joined.
+-- joined : the player has "Join the hiscores" ticked (points are only counted while they do)
+-- listed : shown on the hiscores (joined, and no other account holds the name)
+-- pts, tasks : totals of hiscore_tasks, kept here so the list can be sorted
+CREATE TABLE IF NOT EXISTS hiscores (
+  id       TEXT PRIMARY KEY,
+  name_key TEXT NOT NULL,
+  joined   INTEGER NOT NULL DEFAULT 0,
+  listed   INTEGER NOT NULL DEFAULT 0,
+  pts      INTEGER NOT NULL DEFAULT 0,
+  tasks    INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS hiscores_listed_name ON hiscores (name_key) WHERE listed = 1;
+CREATE INDEX IF NOT EXISTS hiscores_listed_pts ON hiscores (pts) WHERE listed = 1;
+
+-- Which tasks a profile has been given points for, so none counts twice. No times are kept.
+-- pts 0: already done before it could count (never counts later).
+CREATE TABLE IF NOT EXISTS hiscore_tasks (
+  id   TEXT NOT NULL,
+  task TEXT NOT NULL,
+  pts  INTEGER NOT NULL,
+  PRIMARY KEY (id, task)
+) WITHOUT ROWID;

@@ -77,11 +77,18 @@ browser, with your goals.
   *TaskMaster: Goal completed: 85 Slayer* (or *Suggestion completed*). Only things you finish
   while playing count, each once. A few goal kinds aren't checked in game (pets and items
   you named, "any missing piece", goals you tick by hand).
+- **Hiscores (optional, off by default).** Tick **Join the hiscores** in the panel to get points
+  for each suggestion or goal you finish, and to show your name, points and number of tasks done
+  on the website's [hiscores](https://tasks.taskmasterhq.app/hiscores.html). Each row in the panel
+  says what it's worth. Only tasks finished after you join count, each once. The rest of your
+  profile stays as private as it was. It's per account, needs Automatic upload, and leagues aren't
+  included. Untick it and your name comes off (your points are kept for if you come back); **Delete
+  my uploaded data** removes them too.
 - **What is sent:** the profile above (including your character name, which the website shows),
   and a secret per-account upload key the plugin makes. If you switch on **Show my profile
-  publicly**, it also sends a one-way tag made from your RuneLite account hash, so the server can
+  publicly** or tick **Join the hiscores**, it also sends a one-way tag made from your RuneLite account hash, so the server can
   tell whether a name is yours; the account hash itself never leaves RuneLite, and nothing like
-  it is sent for a private profile. Your IP address is visible to the server, which doesn't log it.
+  it is sent otherwise. Your IP address is visible to the server, which doesn't log it.
 - **Supply counts (optional, off by default).** With **Include certain bank data within uploads** on (it needs Automatic upload) the plugin reads your bank when you open it and keeps only how many of a fixed list of named supply items you hold (food, potions, ammo, herbs, ores, bars, gems, planks, logs, potion secondaries and a few quest items; the list is `SupplyItems.java`, made from the website's `SUPPLY_ITEMS`). No other item, no totals, no value, and nothing from your inventory or equipment. The counts feed the website's supply goals, are shown only to you (never on a public profile or share link) and say "as of last bank visit". Switching either option off deletes them here and, if Automatic upload is on, from the server. Without it, supply goals on the website are ticked off by hand.
 - Your profile is **private** by default: only people with your link can see it.
   **Copy share link** (here or on the website) gives friends a view-only link: they see your

@@ -4,14 +4,15 @@
 # Cloudflare account is used.
 #
 # scripts/Start-LocalTaskMaster.ps1 is in the paths because sync/test/config.test.mjs reads it.
+# web/knowledge-base.js is too: sync/src/tasks.js takes the collection log ranks from it.
 # Actions are pinned to a commit; the comment says which release that is.
 name: Upload service
 
 on:
   push:
-    paths: ["sync/**", "scripts/Start-LocalTaskMaster.ps1", ".github/workflows/upload-service.yml"]
+    paths: ["sync/**", "web/knowledge-base.js", "scripts/Start-LocalTaskMaster.ps1", ".github/workflows/upload-service.yml"]
   pull_request:
-    paths: ["sync/**", "scripts/Start-LocalTaskMaster.ps1", ".github/workflows/upload-service.yml"]
+    paths: ["sync/**", "web/knowledge-base.js", "scripts/Start-LocalTaskMaster.ps1", ".github/workflows/upload-service.yml"]
   workflow_dispatch:
 
 permissions:

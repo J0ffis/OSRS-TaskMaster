@@ -259,7 +259,7 @@ class UploadService
 		}
 		else
 		{
-			u = new Upload(keys.get(true), keys.profileKey(), client.getAccountHash(), config.publicProfile(), snap);
+			u = new Upload(keys.get(true), keys.profileKey(), client.getAccountHash(), config.publicProfile(), keys.hiscore(keys.profileKey()), snap);
 		}
 		// The panel drops suggestions this profile shows finished, without waiting for the website.
 		publish(snap, u, manual, true);
@@ -302,7 +302,7 @@ class UploadService
 			}
 			else
 			{
-				u = new Upload(p.key, p.profileKey, p.account, config.publicProfile(), p.snap);
+				u = new Upload(p.key, p.profileKey, p.account, config.publicProfile(), keys.hiscore(p.profileKey), p.snap);
 			}
 		}
 		// Not judged for alerts: the player has just left the world.
@@ -447,6 +447,11 @@ class UploadService
 							: "Uploaded at " + UploadService.now() + (isPublic ? " (public)." : " (private: only your link can see it)."), note == null);
 						if (s == session)
 						{
+							// Unless the player left meanwhile, or another account logged in.
+							if (u.hiscore && keys.hiscore(u.profileKey) && u.profileKey.equals(keys.profileKey()))
+							{
+								panel.setHiscore(true, HiscoreText.line(reply));
+							}
 							clientThread.invokeLater(UploadService.this::fetchPicks);
 						}
 					}
