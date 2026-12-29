@@ -40,6 +40,10 @@ test("sample hiscores: every change is limited to its own rows", () => {
   assert.ok(list.every((p) => p.ever.pts >= p.pts && p.ever.tasks >= p.tasks), "All-time is the full total");
   assert.ok(list.every((p) => p.paid.every(([key, pts]) => pts > 0 && key.includes(":")) && new Set(p.paid.map((t) => t[0])).size === p.tasks), "real tasks, each once");
   assert.ok(list.filter((p) => p.ever.tasks > p.tasks).length > 50, "most had done something before joining");
+  for (const [n, hiscore] of [[3, "alltime"], [6, "pts"], [9, "tasks"]]) {
+    assert.ok(list[n - 1].open && list[n - 1].tasks > 0, "a public profile, on every list");
+    assert.ok(fillSql().split("\n").some((l) => l.includes(list[n - 1].id) && l.includes(`"hiscore":"${hiscore}"`)), "with that badge in its showcase");
+  }
   const same = (a, b, score) => assert.equal(score(list[a - 1]), score(list[b - 1]));
   same(10, 11, (p) => p.ever.pts);
   same(20, 21, (p) => p.pts);

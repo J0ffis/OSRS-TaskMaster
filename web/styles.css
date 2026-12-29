@@ -186,6 +186,12 @@ button.leaguetrophy.more { cursor: pointer; }
 .seg button { background: var(--panel); color: var(--muted); border: 0; padding: 7px 12px; font: inherit; cursor: pointer; }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button[aria-checked="true"] { background: var(--panel-2); color: var(--text); box-shadow: inset 0 -2px 0 var(--gold); }
+/* Phones: a showcase slot's buttons go under what it shows. */
+@media (max-width: 560px) {
+  .slotlist { grid-template-columns: minmax(0, 1fr); }
+  .slotrow { flex-wrap: wrap; }
+  .slotrow .slotval { flex: 1 1 calc(100% - 118px); white-space: normal; }
+}
 /* Phones: Shuffle drops below the grind styles instead of pushing the page wider than the screen. */
 @media (max-width: 560px) {
   .controls { flex-wrap: wrap; }

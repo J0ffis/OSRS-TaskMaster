@@ -1391,6 +1391,28 @@ export function showcasePicks(snap, saved) {
   return out;
 }
 
+/** The hiscores lists a showcase badge can show (HISCORE_LISTS in sync/src/index.js), best known first. */
+export const HISCORE_BADGES = ["alltime", "pts", "tasks"];
+const HISCORE_BADGE = {
+  alltime: { name: "All-time", figure: (r) => `${r.pts.toLocaleString()} pts` },
+  pts: { name: "Points", figure: (r) => `${r.pts.toLocaleString()} pts` },
+  tasks: { name: "Tasks done", chip: "Tasks", figure: (r) => `${r.tasks.toLocaleString()} done` },
+};
+
+/**
+ * The hiscores badges a player could show, from the `ranks` the upload service worked out:
+ * [{ key, name, text, detail, sprite }]. Only lists they are on. Nothing here comes from the
+ * profile or this browser, so a rank can't be typed in.
+ */
+export function hiscoreBadges(ranks) {
+  const whole = (n) => Number.isInteger(n) && n > 0;
+  return HISCORE_BADGES.filter((k) => whole(ranks?.[k]?.rank) && whole(ranks[k].pts) && whole(ranks[k].tasks)).map((k) => {
+    const { name, chip = name, figure } = HISCORE_BADGE[k];
+    const detail = `#${ranks[k].rank.toLocaleString()} · ${figure(ranks[k])}`;
+    return { key: k, name, text: `${chip} ${detail}`, detail, sprite: "skill-total" };
+  });
+}
+
 // ---- League trophy badges ------------------------------------------------------------------
 
 /** The trophy tiers a league gives, lowest first (the same names the game's trophies use). */
@@ -1434,7 +1456,7 @@ export const SHOWCASE_NAME_MAX = 80;
 /**
  * The saved showcase as it is shared with visitors of a share link or public profile: only the
  * four known slots, only plain names (a visitor's page looks them up in the same profile with
- * showcasePicks), empty slots left out.
+ * showcasePicks), empty slots left out. Plus which hiscores list the badge shows, never the figures.
  */
 export function showcaseToShare(saved) {
   const out = {};
@@ -1443,6 +1465,7 @@ export function showcaseToShare(saved) {
     const v = saved[kind];
     if (typeof v === "string" && v.trim()) out[kind] = v.trim().slice(0, SHOWCASE_NAME_MAX);
   }
+  if (HISCORE_BADGES.includes(saved.hiscore)) out.hiscore = saved.hiscore;
   return out;
 }
 

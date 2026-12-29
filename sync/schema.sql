@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS hiscores (
 
 CREATE INDEX IF NOT EXISTS hiscores_listed_name ON hiscores (name_key) WHERE listed = 1;
 CREATE INDEX IF NOT EXISTS hiscores_listed_pts ON hiscores (pts) WHERE listed = 1;
+CREATE INDEX IF NOT EXISTS hiscores_listed_tasks ON hiscores (tasks) WHERE listed = 1;
 
 -- Which tasks a profile has been given points for, so none counts twice. No times are kept.
 -- pts 0: already done before it could count (never counts later).

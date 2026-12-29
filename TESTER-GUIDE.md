@@ -153,10 +153,13 @@ again with none, delete that folder, or start with `Local-TaskMaster Testing.bat
 4. Open the **All-time** tab: your name is there from the first upload, with points for the quests,
    diaries, combat achievements and collection log ranks you'd done before you joined. What you finish
    with TaskMaster is added to it, so it's never lower than **Points**.
-5. Switch it off again: your name comes off all three tabs.
+5. On the website, open **★ Showcase** under your name, choose **Hiscores**, and pick All-time, Points
+   or Tasks done. A badge with your rank shows beside your other favourites, and visitors see it too.
+   Points and Tasks done are there once you've finished something with TaskMaster.
+6. Switch it off again: your name comes off all three tabs, and the badge goes with it.
 
 To see the local page with players on it, run `npm run sample-hiscores` in the `sync` folder: it adds
-60 made-up ones on your PC only. `npm run sample-hiscores:clear` removes them.
+60 made-up ones on your PC only. `npm run sample-hiscores:clear` removes them. *Sample 03*, *06* and *09* have a hiscores badge.
 
 ## Getting a newer version
 
@@ -183,7 +186,7 @@ download, so they update when you download again.
   to add "Obtain <item>" to your goals (it ticks itself off once the log shows it). The button
   turns to **✓ Goal**; press it again to remove the goal. Your collection log rank shows at the top.
 - **★ Showcase** under your name lets you show off a favourite item or pet, boss, quest and
-  skill. Each is optional: only the ones you pick appear. You can also click **☆** next to
+  skill, and your hiscores rank. Each is optional: only the ones you pick appear. You can also click **☆** next to
   anything in the **Skills**, **Quests**, **Collection log** and **Pets** tabs (click **★** again
   to remove it). A boss shows its kill count once the plugin has one: open that boss's
   collection log page in game, or get a kill. Pages with several bosses, such as **Dagannoth

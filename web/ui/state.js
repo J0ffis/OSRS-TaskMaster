@@ -58,7 +58,7 @@ export const state = {
   clogOpen: null, // the collection log page (or CA tier) open in the Account panel
   // Where the open profile came from: sample | local (pasted) | sync (uploaded)
   source: null,
-  showcase: {}, // what the player chose to show off: { item, boss, quest, skill } (each optional)
+  showcase: {}, // what the player chose to show off: { item, boss, quest, skill, hiscore } (each optional)
   showcaseTab: null, // the slot open in the showcase dialog, or null for the slot list
   sampleLeague: store.get("tm.sampleLeague") || null, // the league rules the sample account plays under (null: its own league)
   leagueRegions: null, // the league regions picked on this page for this profile (null: none picked yet, nothing restricted)

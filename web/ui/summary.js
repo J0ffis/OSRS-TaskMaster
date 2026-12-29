@@ -95,7 +95,7 @@ export function renderSummary() {
       ${publicNoteHTML()}
       ${isReadOnly() ? "" : `<div class="manualrow">
         <button type="button" id="manualbtn" class="toggle" aria-pressed="${state.manualMode}" title="Haven't ${state.source.kind === "sync" ? "uploaded" : "synced"} since playing? Turn this on to tick off quests, diary tiers and combat achievements here. Marks stay in this browser until your profile shows them done.">Mark progress by hand</button>
-        <button type="button" id="showcaseedit" class="toggle showcaseedit" title="Show off a favourite item or pet, boss, quest and skill next to your name. All optional.">${showcaseCount() ? "Edit showcase" : "Showcase"}</button>
+        <button type="button" id="showcaseedit" class="toggle showcaseedit" title="Show off a favourite item or pet, boss, quest, skill and hiscores rank next to your name. All optional.">${showcaseCount() ? "Edit showcase" : "Showcase"}</button>
         ${markCount() ? `<span class="muted small">${markCount()} marked by hand, waiting for a sync</span>` : ""}
         ${state.source.kind === "sync" ? `<button type="button" id="sharebtn" class="link small" title="Copies a link that shows your suggestions and goals but can't change anything. Your own link (with editing) never leaves this browser.">Copy share link</button>` : ""}
       </div>`}

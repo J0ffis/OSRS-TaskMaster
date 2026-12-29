@@ -87,9 +87,15 @@ export function fillSql(now = Date.now()) {
   // Public ones open the website's own made-up account under their name; nobody can open the rest.
   const sample = JSON.stringify(account());
   const profile = (p) => (p.open ? "" : JSON.stringify({ schema: 1, player: { name: p.name }, skills: {} }));
+  // Three of the public ones have a showcase with a hiscores badge, a different one each.
+  const badge = { 3: "alltime", 6: "pts", 9: "tasks" };
+  const picks = (p) => {
+    const hiscore = badge[Number(p.id.slice(PREFIX.length))];
+    return hiscore ? q(JSON.stringify({ tiers: {}, filters: "", view: { style: "balanced", off: [], content: {}, hidden: [], showcase: { boss: "Vorkath", quest: "Dragon Slayer II", skill: "slayer", hiscore } }, route: null, goalPts: {} })) : "NULL";
+  };
   const sql = [clearSql()];
   for (const p of players()) {
-    sql.push(`INSERT INTO profiles (id, edit_hash, name, name_key, public, profile, created_at, updated_at) VALUES (${q(p.id)}, 'sample', ${q(p.name)}, ${q(p.name.toLowerCase())}, ${p.open ? 1 : 0}, ${q(profile(p))}, ${now}, ${now});`);
+    sql.push(`INSERT INTO profiles (id, edit_hash, name, name_key, public, profile, picks, created_at, updated_at) VALUES (${q(p.id)}, 'sample', ${q(p.name)}, ${q(p.name.toLowerCase())}, ${p.open ? 1 : 0}, ${q(profile(p))}, ${picks(p)}, ${now}, ${now});`);
     sql.push(`INSERT INTO hiscores (id, name_key, joined, listed) VALUES (${q(p.id)}, ${q(p.name.toLowerCase())}, 1, 1);`);
     sql.push(`INSERT INTO hiscore_alltime (id, pts, tasks) VALUES (${q(p.id)}, ${p.ever.pts}, ${p.ever.tasks});`);
     // Also in pieces, for the same limit as the account below.

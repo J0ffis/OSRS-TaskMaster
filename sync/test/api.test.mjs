@@ -664,6 +664,58 @@ test("hiscores: All-time is the full total, from before joining and since, each 
   assert.ok(!(await api("GET", "/v1/hiscores?by=alltime")).data.players.some((p) => p.name === league.player.name));
 });
 
+test("hiscores badge: the saved choice comes back with a rank from the service, only while on the hiscores", scratch, async () => {
+  const key = newKey(), name = uniq(), { id, edit } = await ids(key);
+  const own = { headers: { "X-Edit-Token": edit } };
+  const put = async (done, extra = {}) => { assert.equal((await api("PUT", "/v1/profile", { key, body: { profile: profile(name, quests(...done)), hiscore: true, public: true, account: "acct-" + name, ...extra } })).status, 200); backdate(id); };
+  const save = (hiscore) => api("PUT", `/v1/picks/${id}`, { ...own, body: { tiers: { Medium: [quest("B", 25), quest("C", 50)] }, view: { style: "mix", showcase: { skill: "slayer", hiscore } } } });
+  const owner = async () => (await api("GET", `/v1/profile/${id}`, own)).data.hiscore;
+  const visitor = async () => (await api("GET", `/v1/profile/${id}`)).data;
+  const rankOn = async (by) => (await api("GET", `/v1/hiscores?by=${by}`)).data.players.find((p) => p.name === name)?.rank;
+
+  await put(["A"], { hiscore: false });
+  await save("alltime");
+  assert.deepEqual(await owner(), { state: "out", ranks: {} }, "not joined");
+  assert.equal("hiscore" in (await visitor()), false, "and visitors aren't told");
+
+  await put(["A"]);
+  assert.deepEqual(await owner(), { state: "listed", ranks: { alltime: { rank: await rankOn("alltime"), pts: 25, tasks: 1 } } }, "only the list that was picked");
+  await save("pts");
+  assert.deepEqual(await owner(), { state: "listed", ranks: {} }, "nothing finished with TaskMaster yet");
+  assert.equal("hiscore" in (await visitor()), false);
+
+  await put(["A", "B", "C"]);
+  const pts = { rank: await rankOn("pts"), pts: 75, tasks: 2 };
+  assert.ok(pts.rank >= 1);
+  assert.deepEqual((await visitor()).hiscore, { ranks: { pts } }, "by share link");
+  assert.deepEqual((await api("GET", `/v1/public/${name}`)).data.hiscore, { ranks: { pts } }, "by public name");
+
+  // The picker: all three, for the owner only.
+  const all = await api("GET", `/v1/hiscores/${id}`, own);
+  assert.deepEqual(all.data, { state: "listed", ranks: { alltime: { rank: await rankOn("alltime"), pts: 25 + 25 + 50, tasks: 3 }, pts, tasks: { ...pts, rank: await rankOn("tasks") } } });
+  assert.equal((await api("GET", `/v1/hiscores/${id}`)).status, 403);
+  assert.equal((await api("GET", `/v1/hiscores/${"x".repeat(22)}`, own)).status, 404);
+
+  // Only the three lists are kept, never a figure.
+  for (const odd of ["Alltime", "rank", 1, { rank: 1 }, ["pts"], "x'; --"]) {
+    await save(odd);
+    assert.deepEqual((await api("GET", `/v1/picks/${id}`)).data.picks.view.showcase, { skill: "slayer" }, JSON.stringify(odd));
+    assert.equal("hiscore" in (await visitor()), false);
+  }
+
+  // Another account holding the name, leaving, and coming back.
+  await save("tasks");
+  assert.equal((await visitor()).hiscore.ranks.tasks.tasks, 2);
+  await put(["A", "B", "C"], { hiscore: false });
+  assert.equal("hiscore" in (await visitor()), false, "left: no badge");
+  await put(["A", "B", "C"]);
+  assert.equal((await visitor()).hiscore.ranks.tasks.tasks, 2, "back again, the choice was kept");
+  const second = newKey(), secondIds = await ids(second);
+  await api("PUT", "/v1/profile", { key: second, body: { profile: profile(name), hiscore: true, account: "someone-else" } });
+  assert.deepEqual((await api("GET", `/v1/profile/${secondIds.id}`, { headers: { "X-Edit-Token": secondIds.edit } })).data.hiscore, { state: "taken", ranks: {} });
+  for (const k of [key, second]) await api("DELETE", "/v1/profile", { key: k });
+});
+
 test("hiscores: one account per name, shared with public profiles; leagues never join", async () => {
   const name = uniq();
   const up = (key, extra, prof = profile(name)) => api("PUT", "/v1/profile", { key, body: { profile: prof, ...extra } });

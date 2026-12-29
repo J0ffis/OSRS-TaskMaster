@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { candidates, compactProfile, sinceLast, accountKind, showcaseOptions, showcaseChoices, showcasePicks, showcaseSuggestion, showcaseToShare, SHOWCASE_NAME_MAX, SHOWCASE_KINDS } from "../web/recommender.js";
+import { candidates, compactProfile, sinceLast, accountKind, showcaseOptions, showcaseChoices, showcasePicks, showcaseSuggestion, showcaseToShare, SHOWCASE_NAME_MAX, SHOWCASE_KINDS, hiscoreBadges, HISCORE_BADGES } from "../web/recommender.js";
 import { loadDropRates, sampleAccount, SAMPLE_IDS, fullAccount } from "./test-account.mjs";
 import { WILDERNESS_PAGES } from "../web/knowledge-base.js";
 
@@ -838,6 +838,16 @@ test("showcase: what is shared with visitors is plain names for the four slots o
   for (const nothing of [undefined, null, "item", 7, []]) assert.deepEqual(showcaseToShare(nothing), {});
   assert.equal(showcaseToShare({ item: "x".repeat(300) }).item.length, SHOWCASE_NAME_MAX);
   assert.deepEqual(Object.keys(showcaseToShare(Object.fromEntries(SHOWCASE_KINDS.map((k) => [k, "a"])))), SHOWCASE_KINDS);
+});
+
+test("showcase: the hiscores badge shows the service's figures, for the lists the player is on", () => {
+  const ranks = { alltime: { rank: 12, pts: 26728, tasks: 493 }, pts: { rank: 3, pts: 4423, tasks: 47 }, tasks: { rank: 1005, pts: 4423, tasks: 47 } };
+  assert.deepEqual(hiscoreBadges(ranks).map((b) => [b.key, b.text]), [["alltime", "All-time #12 · 26,728 pts"], ["pts", "Points #3 · 4,423 pts"], ["tasks", "Tasks #1,005 · 47 done"]]);
+  assert.deepEqual(hiscoreBadges({ pts: ranks.pts }).map((b) => b.key), ["pts"], "only the lists they are on");
+  for (const none of [undefined, null, {}, "x", { pts: null }, { pts: { rank: "1", pts: 5, tasks: 1 } }, { pts: { rank: 0, pts: 5, tasks: 1 } }, { other: ranks.pts }]) assert.deepEqual(hiscoreBadges(none), []);
+  // What is saved and shared: which list, one of three.
+  for (const k of HISCORE_BADGES) assert.deepEqual(showcaseToShare({ hiscore: k }), { hiscore: k });
+  for (const odd of ["All-time", "rank", " pts ", 1, ranks]) assert.deepEqual(showcaseToShare({ hiscore: odd }), {});
 });
 
 test("showcase: a visitor sees the owner's showcase, resolved against the same profile", () => {

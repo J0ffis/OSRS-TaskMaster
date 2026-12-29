@@ -17,6 +17,8 @@
 //   GET    /v1/profile/:id                                      profile + goals (anyone with the id)
 //   GET    /v1/public/:name                                     same, for profiles marked public (*)
 //   GET    /v1/hiscores           ?by=pts|tasks|alltime&page=1  the opt-in hiscores: names, points, tasks (*)
+//   GET    /v1/hiscores/:id       X-Edit-Token: <token>          the owner's own ranks on all three lists, for
+//                                                               the showcase's hiscores badge picker
 //   GET    /v1/admin/stats        Authorization: Bearer <ADMIN_TOKEN>  the owner's small, anonymous counts
 //                                                               (no names, ids or profiles; 404 until the
 //                                                               ADMIN_TOKEN secret is set)
@@ -102,6 +104,7 @@ async function route(request, env) {
   if ((p = path.match(/^\/v1\/picks\/([^/]+)$/)) && m === "PUT") return savePicks(request, env, p[1]);
   if ((p = path.match(/^\/v1\/picks\/([^/]+)$/)) && m === "GET") return readPicks(env, p[1]);
   if (path === "/v1/hiscores" && m === "GET") return readHiscores(env, url.searchParams);
+  if ((p = path.match(/^\/v1\/hiscores\/([^/]+)$/)) && m === "GET") return readOwnRanks(request, env, p[1]);
   if (path === "/v1/admin/stats" && m === "GET") return adminStats(request, env);
   if (path === "" || path === "/v1") return json({ service: "osrs-taskmaster-sync", ok: true });
   throw new HttpError(404, "Not found");
@@ -292,6 +295,51 @@ async function saveHiscore(env, { id, nameKey, joined, listed, finished, ever })
   };
 }
 
+/** The hiscores lists, which are also what a showcase badge can show (HISCORE_BADGES in web/recommender.js). */
+const HISCORE_LISTS = ["alltime", "pts", "tasks"];
+
+/**
+ * Where a profile is on the hiscores: { state, ranks }. `state`: "listed", "taken" (joined, but
+ * another account shows the name) or "out". `ranks`: { list: { rank, pts, tasks } } for each of
+ * `lists` it's on, the same as readHiscores shows. Finding a rank reads a row for each player above,
+ * so only the lists asked for are looked at.
+ */
+async function hiscoreRanks(env, id, lists) {
+  const me = await env.DB.prepare(
+    "SELECT h.joined, h.listed, h.pts, h.tasks, t.pts AS allPts, t.tasks AS allTasks FROM hiscores h LEFT JOIN hiscore_alltime t ON t.id = h.id WHERE h.id = ?",
+  ).bind(id).first();
+  if (!me?.joined) return { state: "out", ranks: {} };
+  if (!me.listed) return { state: "taken", ranks: {} };
+  const mine = { alltime: { pts: me.allPts, tasks: me.allTasks }, pts: { pts: me.pts, tasks: me.tasks }, tasks: { pts: me.pts, tasks: me.tasks } };
+  const on = lists.filter((l) => mine[l].tasks > 0);
+  if (!on.length) return { state: "listed", ranks: {} };
+  const above = {
+    alltime: "SELECT COUNT(*) + 1 AS rank FROM hiscore_alltime t JOIN hiscores h ON h.id = t.id WHERE t.pts > ? AND h.listed = 1",
+    pts: "SELECT COUNT(*) + 1 AS rank FROM hiscores WHERE listed = 1 AND pts > ?",
+    tasks: "SELECT COUNT(*) + 1 AS rank FROM hiscores WHERE listed = 1 AND tasks > ?",
+  };
+  const found = await env.DB.batch(on.map((l) => env.DB.prepare(above[l]).bind(l === "tasks" ? mine[l].tasks : mine[l].pts)));
+  return { state: "listed", ranks: Object.fromEntries(on.map((l, i) => [l, { rank: found[i].results[0].rank, ...mine[l] }])) };
+}
+
+/** The owner's ranks on every list, asked for when they open the badge picker. */
+async function readOwnRanks(request, env, id) {
+  await requireEditToken(request, env, id);
+  return json(await hiscoreRanks(env, id, HISCORE_LISTS));
+}
+
+/**
+ * The `hiscore` part of a profile: the rank on the list the owner's badge shows (row.badge, from
+ * their saved showcase). The owner also gets `state`, so the page can say how to join. Visitors get
+ * it only while there is a badge to show, and never why there isn't one.
+ */
+async function badgeRank(env, row, owner) {
+  const lists = HISCORE_LISTS.filter((l) => l === row.badge);
+  if (!owner && !lists.length) return null;
+  const h = await hiscoreRanks(env, row.id, lists);
+  return owner ? h : Object.keys(h.ranks).length ? { ranks: h.ranks } : null;
+}
+
 const HISCORE_PAGE = 25;
 /** A page of the hiscores: names and totals only, never a profile id. `public`: the name can be looked up. */
 async function readHiscores(env, params) {
@@ -355,22 +403,22 @@ async function rotate(request, env) {
 
 async function readById(request, env, id) {
   if (!ID_RE.test(id)) throw new HttpError(404, "No profile here");
-  const row = await env.DB.prepare("SELECT id, public, updated_at, profile, goals, picks_at, edit_hash FROM profiles WHERE id = ?").bind(id).first();
+  const row = await env.DB.prepare("SELECT id, public, updated_at, profile, goals, picks_at, edit_hash, json_extract(picks, '$.view.showcase.hiscore') AS badge FROM profiles WHERE id = ?").bind(id).first();
   if (!row) throw new HttpError(404, "No profile here");
   // The owner's own page sends the edit token and gets everything. Anyone else (a share link, a
   // public profile) gets the profile without the times of each finished Slayer task, which would
   // show when the player is online.
   const token = request.headers.get("X-Edit-Token") ?? "";
   const owner = !!token && await timingSafeEqualHex(await sha256Hex(token), row.edit_hash);
-  return profileResponse(row, owner);
+  return profileResponse(row, await badgeRank(env, row, owner), owner);
 }
 
 async function readPublic(env, name) {
   if (!/^[A-Za-z0-9 _-]{1,12}$/.test(name)) throw new HttpError(404, "No public profile with that name");
-  const row = await env.DB.prepare("SELECT id, public, updated_at, profile, goals, picks_at FROM profiles WHERE name_key = ? AND public = 1 ORDER BY updated_at DESC LIMIT 1")
+  const row = await env.DB.prepare("SELECT id, public, updated_at, profile, goals, picks_at, json_extract(picks, '$.view.showcase.hiscore') AS badge FROM profiles WHERE name_key = ? AND public = 1 ORDER BY updated_at DESC LIMIT 1")
     .bind(normName(name)).first();
   if (!row) throw new HttpError(404, "No public profile with that name");
-  return profileResponse(row);
+  return profileResponse(row, await badgeRank(env, row, false));
 }
 
 /** Only the owner's link (with the edit token) may change goals or picks. */
@@ -463,7 +511,8 @@ const VIEW_STYLES = ["quick", "balanced", "long", "mix"];
 const VIEW_CONTENT = ["minigames", "wilderness", "clues"];
 // The owner's showcase: a favourite item or pet, boss, quest and skill, as plain names. Visitors'
 // pages look them up in the same profile, so nothing else is stored. (Same length as
-// SHOWCASE_NAME_MAX in web/recommender.js.)
+// SHOWCASE_NAME_MAX in web/recommender.js.) And which hiscores list their badge shows: only which,
+// because the figures always come from the service.
 const SHOWCASE_SLOTS = ["item", "boss", "quest", "skill"];
 const SHOWCASE_NAME_MAX = 80;
 function cleanView(v) {
@@ -482,6 +531,7 @@ function cleanView(v) {
       const name = cleanText(v.showcase[slot], SHOWCASE_NAME_MAX).trim();
       if (name) showcase[slot] = name;
     }
+    if (HISCORE_LISTS.includes(v.showcase.hiscore)) showcase.hiscore = v.showcase.hiscore;
   }
   // League trophy badges the owner chose to show: league names only, matched to the profile's own trophies.
   const leagueBadges = Array.isArray(v.leagueBadges)
@@ -631,7 +681,7 @@ function forVisitors(profileJson) {
   return JSON.stringify(profile);
 }
 
-function profileResponse(row, owner = false) {
+function profileResponse(row, hiscore, owner = false) {
   const rest = JSON.stringify({
     id: row.id,
     public: row.public === 1,
@@ -640,6 +690,7 @@ function profileResponse(row, owner = false) {
     // When the website last saved picks for this profile (null: none yet, e.g. after Delete my
     // uploaded data or on a fresh database), so a browser that sent the same list before sends it again.
     picksAt: row.picks_at ?? null,
+    ...(hiscore ? { hiscore } : {}),
   });
   // The stored profile is already JSON (up to 1.5 MB): for the owner it goes into the reply as it
   // is, not parsed and written out again, which would cost CPU on every read.
