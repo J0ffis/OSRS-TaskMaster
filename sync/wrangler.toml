@@ -5,6 +5,9 @@ compatibility_date = "2026-11-01"
 # The service answers on its own address. Cloudflare creates the DNS record and the certificate
 # for it when this is deployed (the domain must be in the same Cloudflare account).
 routes = [{ pattern = "sync.taskmasterhq.app", custom_domain = true }]
+# Only there: no copy on a workers.dev address, and none for each uploaded version.
+workers_dev = false
+preview_urls = false
 
 # Websites allowed to read profiles and save goals (comma separated). Only the live website goes
 # here, because this is what gets deployed: its own address (tasks.taskmasterhq.app), the hiscores
