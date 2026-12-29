@@ -1,6 +1,6 @@
 // The hiscores page: names, points and tasks of players who joined them in the RuneLite plugin
 // (GET /v1/hiscores). Published on its own address, HISCORES_URL (sync/hiscores.toml). Everything is drawn with textContent, so nothing from the service can be markup.
-import { HISCORES_URL, LOCAL, REPORT_URL, SYNC_API, WEBSITE_URL } from "./config.js";
+import { HISCORES_URL, LOCAL, REPORT_EMAIL, REPORT_URL, SYNC_API, WEBSITE_URL, reportMailto } from "./config.js";
 
 const $ = (id) => document.getElementById(id);
 let by = "pts", page = 1, asked = 0;
@@ -75,7 +75,9 @@ function openTab(key) {
 for (const b of document.querySelectorAll("[data-by]")) b.addEventListener("click", () => openTab(b.dataset.by));
 $("prev").addEventListener("click", () => { page--; show(); });
 $("next").addEventListener("click", () => { page++; show(); });
-$("report").href = REPORT_URL;
+$("report").href = reportMailto("Report a TaskMaster hiscores entry");
+$("report").textContent = REPORT_EMAIL;
+$("issue").href = REPORT_URL;
 $("home").href = WEBSITE_URL;
 // This page is also part of the main website: opened there, it sends you to its own address.
 if (LOCAL || location.origin === new URL(HISCORES_URL).origin) openTab(Object.hasOwn(ABOUT, address.get("by") ?? "") ? address.get("by") : by);

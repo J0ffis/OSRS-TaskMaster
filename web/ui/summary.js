@@ -5,7 +5,7 @@ import {
   profileIssues, leagueInfo, leagueBadgesToShare,
 } from "../recommender.js";
 import { helmHTML } from "../game-icons.js";
-import { REPORT_URL } from "../config.js";
+import { REPORT_EMAIL, reportMailto } from "../config.js";
 import { store } from "../storage.js";
 import { isReadOnly, load, syncApi } from "./data.js";
 import { SAMPLE, SAMPLE_ACCOUNTS, sampleAccount, state, storeName } from "./state.js";
@@ -134,7 +134,7 @@ function publicNoteHTML() {
   const s = state.source;
   if (s?.kind !== "sync" || !s.public || !isReadOnly()) return "";
   return `<p class="publicnote muted small" role="note">Public profile, uploaded by a player. The name isn't verified: anyone can upload under any name. `
-    + `<a href="${esc(REPORT_URL)}" target="_blank" rel="noopener noreferrer">Report this profile</a></p>`;
+    + `Is someone using your name? Report it privately to <a href="${esc(reportMailto("Report a TaskMaster profile"))}">${esc(REPORT_EMAIL)}</a>.</p>`;
 }
 
 function ownerToggleHTML() {
