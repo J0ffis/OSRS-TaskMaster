@@ -237,14 +237,18 @@ test("bad uploads are refused", async () => {
 });
 
 test("a body sent in chunks with no Content-Length is refused once it passes the limit", async () => {
+  // Just past the 604 KB a body may have. With megabytes still to send, the local dev server drops the
+  // connection while the test is writing, and the 413 is sometimes lost.
   const chunk = new TextEncoder().encode("a".repeat(100_000));
   let sent = 0;
-  const body = new ReadableStream({ pull(controller) { if (sent++ < 30) controller.enqueue(chunk); else controller.close(); } });
+  const key = newKey();
+  const body = new ReadableStream({ pull(controller) { if (sent++ < 7) controller.enqueue(chunk); else controller.close(); } });
   const r = await fetch(BASE + "/v1/profile", {
-    method: "PUT", headers: { Authorization: `Bearer ${newKey()}`, "Content-Type": "application/json" }, body, duplex: "half",
+    method: "PUT", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body, duplex: "half",
   });
-  assert.equal(r.status, 413, "3 MB in chunks is too large");
+  assert.equal(r.status, 413, "700 KB in chunks is too large");
   await r.arrayBuffer();
+  assert.equal((await api("GET", `/v1/profile/${(await ids(key)).id}`)).status, 404, "nothing was stored");
 });
 
 test("two uploads at the same moment: one lands, the other is told to wait", async () => {
