@@ -17,10 +17,10 @@
     "test:local": "node test/with-service.mjs"
   },
   "devDependencies": {
-    "wrangler": "^4"
+    "wrangler": "^4.177.0"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
-    "workerd@1.20261123.1": true
+    "workerd@1.20261217.1": true
   }
 }
