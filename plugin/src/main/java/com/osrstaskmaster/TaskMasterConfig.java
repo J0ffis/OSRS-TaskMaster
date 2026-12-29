@@ -157,8 +157,9 @@ public interface TaskMasterConfig extends Config
 		description = "Uploads your character name, account type, levels,<br>"
 			+ "quests, diaries, combat tasks, collection log,<br>"
 			+ "kill counts, Slayer tasks, kill pace, league<br>"
-			+ "details and league trophies to the TaskMaster<br>"
-			+ "server so the website stays up to date.<br>"
+			+ "details, league trophies, goals you add and an<br>"
+			+ "upload key to the TaskMaster server, so the<br>"
+			+ "website stays up to date.<br>"
 			+ "Never your gear. Bank only if you enable the<br>"
 			+ "option below. Off by default. Turning it off takes<br>"
 			+ "your public page down and deletes bank counts;<br>"
@@ -200,7 +201,8 @@ public interface TaskMasterConfig extends Config
 			+ "Off: only people with your link can see it, and<br>"
 			+ "you're offered Reset my links to stop links already<br>"
 			+ "shared. Names aren't verified. Needs Automatic<br>"
-			+ "upload: turning that off takes the page down too.",
+			+ "upload: turning that off takes the page down too.<br>"
+			+ "Also sends a one-way tag of your account hash.",
 		section = uploadSection,
 		position = 13
 	)
@@ -220,7 +222,8 @@ public interface TaskMasterConfig extends Config
 			+ "join and to count tasks. Turning that off keeps<br>"
 			+ "your name here, without a link to your profile.<br>"
 			+ "Turn this off and your name comes off; your<br>"
-			+ "points are kept in case you come back.",
+			+ "points are kept in case you come back.<br>"
+			+ "Also sends a one-way tag of your account hash.",
 		section = uploadSection,
 		position = 14
 	)
