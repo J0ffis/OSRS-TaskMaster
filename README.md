@@ -48,8 +48,10 @@ step.
   you copy your profile from the plugin and paste it on the website, which keeps it in your browser.
 - **Your inventory and equipment are never read.** Your bank is only read if you switch that on, and
   then only to count a fixed list of supplies, which only you can see.
-- **Uploaded profiles are private by default.** Being found by name and joining the hiscores are
-  both optional.
+- **Uploaded profiles are private by default,** but anyone with your link can see your progress and
+  goals. Being found by name and joining the hiscores are both optional.
+- **Unused profiles are deleted** after about 3 months without an upload. Hiscores entries are kept,
+  unless you use **Delete my uploaded data**.
 
 More detail: [what the plugin reads](docs/data-sources.md) and
 [what it sends](plugin/README.md#automatic-upload-optional).
