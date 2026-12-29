@@ -164,6 +164,8 @@ public interface TaskMasterConfig extends Config
 			+ "private links and your hiscores entry stay. The<br>"
 			+ "rest is deleted after 3 months without an upload."
 			+ (UPLOAD_LIVE ? "" : "<br>Not live yet: use Local-TaskMaster Testing.bat."),
+		// RuneLite's required wording for a setting that turns on a third-party server.
+		warning = "This feature submits your IP address to a 3rd-party server not controlled or verified by RuneLite developers",
 		section = uploadSection,
 		position = 11
 	)

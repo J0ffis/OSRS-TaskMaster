@@ -153,7 +153,7 @@ class CollectionLog
 		String title = clogTitle();
 		if (title.isEmpty())
 		{
-			log.info("OSRS TaskMaster: a collection log page was drawn, but its title wasn't found");
+			log.debug("OSRS TaskMaster: a collection log page was drawn, but its title wasn't found");
 			return false;
 		}
 		// Kill counts first: they don't depend on reading the item tiles below.
@@ -231,7 +231,7 @@ class CollectionLog
 		// (most non-boss pages) logs its header texts at debug level, for diagnosing new layouts.
 		if (!changed.isEmpty())
 		{
-			log.info("OSRS TaskMaster: kill counts from the '{}' collection log page: {}", title, changed);
+			log.debug("OSRS TaskMaster: kill counts from the '{}' collection log page: {}", title, changed);
 		}
 		else if (found.isEmpty() && log.isDebugEnabled())
 		{
@@ -389,7 +389,7 @@ class CollectionLog
 		{
 			log.warn("OSRS TaskMaster: could not read the collection log layout from cache", ex);
 		}
-		log.info("OSRS TaskMaster: read {} collection log pages ({} item slots) from cache", out.size(), itemSlots);
+		log.debug("OSRS TaskMaster: read {} collection log pages ({} item slots) from cache", out.size(), itemSlots);
 		clogLayoutCache = out;
 		return out;
 	}

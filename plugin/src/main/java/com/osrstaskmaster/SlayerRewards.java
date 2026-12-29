@@ -79,7 +79,7 @@ class SlayerRewards
 			st.varp = storedVarp;
 			store.storedSlayer = st;
 			store.save();
-			log.info("OSRS TaskMaster: stored Slayer task is {} x {}", st.amount, st.name);
+			log.debug("OSRS TaskMaster: stored Slayer task is {} x {}", st.amount, st.name);
 			return true;
 		}
 		return false;
