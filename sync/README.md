@@ -53,7 +53,13 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   while the player had joined, so progress from before joining never counts. The totals go back in
   the reply for the panel. `GET /v1/hiscores` lists names, points and task counts only, never an id
   or a time; only names with a public profile link to one. The name follows the public-name rule
-  above (one account per name, across both). League accounts can't join. Leaving takes the name off
+  above (one account per name, across both).
+  The **All-time** tab (`by=alltime`) is a separate score: every finished quest and miniquest, diary
+  tier, combat task, combat reward tier and collection log rank in the uploaded profile, whenever it
+  was done, at the same points (`src/alltime.js`). Recipe for Disaster counts once; levels, XP and
+  single log items, pets or pages don't count. Each joined upload works it out again, so it can also
+  go down, and it is only written when it changed (one row per player, `hiscore_alltime`). It
+  never adds to the other two totals. League accounts can't join. Leaving takes the name off
   with the next upload and keeps the points; *Delete my uploaded data* removes them. Like profiles,
   **hiscores aren't verified**: someone who writes their own uploads can claim any progress.
 - **Delete my uploaded data** in the plugin deletes the row, switches uploads off and retires
@@ -66,7 +72,7 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
 | `POST /v1/profile/rotate` | plugin (`Authorization: Bearer <old key>`) | `{ newKey }`: move everything to the new key; old links stop working |
 | `GET /v1/profile/:id` | website | profile + goals |
 | `GET /v1/public/:name` | website | the same, for public profiles |
-| `GET /v1/hiscores?by=pts&page=1` | website | the hiscores, 25 a page; `by=tasks` ranks by tasks done |
+| `GET /v1/hiscores?by=pts&page=1` | website | the hiscores, 25 a page; `by=tasks` ranks by tasks done, `by=alltime` by all-time points |
 | `PUT /v1/goals/:id` | website (`X-Edit-Token`) | replace the goals list; with `{ goals, known }`, goals added elsewhere since the page loaded are kept |
 | `POST /v1/goals/:id` | plugin (`X-Edit-Token`) | `{ pick }`: add the goal that saved pick carries (the panel's *Make it a goal*) |
 | `PUT /v1/picks/:id` | website (`X-Edit-Token`) | save its current top picks per tier, the pinned route and the owner's view |

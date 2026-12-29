@@ -18,22 +18,25 @@ const sync = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const PREFIX = "sample-hiscore-"; // + 7 digits: as long as a real id (22)
 const COUNT = 60;
 
-/** The made-up players: { id, name, pts, tasks, open }. `open`: has a public profile to click. */
+/** The made-up players: { id, name, pts, tasks, ever, open }. `ever`: the
+ * All-time { pts, tasks }. `open`: has a public profile to click. */
 export function players() {
   const list = [];
+  // Never fewer tasks than they did with TaskMaster, and an order of its own.
+  const ever = (n) => { const tasks = 130 + ((n * 53) % 700); return { tasks, pts: tasks * 20 + ((n * 97) % 1_000) }; };
   for (let n = 1; n <= COUNT; n++) {
     // Many small tasks or a few big ones, so Points and Tasks done rank them differently.
     const tasks = 3 + ((n * 37) % 118);
-    list.push({ n, name: `Sample ${String(n).padStart(2, "0")}`, tasks, pts: tasks * (5 + ((n * 23) % 71)), open: n % 3 === 0 });
+    list.push({ n, name: `Sample ${String(n).padStart(2, "0")}`, tasks, pts: tasks * (5 + ((n * 23) % 71)), ever: ever(n), open: n % 3 === 0 });
   }
   const set = (n, values) => Object.assign(list[n - 1], values);
-  set(1, { pts: 184_250, tasks: 1_460 });           // a very large total
+  set(1, { pts: 184_250, tasks: 1_460, ever: { pts: 38_605, tasks: 1_462 } });           // a very large total
   set(2, { name: "Sample WWWWW", open: true });      // 12 wide letters, the longest a name can be
   set(10, { pts: 2_400, tasks: 48 });                // two the same in both
   set(11, { pts: 2_400, tasks: 48 });
   set(20, { pts: 1_500, tasks: 30 });                // the same points, not the same tasks
   set(21, { pts: 1_500, tasks: 75 });
-  set(60, { pts: 0, tasks: 0 });                     // joined, nothing finished yet: not listed
+  set(60, { pts: 0, tasks: 0 });                     // joined, nothing finished yet: only on All-time
   return list.map(({ n, ...p }) => ({ id: PREFIX + String(n).padStart(7, "0"), ...p }));
 }
 
@@ -41,7 +44,7 @@ const q = (s) => `'${String(s).replaceAll("'", "''")}'`;
 const MINE = `LIKE '${PREFIX}%'`;
 
 export function clearSql() {
-  return ["hiscore_tasks", "hiscores", "profiles"].map((t) => `DELETE FROM ${t} WHERE id ${MINE};`).join("\n");
+  return ["hiscore_tasks", "hiscore_alltime", "hiscores", "profiles"].map((t) => `DELETE FROM ${t} WHERE id ${MINE};`).join("\n");
 }
 
 export function fillSql(now = Date.now()) {
@@ -52,6 +55,7 @@ export function fillSql(now = Date.now()) {
   for (const p of players()) {
     sql.push(`INSERT INTO profiles (id, edit_hash, name, name_key, public, profile, created_at, updated_at) VALUES (${q(p.id)}, 'sample', ${q(p.name)}, ${q(p.name.toLowerCase())}, ${p.open ? 1 : 0}, ${q(profile(p))}, ${now}, ${now});`);
     sql.push(`INSERT INTO hiscores (id, name_key, joined, listed) VALUES (${q(p.id)}, ${q(p.name.toLowerCase())}, 1, 1);`);
+    sql.push(`INSERT INTO hiscore_alltime (id, pts, tasks) VALUES (${q(p.id)}, ${p.ever.pts}, ${p.ever.tasks});`);
     if (p.tasks) {
       // One row per task, adding up to the total.
       const each = Math.floor(p.pts / p.tasks), over = p.pts % p.tasks;

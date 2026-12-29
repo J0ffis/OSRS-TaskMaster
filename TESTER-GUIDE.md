@@ -150,7 +150,9 @@ again with none, delete that folder, or start with `Local-TaskMaster Testing.bat
 3. Finish a suggestion or goal, then click **Sync**. Your points, tasks and rank show in the
    panel, and your name is on **Hiscores** at the top of the website
    ([hiscores.taskmasterhq.app](https://hiscores.taskmasterhq.app/); in local testing, a page on your PC).
-4. Switch it off again: your name comes off the hiscores.
+4. Open the **All-time** tab: your name is there from the first upload, with points for the quests,
+   diaries, combat achievements and collection log ranks you've done, including before you joined.
+5. Switch it off again: your name comes off all three tabs.
 
 To see the local page with players on it, run `npm run sample-hiscores` in the `sync` folder: it adds
 60 made-up ones on your PC only. `npm run sample-hiscores:clear` removes them.

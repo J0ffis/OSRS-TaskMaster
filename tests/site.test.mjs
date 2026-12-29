@@ -144,6 +144,13 @@ test("site: the hiscores page has the same Content-Security-Policy as the main p
   for (const m of read("hiscores.js").matchAll(/\$\("(\w+)"\)/g)) assert.ok(ids.has(m[1]), `hiscores.js uses #${m[1]}`);
 });
 
+test("site: every hiscores tab says what it counts, and is one the service knows", () => {
+  const tabs = [...read("hiscores.html").matchAll(/data-by="(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(tabs, ["pts", "tasks", "alltime"]);
+  const about = read("hiscores.js").match(/const ABOUT = \{([\s\S]*?)\n\};/)?.[1] ?? "";
+  assert.deepEqual([...about.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]), tabs);
+});
+
 test("site: the hiscores and the main website link to each other, live and on this PC", async () => {
   const java = readFileSync(new URL("../plugin/src/main/java/com/osrstaskmaster/TaskMasterConfig.java", import.meta.url), "utf8");
   const live = await import("../web/config.js");

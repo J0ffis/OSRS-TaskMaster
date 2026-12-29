@@ -288,6 +288,7 @@ skill boost" page, all from the OSRS Wiki (the route planner and **Within reach*
 npm run quest-reqs                                  # only if the game has quests the file doesn't
 node scripts/update-quest-reqs.mjs --dry-run        # say whether it would ask; contacts nothing
 node scripts/update-quest-reqs.mjs --full           # ask anyway, e.g. after a quest's requirements changed
+node sync/scripts/build-quest-lengths.mjs           # then: the upload service's copy of the lengths
 ```
 
 It compares the quests in `tests/fixtures/game-names.json` with the file and sends three requests

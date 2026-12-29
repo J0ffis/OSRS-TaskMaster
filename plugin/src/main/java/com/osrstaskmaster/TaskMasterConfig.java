@@ -189,8 +189,10 @@ public interface TaskMasterConfig extends Config
 		keyName = "hiscore",
 		name = "Join the hiscores",
 		description = "Shows your name, points and tasks done to<br>"
-			+ "everyone on the website. Only tasks finished<br>"
-			+ "after you join count. Needs Automatic upload:<br>"
+			+ "everyone on the website: tasks finished after<br>"
+			+ "you join, and an all-time total of quests,<br>"
+			+ "diaries, combat tasks and collection log ranks,<br>"
+			+ "including earlier ones. Needs Automatic upload:<br>"
 			+ "turn this off while that is on, and your name<br>"
 			+ "comes off.",
 		section = uploadSection,

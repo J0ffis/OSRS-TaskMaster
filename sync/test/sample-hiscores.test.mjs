@@ -32,9 +32,11 @@ test("sample hiscores: every change is limited to its own rows", () => {
     assert.match(p.name, /^[A-Za-z0-9 _-]{1,12}$/, "a name the service accepts");
     assert.ok(p.pts >= p.tasks, "every task is worth something");
   }
-  assert.deepEqual(clearSql().split("\n"), ["hiscore_tasks", "hiscores", "profiles"].map((t) => `DELETE FROM ${t} WHERE id LIKE '${PREFIX}%';`));
+  assert.deepEqual(clearSql().split("\n"), ["hiscore_tasks", "hiscore_alltime", "hiscores", "profiles"].map((t) => `DELETE FROM ${t} WHERE id LIKE '${PREFIX}%';`));
   for (const line of fillSql().split("\n").filter((l) => /^(DELETE|UPDATE)/.test(l))) assert.ok(/ WHERE (public = 1 AND )?id LIKE 'sample-hiscore-%';$/.test(line), line.slice(-120));
   assert.ok(fillSql().split("\n").every((l) => Buffer.byteLength(l) < 100_000), "D1's limit for one statement");
-  const order = (k) => [...list].sort((a, b) => b[k] - a[k]).map((p) => p.name).slice(0, 25).join();
-  assert.notEqual(order("pts"), order("tasks"), "the two tabs differ");
+  const order = (score) => [...list].sort((a, b) => score(b) - score(a)).map((p) => p.name).slice(0, 25).join();
+  assert.equal(new Set([order((p) => p.pts), order((p) => p.tasks), order((p) => p.ever.pts)]).size, 3, "the three tabs differ");
+  assert.ok(list.every((p) => p.ever.tasks >= p.tasks), "All-time covers at least as much");
+  assert.equal(list.filter((p) => !p.tasks && p.ever.pts).length, 1, "one with nothing finished with TaskMaster");
 });

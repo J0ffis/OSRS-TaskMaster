@@ -49,7 +49,7 @@ console.log(`Profiles with the name "${nameKey}" (public = 1 is listed by name):
 run(`SELECT id, name, public, datetime(updated_at / 1000, 'unixepoch') AS last_upload FROM profiles WHERE name_key = '${nameKey}'`);
 if (del) {
   console.log("Deleting them (profile, goals, picks and hiscores entry):");
-  for (const t of ["hiscore_tasks", "hiscores"]) run(`DELETE FROM ${t} WHERE id IN (SELECT id FROM profiles WHERE name_key = '${nameKey}')`);
+  for (const t of ["hiscore_tasks", "hiscore_alltime", "hiscores"]) run(`DELETE FROM ${t} WHERE id IN (SELECT id FROM profiles WHERE name_key = '${nameKey}')`);
   run(`DELETE FROM profiles WHERE name_key = '${nameKey}'`);
 } else {
   console.log("Taking them off the public lookup and the hiscores (private links keep working):");

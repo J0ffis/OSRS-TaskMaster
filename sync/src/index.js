@@ -16,7 +16,7 @@
 //                                                               every old link stops working (*)
 //   GET    /v1/profile/:id                                      profile + goals (anyone with the id)
 //   GET    /v1/public/:name                                     same, for profiles marked public (*)
-//   GET    /v1/hiscores           ?by=pts|tasks&page=1          the opt-in hiscores: names, points, tasks (*)
+//   GET    /v1/hiscores           ?by=pts|tasks|alltime&page=1  the opt-in hiscores: names, points, tasks (*)
 //   GET    /v1/admin/stats        Authorization: Bearer <ADMIN_TOKEN>  the owner's small, anonymous counts
 //                                                               (no names, ids or profiles; 404 until the
 //                                                               ADMIN_TOKEN secret is set)
@@ -39,6 +39,7 @@
 // CPU than the free Workers plan allows per request. The owner's browser saves its picks, and
 // the plugin shows them.
 
+import { allTime } from "./alltime.js";
 import { cleanTaskPoints, finishedTasks, listedTasks } from "./tasks.js";
 
 const MAX_PROFILE_BYTES = 1_500_000;
@@ -198,7 +199,7 @@ async function upload(request, env) {
   ).bind(id, editHash, accountTag, name, nameKey, isPublic ? 1 : 0, profileJson, now, now, now - MIN_UPLOAD_GAP_MS).run();
   if ((written.meta?.changes ?? 0) === 0) return tooSoon(Math.ceil(MIN_UPLOAD_GAP_MS / 1000));
 
-  const hiscore = await saveHiscore(env, { id, nameKey, joined, listed: joined && !nameTaken, finished });
+  const hiscore = await saveHiscore(env, { id, nameKey, joined, listed: joined && !nameTaken, finished, ever: joined ? allTime(profile) : null });
   return json({ ok: true, id, public: isPublic, note: publicNote, hiscore }, 200);
 }
 
@@ -250,8 +251,8 @@ async function newlyFinished(env, id, profile, uploadedBefore) {
   return [...done].map(([task, pts]) => [task, before.has(task) ? 0 : pts]);
 }
 
-/** Note the finished tasks and the totals; the reply's `hiscore` part (null when not joined). */
-async function saveHiscore(env, { id, nameKey, joined, listed, finished }) {
+/** Note the finished tasks and the totals, and the All-time ones (`ever`); the reply's `hiscore` part (null when not joined). */
+async function saveHiscore(env, { id, nameKey, joined, listed, finished, ever }) {
   if (!joined) {
     // Points already earned are kept for if they join again; Delete my uploaded data removes them.
     await env.DB.prepare("UPDATE hiscores SET joined = 0, listed = 0 WHERE id = ? AND joined = 1").bind(id).run();
@@ -273,6 +274,12 @@ async function saveHiscore(env, { id, nameKey, joined, listed, finished }) {
       `UPDATE hiscores SET (pts, tasks) = (SELECT COALESCE(SUM(pts), 0), COUNT(*) FROM hiscore_tasks WHERE id = ?1 AND pts > 0) WHERE id = ?1`,
     ).bind(id));
   }
+  // The All-time tab: only written when it changed.
+  stmts.push(env.DB.prepare(
+    `INSERT INTO hiscore_alltime (id, pts, tasks) VALUES (?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET pts = excluded.pts, tasks = excluded.tasks
+       WHERE hiscore_alltime.pts != excluded.pts OR hiscore_alltime.tasks != excluded.tasks`,
+  ).bind(id, ever.pts, ever.tasks));
   await env.DB.batch(stmts);
   const me = await env.DB.prepare(
     `SELECT pts, tasks, (SELECT COUNT(*) + 1 FROM hiscores o WHERE o.listed = 1 AND o.pts > h.pts) AS rank FROM hiscores h WHERE id = ?`,
@@ -286,15 +293,18 @@ async function saveHiscore(env, { id, nameKey, joined, listed, finished }) {
 const HISCORE_PAGE = 25;
 /** A page of the hiscores: names and totals only, never a profile id. `public`: the name can be looked up. */
 async function readHiscores(env, params) {
-  const by = params.get("by") === "tasks" ? "tasks" : "pts";
+  const by = ["tasks", "alltime"].includes(params.get("by")) ? params.get("by") : "pts";
+  // h says who is listed; t is where this tab's totals are (h too, except for All-time).
+  const [from, t, sort] = by === "alltime" ? ["hiscore_alltime t JOIN hiscores h ON h.id = t.id", "t", "pts"] : ["hiscores h", "h", by];
+  const shown = `h.listed = 1 AND ${t}.tasks > 0`;
   const page = Math.max(1, Math.min(1_000, Math.floor(Number(params.get("page"))) || 1));
   const [rows, count] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT RANK() OVER (ORDER BY h.${by} DESC) AS rank, p.name, h.pts, h.tasks, p.public
-       FROM hiscores h JOIN profiles p ON p.id = h.id WHERE h.listed = 1 AND h.tasks > 0
-       ORDER BY h.${by} DESC, h.pts DESC, h.tasks DESC, h.name_key LIMIT ? OFFSET ?`,
+      `SELECT RANK() OVER (ORDER BY ${t}.${sort} DESC) AS rank, p.name, ${t}.pts, ${t}.tasks, p.public
+       FROM ${from} JOIN profiles p ON p.id = h.id WHERE ${shown}
+       ORDER BY ${t}.${sort} DESC, ${t}.pts DESC, ${t}.tasks DESC, h.name_key LIMIT ? OFFSET ?`,
     ).bind(HISCORE_PAGE, (page - 1) * HISCORE_PAGE),
-    env.DB.prepare("SELECT COUNT(*) AS n FROM hiscores WHERE listed = 1 AND tasks > 0"),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM ${from} WHERE ${shown}`),
   ]);
   const total = count.results[0].n;
   return json({
@@ -309,7 +319,7 @@ function tooSoon(wait) {
 
 async function remove(request, env) {
   const { id } = await deriveIds(bearer(request));
-  const [r] = await env.DB.batch(["profiles", "hiscores", "hiscore_tasks"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE id = ?`).bind(id)));
+  const [r] = await env.DB.batch(["profiles", "hiscores", "hiscore_tasks", "hiscore_alltime"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE id = ?`).bind(id)));
   return json({ ok: true, deleted: (r.meta?.changes ?? 0) > 0 }, 200);
 }
 
@@ -336,6 +346,7 @@ async function rotate(request, env) {
     env.DB.prepare("UPDATE profiles SET id = ?, edit_hash = ? WHERE id = ?").bind(to.id, to.editHash, from.id),
     env.DB.prepare("UPDATE hiscores SET id = ? WHERE id = ?").bind(to.id, from.id),
     env.DB.prepare("UPDATE hiscore_tasks SET id = ? WHERE id = ?").bind(to.id, from.id),
+    env.DB.prepare("UPDATE hiscore_alltime SET id = ? WHERE id = ?").bind(to.id, from.id),
   ]);
   return json({ ok: true, id: to.id }, 200);
 }

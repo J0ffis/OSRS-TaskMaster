@@ -22,6 +22,8 @@ async function api(method, path, { key, body, headers = {} } = {}) {
   const h = { ...headers };
   if (key) h.Authorization = `Bearer ${key}`;
   if (body !== undefined) h["Content-Type"] = "application/json";
+  // The hiscores take 20 reads a minute per address, and the tests here need more: each is its own visitor.
+  if (path.startsWith("/v1/hiscores")) h["CF-Connecting-IP"] = `10.${[8, 8, 8].map(() => Math.floor(Math.random() * 256)).join(".")}`;
   const r = await fetch(BASE + path, { method, headers: h, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
   const text = await r.text();
   let data = null; try { data = JSON.parse(text); } catch { /* not JSON */ }
@@ -590,6 +592,63 @@ test("hiscores: tasks finished after joining count once, old progress never, and
   assert.equal(await find(), undefined, "Delete my uploaded data removes the entry");
 });
 
+test("hiscores: All-time counts what was done before joining, from the first upload, apart from the other totals", scratch, async () => {
+  let key = newKey();
+  const name = uniq();
+  const put = async (done, hiscore, extra = {}) => {
+    const r = await api("PUT", "/v1/profile", { key, body: { profile: profile(name, { ...quests(...done), ...extra }), hiscore, account: "acct-" + name } });
+    assert.equal(r.status, 200);
+    backdate((await ids(key)).id);
+    return r.data.hiscore;
+  };
+  const find = async (by) => (await api("GET", `/v1/hiscores?by=${by}`)).data.players.find((p) => p.name === name);
+  const ever = async () => { const p = await find("alltime"); return p && [p.pts, p.tasks]; };
+
+  // The very first upload, already joined. A made-up quest is worth 25.
+  assert.deepEqual(await put(["A", "B"], true, { diaries: { Desert: { elite: true } } }), { listed: true, pts: 0, tasks: 0, rank: null, note: null }, "the panel's points stay as they were");
+  assert.deepEqual({ ...(await find("alltime")), rank: 0 }, { rank: 0, name, pts: 170, tasks: 3, public: false });
+  assert.equal(await find("pts"), undefined, "nothing finished with TaskMaster");
+  assert.equal(await find("tasks"), undefined);
+
+  await put(["A", "B", "C"], true, { quests: "odd", diaries: null, collectionLog: { obtained: 300 } });
+  assert.deepEqual(await ever(), [75, 2], "worked out again each time; an odd section counts as 0");
+
+  const key2 = newKey();
+  assert.equal((await api("POST", "/v1/profile/rotate", { key, body: { newKey: key2 } })).status, 200);
+  key = key2;
+  assert.deepEqual(await ever(), [75, 2], "Reset my links keeps it");
+
+  await put(["A", "B", "C"], false);
+  assert.equal(await ever(), undefined, "leaving takes the name off");
+  await put(["A", "B", "C"], true);
+  assert.deepEqual(await ever(), [75, 3], "up to date on joining again");
+
+  // Hidden by hand: off this tab too. Deleting removes the row, not only the listing.
+  const count = () => {
+    const r = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "..", "node_modules", "wrangler", "bin", "wrangler.js"), "d1", "execute", "taskmaster", "--local", "--json",
+      "--persist-to", process.env.SYNC_STATE, "--command", "SELECT COUNT(*) AS n FROM hiscore_alltime WHERE id NOT IN (SELECT id FROM profiles)"], { cwd: join(dirname(fileURLToPath(import.meta.url)), ".."), encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout)[0].results[0].n;
+  };
+  const removePublic = (...args) => assert.equal(spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "remove-public.mjs"), name, "--local", "--persist-to", process.env.SYNC_STATE, ...args]).status, 0);
+  removePublic();
+  assert.equal(await ever(), undefined);
+  removePublic("--delete");
+  assert.equal(count(), 0, "removing by hand leaves no row behind");
+  key = newKey();
+  await put(["A"], true);
+  assert.deepEqual(await ever(), [25, 1]);
+  assert.equal((await api("DELETE", "/v1/profile", { key })).status, 200);
+  assert.equal(await ever(), undefined);
+  assert.equal(count(), 0, "nor does Delete my uploaded data");
+
+  // A league account never joins, whatever it has done.
+  const league = profile(uniq(), quests("A"));
+  league.player.league = { name: "L", xpMultiplier: 5 };
+  await api("PUT", "/v1/profile", { key: newKey(), body: { profile: league, hiscore: true, account: "x" } });
+  assert.ok(!(await api("GET", "/v1/hiscores?by=alltime")).data.players.some((p) => p.name === league.player.name));
+});
+
 test("hiscores: one account per name, shared with public profiles; leagues never join", async () => {
   const name = uniq();
   const up = (key, extra, prof = profile(name)) => api("PUT", "/v1/profile", { key, body: { profile: prof, ...extra } });
@@ -628,6 +687,9 @@ test("sample hiscores: made-up players fill three pages, and clearing removes on
   const all = [...first.players, ...(await page("pts", 2)).players, ...(await page("pts", 3)).players].filter((p) => p.name.startsWith("Sample "));
   assert.deepEqual(all.map((p) => [p.name, p.pts, p.tasks, p.public]).sort(),
     samplePlayers().filter((p) => p.tasks).map((p) => [p.name, p.pts, p.tasks, p.open]).sort(), "totals add up from the tasks");
+  const ever = [];
+  for (let n = 1; n <= 4; n++) ever.push(...(await page("alltime", n)).players.filter((p) => p.name.startsWith("Sample ")));
+  assert.deepEqual(ever.map((p) => [p.name, p.pts, p.tasks]).sort(), samplePlayers().map((p) => [p.name, p.ever.pts, p.ever.tasks]).sort(), "all 60 on All-time");
   // By id: name lookups are rate limited, and the last test counts them.
   const linked = samplePlayers().find((p) => p.open);
   const opened = (await api("GET", `/v1/profile/${linked.id}`)).data;
@@ -636,6 +698,7 @@ test("sample hiscores: made-up players fill three pages, and clearing removes on
 
   run("--clear");
   const after = await page("pts", 1);
+  assert.ok(!(await page("alltime", 1)).players.some((p) => p.name.startsWith("Sample ")));
   assert.equal(after.total, before);
   assert.deepEqual(after.players.find((p) => p.name === name), { rank: 1, name, pts: mine.pts, tasks: 1, public: false });
   assert.equal((await api("GET", `/v1/profile/${linked.id}`)).status, 404);

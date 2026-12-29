@@ -5,6 +5,13 @@ import { HISCORES_URL, LOCAL, REPORT_URL, SYNC_API, WEBSITE_URL } from "./config
 const $ = (id) => document.getElementById(id);
 let by = "pts", page = 1, asked = 0;
 
+const WITH_TASKMASTER = "Points for tasks TaskMaster suggested, or you set as goals, and you then finished in game.";
+const ABOUT = {
+  pts: WITH_TASKMASTER,
+  tasks: WITH_TASKMASTER,
+  alltime: "Points for every quest, achievement diary tier, combat achievement and collection log rank a player has done, whenever that was, not just with TaskMaster.",
+};
+
 function row(p) {
   const tr = document.createElement("tr");
   const cell = (text) => { const td = document.createElement("td"); td.textContent = text; tr.append(td); return td; };
@@ -46,6 +53,7 @@ for (const b of document.querySelectorAll("[data-by]")) {
   b.addEventListener("click", () => {
     by = b.dataset.by;
     page = 1;
+    $("about").textContent = ABOUT[by];
     for (const x of document.querySelectorAll("[data-by]")) x.setAttribute("aria-checked", String(x === b));
     show();
   });
