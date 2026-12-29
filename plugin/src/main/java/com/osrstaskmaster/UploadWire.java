@@ -31,13 +31,27 @@ final class UploadWire
 
 	static int retryAfterSeconds(String header)
 	{
+		return seconds(header, 1, 120, 30);
+	}
+
+	/** `reason` in a 429 reply: too many new players uploaded from this network in the last hour. */
+	static final String NEW_PROFILES = "new-profiles";
+
+	/** The wait for that one: up to an hour, which is as long as the server ever asks. Ten minutes when missing or odd. */
+	static int newProfileWaitSeconds(String header)
+	{
+		return seconds(header, 60, 3600, 600);
+	}
+
+	private static int seconds(String header, int min, int max, int otherwise)
+	{
 		try
 		{
-			return Math.max(1, Math.min(120, Integer.parseInt(header == null ? "" : header.trim())));
+			return Math.max(min, Math.min(max, Integer.parseInt(header == null ? "" : header.trim())));
 		}
 		catch (NumberFormatException e)
 		{
-			return 30;
+			return otherwise;
 		}
 	}
 }

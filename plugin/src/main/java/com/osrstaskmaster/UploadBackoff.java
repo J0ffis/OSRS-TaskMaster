@@ -47,6 +47,13 @@ final class UploadBackoff
 		return wait;
 	}
 
+	/** The server said exactly how long to stay away (nothing is wrong with it): wait that long, however long it is. */
+	void waitFor(long now, long waitMs)
+	{
+		failures = Math.max(1, failures);
+		blockedUntil = now + waitMs;
+	}
+
 	/** A request got through. Returns whether the service had been failing before this. */
 	boolean succeeded()
 	{

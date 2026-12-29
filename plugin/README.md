@@ -94,7 +94,13 @@ browser, with your goals.
   and a secret per-account upload key the plugin makes. If you switch on **Show my profile
   publicly** or **Join the hiscores**, it also sends a one-way tag made from your RuneLite account hash, so the server can
   tell whether a name is yours; the account hash itself never leaves RuneLite, and nothing like
-  it is sent otherwise. Your IP address is visible to the server, which doesn't log it.
+  it is sent otherwise. Your IP address is visible to the server, which doesn't log or store it.
+  The first time an account uploads, the server keeps a scrambled code made from the address for up to
+  about two hours, to stop someone flooding it with made-up players: at most 5 new players an hour can
+  come from one internet connection. If yours has to wait, the panel says so and it uploads by itself.
+- **How long it's kept:** if nothing is uploaded for **3 months**, your profile, goals and suggestions are
+  deleted from the server. If you joined the hiscores, your name, points and tasks stay there, without
+  a link to a profile, and you carry on from them if you upload again.
 - **Supply counts (optional, off by default).** With **Include certain bank data within uploads** on (it needs Automatic upload) the plugin reads your bank when you open it and keeps only how many of a fixed list of named supply items you hold (food, potions, ammo, herbs, ores, bars, gems, planks, logs, potion secondaries and a few quest items; the list is `SupplyItems.java`, made from the website's `SUPPLY_ITEMS`). No other item, no totals, no value, and nothing from your inventory or equipment. The counts feed the website's supply goals, are shown only to you (never on a public profile or share link) and say "as of last bank visit". Switching either option off deletes them here and, if Automatic upload is on, from the server. Without it, supply goals on the website are ticked off by hand.
 - Your profile is **private** by default: only people with your link can see it.
   **Copy share link** (here or on the website) gives friends a view-only link: they see your

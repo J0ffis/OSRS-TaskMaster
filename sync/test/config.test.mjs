@@ -42,3 +42,11 @@ test("config: the deployed service allows the website, the hiscores page and the
 test("config: the deployed service keeps no request logs (profile ids are in the addresses)", () => {
   assert.match(read("wrangler.toml"), /^.observability.[^e]*enabled = false/m);
 });
+
+test("config: the clean-up runs every hour, and each limiter counts apart", () => {
+  const toml = read("wrangler.toml");
+  assert.match(toml, /^crons = \["17 \* \* \* \*"\]/m);
+  const ids = [...toml.matchAll(/^namespace_id = "(\d+)"/gm)].map((m) => m[1]);
+  assert.equal(ids.length, 3);
+  assert.equal(new Set(ids).size, 3);
+});

@@ -6,7 +6,10 @@
 //   edit token  = base64url(SHA-256("tm-edit:" + key))[0..32]  -> lets the website save goals
 // The server stores only SHA-256 hashes of the edit token and of an account tag (the plugin sends a
 // one-way tag, never the RuneLite account hash itself, and only for a public profile).
-// It never stores the upload key, and it doesn't log IP addresses.
+// It never stores the upload key, and it doesn't log or store IP addresses (src/limits.js).
+//
+// A profile nobody uploads to for three months is deleted by the hourly clean-up (src/cleanup.js); its
+// hiscores record stays.
 //
 //   PUT    /v1/profile            Authorization: Bearer <key>   upload { profile, public, hiscore, account }
 //                                                               (429 + Retry-After within 30 s of the last)
@@ -24,7 +27,7 @@
 //   GET    /v1/admin/stats        Authorization: Bearer <ADMIN_TOKEN>  the owner's small, anonymous counts
 //                                                               (no names, ids or profiles; 404 until the
 //                                                               ADMIN_TOKEN secret is set)
-//   (*) rate limited per IP address (see tooMany): 429 + Retry-After when over
+//   (*) rate limited more tightly per network (see tooMany): 429 + Retry-After when over
 //   PUT    /v1/goals/:id          X-Edit-Token: <token>          replace the goals list ({ goals, known }
 //                                                               keeps goals added elsewhere meanwhile)
 //   POST   /v1/goals/:id          X-Edit-Token: <token>          { pick }: add the goal that saved pick
@@ -47,9 +50,13 @@
 
 import { allTime, finishedEver } from "./alltime.js";
 import { HAS_BANK, MAY_HOLD_BANK, goalsWithoutBank, picksWithoutBank } from "./bank.js";
+import { cleanUp } from "./cleanup.js";
+import { callerOf, countNewProfile } from "./limits.js";
 import { cleanTaskPoints, finishedTasks, listedTasks } from "./tasks.js";
 
-const MAX_PROFILE_BYTES = 1_500_000;
+// About twice the largest a real one gets: 297 KB on 2026-12-29, with every quest, combat task, log slot,
+// kill count, timed pace and supply filled in (real full accounts are around 250 KB).
+const MAX_PROFILE_BYTES = 600_000;
 const MAX_GOALS_BYTES = 64_000;
 const MAX_PICKS_BYTES = 200_000; // 80 picks, each with the goal it would make, plus a route
 const MAX_ROUTE_STEPS = 30;
@@ -65,6 +72,9 @@ const KEY_RE = /^[A-Za-z0-9_-]{32,128}$/;
 const ID_RE = /^[A-Za-z0-9_-]{22}$/;
 
 export default {
+  async scheduled(event, env) {
+    await cleanUp(env, Date.now());
+  },
   async fetch(request, env) {
     const cors = corsHeaders(request, env);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
@@ -100,8 +110,12 @@ async function route(request, env) {
     : path === "/v1/hiscores" && m === "GET" ? "hiscores"
     : path === "/v1/admin/stats" && m === "GET" ? "admin" : null;
   if (limited && await tooMany(request, env, limited)) {
-    return json({ error: "Too many requests from here. Try again in a minute." }, 429, { "Retry-After": "60" });
+    return tooManyReply();
   }
+  // What the website and the plugin do all the time gets a far higher limit: a page asks for its
+  // profile every 10 minutes and the plugin for its picks every 5, so only a script gets near it.
+  if (/^\/v1\/(profile|goals|picks|hiscores)\/[^/]+$/.test(path) && path !== "/v1/profile/rotate"
+    && await tooMany(request, env, m === "GET" ? "read" : "write", env.PAGE_LIMITS)) return tooManyReply();
 
   if (path === "/v1/profile" && m === "PUT") {
     // Before the body is read or the database touched: a script making up upload keys costs
@@ -130,21 +144,23 @@ async function route(request, env) {
 /**
  * Rate limits for what anyone can call without a token: the public name lookup (which could
  * otherwise list every public player), and deletes and link resets (refused without the right
- * key, but each still costs database reads). Counted per kind and per IP address by Cloudflare's
- * rate limiting binding (LIMITS in wrangler.toml). The address is only the counter's key inside
- * Cloudflare's limiter: this service doesn't store or log it. Uploads have their own limiter
- * (UPLOAD_LIMITS, 60 a minute) as well as the 30 s gap per key, and every other call needs an id or token nobody can guess. Without the binding (a plan
- * that doesn't offer it) nothing is limited, and a limiter that fails lets the request through.
+ * key, but each still costs database reads). Counted per kind and per network (limits.js) by
+ * Cloudflare's rate limiting binding (LIMITS in wrangler.toml). The address is only the counter's key
+ * inside Cloudflare's limiter: this service doesn't store or log it. Uploads have their own limiter
+ * (UPLOAD_LIMITS, 60 a minute), the 30 s gap per key and a limit on new profiles; calls with an id have
+ * PAGE_LIMITS (120 a minute each for reading and saving). Without the binding (a plan that doesn't
+ * offer it) nothing is limited, and a limiter that fails lets the request through.
  */
 async function tooMany(request, env, kind, limiter = env.LIMITS) {
   if (typeof limiter?.limit !== "function") return false;
-  const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
   try {
-    return !(await limiter.limit({ key: `${kind}:${ip}` })).success;
+    return !(await limiter.limit({ key: `${kind}:${callerOf(request)}` })).success;
   } catch {
     return false;
   }
 }
+
+const tooManyReply = () => json({ error: "Too many requests from here. Try again in a minute." }, 429, { "Retry-After": "60" });
 
 // ---- Handlers -------------------------------------------------------------------------------
 
@@ -195,6 +211,16 @@ async function upload(request, env) {
     return tooSoon(Math.max(1, Math.ceil((MIN_UPLOAD_GAP_MS - (now - existing.updated_at)) / 1000)));
   }
 
+  // Nothing uploaded with this key: a new player, or one whose profile the clean-up deleted. Only the
+  // new ones are counted. `reason` lets the plugin say what is going on instead of "busy".
+  const known = existing || await env.DB.prepare("SELECT 1 FROM hiscores WHERE id = ?").bind(id).first();
+  if (!known) {
+    const wait = await countNewProfile(env, request, sha256Hex, now);
+    if (wait) {
+      return json({ error: "Too many new players have uploaded from your internet connection in the last hour. Yours will go through later.", reason: "new-profiles", retryAfter: wait }, 429, { "Retry-After": String(wait) });
+    }
+  }
+
   // Public names: one account per name. Another account can take a name only once the
   // current holder hasn't uploaded for NAME_HOLD_MS (e.g. after a name change).
   // A league account has its main account's name, which keeps the public name: leagues stay link-only.
@@ -211,10 +237,11 @@ async function upload(request, env) {
     }
   }
   // Before the write below replaces the last profile: which tasks this upload finishes.
-  const { finished, paid } = joined ? await newlyFinished(env, id, profile, !!existing) : {};
+  const { finished, paid } = joined ? await newlyFinished(env, id, profile, !!known) : {};
 
   // The gap is checked again inside the write (the WHERE below), so two uploads that both passed
   // the read above can't both go through: the second changes no row and is refused like the first.
+  const cleaning = withoutOldBank(env, id, existing, now);
   const [written, ...cleaned] = await env.DB.batch([env.DB.prepare(
     `INSERT INTO profiles (id, edit_hash, account_tag, name, name_key, public, profile, goals, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)
@@ -222,35 +249,40 @@ async function upload(request, env) {
        name = excluded.name, name_key = excluded.name_key, public = excluded.public, profile = excluded.profile,
        updated_at = excluded.updated_at
      WHERE profiles.updated_at <= ?`,
-  ).bind(id, editHash, accountTag, name, nameKey, isPublic ? 1 : 0, profileJson, now, now, now - MIN_UPLOAD_GAP_MS), ...withoutOldBank(env, id, existing, now)]);
+  ).bind(id, editHash, accountTag, name, nameKey, isPublic ? 1 : 0, profileJson, now, now, now - MIN_UPLOAD_GAP_MS), ...cleaning.writes,
+  // Back after the clean-up: the profile has the name again.
+  ...(known && !existing ? [env.DB.prepare("DELETE FROM hiscore_names WHERE id = ?").bind(id)] : [])]);
   if ((written.meta?.changes ?? 0) === 0) return tooSoon(Math.ceil(MIN_UPLOAD_GAP_MS / 1000));
 
   const hiscore = await saveHiscore(env, { id, nameKey, joined, listed: joined && !nameTaken, finished, ever: joined ? allTime(finishedEver(profile), [...paid, ...finished]) : null });
   // picksAt: when the website last saved its suggestions, so the plugin asks for them only if that
   // changed (one request fewer per upload).
-  return json({ ok: true, id, public: isPublic, note: publicNote, hiscore, picksAt: cleaned.some((r) => r.meta?.changes > 0) ? now : existing?.picks_at ?? 0 }, 200);
+  const newPicks = cleaning.picks && cleaned[0].meta?.changes > 0;
+  return json({ ok: true, id, public: isPublic, note: publicNote, hiscore, picksAt: newPicks ? now : existing?.picks_at ?? 0 }, 200);
 }
 
 /**
  * The writes that take bank counts out of the stored goals and picks (`stored`: { goals, picks }, null
  * when there is nothing to do). Each only applies if this upload went in and nobody saved a newer list
  * meanwhile; the next upload looks again. New picks get a new time, so the panel and the website see them.
+ * Returns { writes, picks }, `picks` true when the first of them is for the picks.
  */
 function withoutOldBank(env, id, stored, now) {
-  if (!stored?.goals) return [];
+  const writes = [];
+  if (!stored?.goals) return { writes, picks: false };
   const goals = JSON.parse(stored.goals);
-  const out = [];
-  const cleaned = JSON.stringify(goalsWithoutBank(goals));
-  if (cleaned !== stored.goals) {
-    out.push(env.DB.prepare("UPDATE profiles SET goals = ? WHERE id = ? AND updated_at = ? AND goals = ?").bind(cleaned, id, now, stored.goals));
-  }
   if (stored.picks) {
     const picks = JSON.stringify(storedWithoutBank(JSON.parse(stored.picks), goals, true));
     if (picks !== stored.picks) {
-      out.push(env.DB.prepare("UPDATE profiles SET picks = ?, picks_at = ? WHERE id = ? AND updated_at = ? AND picks = ?").bind(picks, now, id, now, stored.picks));
+      writes.push(env.DB.prepare("UPDATE profiles SET picks = ?, picks_at = ? WHERE id = ? AND updated_at = ? AND picks = ?").bind(picks, now, id, now, stored.picks));
     }
   }
-  return out;
+  const picks = writes.length > 0;
+  const cleaned = JSON.stringify(goalsWithoutBank(goals));
+  if (cleaned !== stored.goals) {
+    writes.push(env.DB.prepare("UPDATE profiles SET goals = ? WHERE id = ? AND updated_at = ? AND goals = ?").bind(cleaned, id, now, stored.goals));
+  }
+  return { writes, picks };
 }
 
 /** Picks to store for a player who doesn't share bank counts: nobody's copy has anything to hide. */
@@ -259,12 +291,14 @@ const storedWithoutBank = (picks, goals, bank) => ({ ...picksWithoutBank(picks, 
 /**
  * Whether this profile may show its name (public profile or hiscores). If another account shows
  * it, no. Older profiles of the same account, and names held by one that hasn't uploaded for
- * NAME_HOLD_MS, give it up.
+ * NAME_HOLD_MS, give it up. A holder on the hiscores may have no profile any more (the clean-up); one
+ * with neither a profile nor a kept name has nothing to hold the name with.
  */
 async function claimName(env, { id, nameKey, accountTag, now }) {
   const holders = (await env.DB.prepare(
     `SELECT id, account_tag, updated_at FROM profiles WHERE name_key = ?1 AND public = 1 AND id != ?2
-     UNION SELECT p.id, p.account_tag, p.updated_at FROM hiscores h JOIN profiles p ON p.id = h.id
+     UNION SELECT h.id, COALESCE(p.account_tag, n.account_tag), COALESCE(p.updated_at, n.updated_at, 0)
+       FROM hiscores h LEFT JOIN profiles p ON p.id = h.id LEFT JOIN hiscore_names n ON n.id = h.id
        WHERE h.name_key = ?1 AND h.listed = 1 AND h.id != ?2`,
   ).bind(nameKey, id).all()).results ?? [];
   const keeps = (h) => !(accountTag && h.account_tag === accountTag) && now - h.updated_at <= NAME_HOLD_MS;
@@ -273,6 +307,7 @@ async function claimName(env, { id, nameKey, accountTag, now }) {
     await env.DB.batch(holders.flatMap((h) => [
       env.DB.prepare("UPDATE profiles SET public = 0 WHERE id = ?").bind(h.id),
       env.DB.prepare("UPDATE hiscores SET listed = 0 WHERE id = ?").bind(h.id),
+      env.DB.prepare("DELETE FROM hiscore_names WHERE id = ?").bind(h.id),
     ]));
   }
   return true;
@@ -286,9 +321,11 @@ async function claimName(env, { id, nameKey, accountTag, now }) {
  * joined; otherwise it's noted with 0 points, so old progress (or a goal set for something already
  * done) never counts. The last profile is only read when there is something to check against it.
  * `finished`: those tasks; `paid`: the ones noted before, with their points. Both [[task, points]].
+ * `known`: there is a profile or a hiscores record. With only the record (the clean-up deleted the
+ * profile) nothing is newly finished, but what was paid before still counts.
  */
-async function newlyFinished(env, id, profile, uploadedBefore) {
-  if (!uploadedBefore) return { finished: [], paid: [] };
+async function newlyFinished(env, id, profile, known) {
+  if (!known) return { finished: [], paid: [] };
   const [saved, noted, row] = await env.DB.batch([
     env.DB.prepare("SELECT picks, goals FROM profiles WHERE id = ?").bind(id),
     env.DB.prepare("SELECT task, pts FROM hiscore_tasks WHERE id = ?").bind(id),
@@ -393,7 +430,7 @@ async function badgeRank(env, row, owner) {
 const HISCORE_PAGE = 25;
 /**
  * A page of the hiscores: names and totals only, never a profile id. `public`: the name can be
- * looked up. With `player` it is the page that player is on, found now because a rank seen earlier
+ * looked up; someone whose profile the clean-up deleted is listed without a link. With `player` it is the page that player is on, found now because a rank seen earlier
  * may be out of date and tied players share one. `player` in the reply is their name as listed, or
  * null when they aren't on this list, which is all it says about anyone who isn't (and it's page 1).
  */
@@ -402,20 +439,22 @@ async function readHiscores(env, params) {
   // h says who is listed; t is where this tab's totals are (h too, except for All-time).
   const [from, t, sort] = by === "alltime" ? ["hiscore_alltime t JOIN hiscores h ON h.id = t.id", "t", "pts"] : ["hiscores h", "h", by];
   const shown = `h.listed = 1 AND ${t}.tasks > 0`;
+  const names = "LEFT JOIN profiles p ON p.id = h.id LEFT JOIN hiscore_names n ON n.id = h.id";
+  const shownName = "COALESCE(p.name, n.name, h.name_key) AS name";
   let page = Math.max(1, Math.min(1_000, Math.floor(Number(params.get("page"))) || 1));
   const wanted = params.get("player");
   let player = null;
   if (wanted !== null) {
     const me = NAME_RE.test(wanted) ? await env.DB.prepare(
-      `SELECT p.name, h.name_key, ${t}.pts, ${t}.tasks FROM ${from} JOIN profiles p ON p.id = h.id WHERE h.name_key = ? AND ${shown}`,
+      `SELECT ${shownName}, h.name_key, ${t}.pts, ${t}.tasks FROM ${from} ${names} WHERE h.name_key = ? AND ${shown}`,
     ).bind(normName(wanted)).first() : null;
     player = me?.name ?? null;
     page = me ? Math.floor((await rowsAbove(env, { from, t, sort, shown }, me)) / HISCORE_PAGE) + 1 : 1;
   }
   const [rows, count] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT RANK() OVER (ORDER BY ${t}.${sort} DESC) AS rank, p.name, ${t}.pts, ${t}.tasks, p.public
-       FROM ${from} JOIN profiles p ON p.id = h.id WHERE ${shown}
+      `SELECT RANK() OVER (ORDER BY ${t}.${sort} DESC) AS rank, ${shownName}, ${t}.pts, ${t}.tasks, p.public
+       FROM ${from} ${names} WHERE ${shown}
        ORDER BY ${t}.${sort} DESC, ${t}.pts DESC, ${t}.tasks DESC, h.name_key LIMIT ? OFFSET ?`,
     ).bind(HISCORE_PAGE, (page - 1) * HISCORE_PAGE),
     env.DB.prepare(`SELECT COUNT(*) AS n FROM ${from} WHERE ${shown}`),
@@ -443,16 +482,20 @@ function tooSoon(wait) {
   return json({ error: "Uploaded less than 30 seconds ago. Send it again shortly.", retryAfter: wait }, 429, { "Retry-After": String(wait) });
 }
 
+/** Every table with something about a player, under their profile id. */
+const PLAYER_TABLES = ["profiles", "hiscores", "hiscore_tasks", "hiscore_alltime", "hiscore_names"];
+
 async function remove(request, env) {
   const { id } = await deriveIds(bearer(request));
-  const [r] = await env.DB.batch(["profiles", "hiscores", "hiscore_tasks", "hiscore_alltime"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE id = ?`).bind(id)));
-  return json({ ok: true, deleted: (r.meta?.changes ?? 0) > 0 }, 200);
+  const gone = await env.DB.batch(PLAYER_TABLES.map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE id = ?`).bind(id)));
+  return json({ ok: true, deleted: gone.some((r) => (r.meta?.changes ?? 0) > 0) }, 200);
 }
 
 /**
  * Reset links: the plugin makes a new upload key and the profile, goals and picks move to the id
  * and edit token derived from it. Every old link (owner's and shared) stops working, which is how
- * a leaked owner link is revoked. Only the holder of the current key can do this.
+ * a leaked owner link is revoked. Only the holder of the current key can do this. A hiscores record
+ * whose profile the clean-up deleted moves the same way, or a returning player would lose it.
  */
 async function rotate(request, env) {
   const oldKey = bearer(request);
@@ -464,15 +507,12 @@ async function rotate(request, env) {
   if (newKey === oldKey) throw new HttpError(400, "newKey must differ from the current key");
   const from = await deriveIds(oldKey);
   const to = await deriveIds(newKey);
-  const row = await env.DB.prepare("SELECT id FROM profiles WHERE id = ?").bind(from.id).first();
-  if (!row) throw new HttpError(404, "Nothing uploaded with this key");
-  const taken = await env.DB.prepare("SELECT id FROM profiles WHERE id = ?").bind(to.id).first();
-  if (taken) throw new HttpError(409, "That new key is already in use");
+  const has = async (id) => !!(await env.DB.prepare("SELECT 1 FROM profiles WHERE id = ?1 UNION ALL SELECT 1 FROM hiscores WHERE id = ?1").bind(id).first());
+  if (!(await has(from.id))) throw new HttpError(404, "Nothing uploaded with this key");
+  if (await has(to.id)) throw new HttpError(409, "That new key is already in use");
   await env.DB.batch([
     env.DB.prepare("UPDATE profiles SET id = ?, edit_hash = ? WHERE id = ?").bind(to.id, to.editHash, from.id),
-    env.DB.prepare("UPDATE hiscores SET id = ? WHERE id = ?").bind(to.id, from.id),
-    env.DB.prepare("UPDATE hiscore_tasks SET id = ? WHERE id = ?").bind(to.id, from.id),
-    env.DB.prepare("UPDATE hiscore_alltime SET id = ? WHERE id = ?").bind(to.id, from.id),
+    ...PLAYER_TABLES.filter((t) => t !== "profiles").map((t) => env.DB.prepare(`UPDATE ${t} SET id = ? WHERE id = ?`).bind(to.id, from.id)),
   ]);
   return json({ ok: true, id: to.id }, 200);
 }
@@ -792,7 +832,7 @@ function profileResponse(row, hiscore, owner = false) {
     picksAt: row.picks_at ?? null,
     ...(hiscore ? { hiscore } : {}),
   });
-  // The stored profile is already JSON (up to 1.5 MB): for the owner it goes into the reply as it
+  // The stored profile is already JSON (up to 600 KB): for the owner it goes into the reply as it
   // is, not parsed and written out again, which would cost CPU on every read.
   return jsonText(`${rest.slice(0, -1)},"profile":${owner ? row.profile : forVisitors(row.profile)}}`, 200);
 }

@@ -442,6 +442,31 @@ public class UploadServiceTest
 	}
 
 	@Test
+	public void tooManyNewPlayersOnOneNetworkIsExplainedAndWaitedOut()
+	{
+		Rig r = rig();
+		Reply busy = new Reply(429, "{\"error\":\"Too many new players\",\"reason\":\"new-profiles\",\"retryAfter\":2400}", "2400");
+		int[] sent = {0};
+		r.server.answer = req -> !req.method().equals("PUT") ? NO_PICKS : sent[0]++ == 0 ? busy : OK;
+		r.upload.sync(false);
+		await(() -> r.view.said("Several new players have uploaded from your internet connection"));
+		assertTrue(r.view.last(), r.view.last().contains("will upload on its own in about 40 minutes"));
+		r.clientThread.runAll();
+		assertEquals("no quick retry", 0, r.scheduled.size());
+		assertEquals("the service isn't down, so the chat says nothing", 0, r.alerts.notices.size());
+		long now = System.currentTimeMillis();
+		assertTrue("the whole wait, past the usual two minutes and half hour", r.upload.backoff.blocked(now + 39 * 60_000L));
+		assertFalse(r.upload.backoff.blocked(now + 42 * 60_000L));
+		r.upload.tick();
+		assertEquals(1, puts(r));
+		r.upload.backoff.succeeded(); // the wait is over
+		r.minMinutes[0] = 0;
+		r.upload.tick();
+		await(() -> r.view.said("Uploaded at"));
+		assertEquals(2, puts(r));
+	}
+
+	@Test
 	public void theWaitGrowsWithEachFailureAndIsClearedByASuccess()
 	{
 		UploadBackoff b = new UploadBackoff();

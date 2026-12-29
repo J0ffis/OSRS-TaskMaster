@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS profiles (
 );
 
 CREATE INDEX IF NOT EXISTS profiles_public_name ON profiles (name_key) WHERE public = 1;
+-- For the clean-up of profiles nobody has uploaded to for three months (src/cleanup.js).
+CREATE INDEX IF NOT EXISTS profiles_updated ON profiles (updated_at);
 
 -- The opt-in hiscores: one row per profile that has ever joined.
 -- joined : the player has the "Join the hiscores" setting on (points are only counted while they do)
@@ -57,3 +59,21 @@ CREATE TABLE IF NOT EXISTS hiscore_alltime (
 );
 
 CREATE INDEX IF NOT EXISTS hiscore_alltime_pts ON hiscore_alltime (pts);
+
+-- What the hiscores need from a profile that the three-month clean-up deleted (src/cleanup.js), so the
+-- player stays listed: the name as they write it, and what the public-name rule looks at. Only for
+-- listed players without a profile: everyone else's name comes from their profile.
+CREATE TABLE IF NOT EXISTS hiscore_names (
+  id          TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  account_tag TEXT,
+  updated_at  INTEGER NOT NULL
+);
+
+-- How many new profiles each network made this hour (src/limits.js). net is a hash that changes every
+-- hour, never an address; rows are deleted when their hour is over.
+CREATE TABLE IF NOT EXISTS new_profiles (
+  net  TEXT PRIMARY KEY,
+  n    INTEGER NOT NULL,
+  ends INTEGER NOT NULL
+);

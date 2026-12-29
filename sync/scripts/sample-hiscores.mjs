@@ -80,7 +80,7 @@ const q = (s) => `'${String(s).replaceAll("'", "''")}'`;
 const MINE = `LIKE '${PREFIX}%'`;
 
 export function clearSql() {
-  return ["hiscore_tasks", "hiscore_alltime", "hiscores", "profiles"].map((t) => `DELETE FROM ${t} WHERE id ${MINE};`).join("\n");
+  return ["hiscore_tasks", "hiscore_alltime", "hiscore_names", "hiscores", "profiles"].map((t) => `DELETE FROM ${t} WHERE id ${MINE};`).join("\n");
 }
 
 export function fillSql(now = Date.now()) {

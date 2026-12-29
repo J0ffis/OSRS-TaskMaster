@@ -415,6 +415,29 @@ class UploadService
 		});
 	}
 
+	/**
+	 * Too many new players uploaded from this network lately, so this first upload has to wait. The
+	 * service is fine, so nothing is said in the game chat: the panel has the reason. Any thread.
+	 */
+	private void tooManyNewPlayers(int seconds)
+	{
+		clientThread.invokeLater(() ->
+		{
+			dirty = true;
+			important = true;
+			// A little spread, so a household's uploads don't all come back in the same second.
+			backoff.waitFor(clock.getAsLong(), seconds * 1000L + (long) (Math.random() * 60_000));
+			if (settingsSent)
+			{
+				settingsSent = false;
+				settingsDue = true;
+			}
+		});
+		int minutes = (seconds + 59) / 60;
+		panel.setStatus("Several new players have uploaded from your internet connection in the last hour, so yours has to wait. "
+			+ "Your profile is saved on this PC and will upload on its own in about " + minutes + (minutes == 1 ? " minute." : " minutes."), false);
+	}
+
 	/** The service answered: the backoff is over, and a player who was told about the queue hears it went through. Any thread. */
 	private void serviceOk()
 	{
@@ -549,6 +572,11 @@ class UploadService
 					if (r.code() == 429)
 					{
 						String header = r.header("Retry-After");
+						if (r.body() != null && UploadWire.NEW_PROFILES.equals(api.parse(r.body().string()).get("reason")))
+						{
+							tooManyNewPlayers(UploadWire.newProfileWaitSeconds(header));
+							return;
+						}
 						int wait = UploadWire.retryAfterSeconds(header);
 						// The service's own "too soon" (uploads 30 s apart) says to come back within the
 						// half minute: this one goes then. Anything else (Cloudflare's own limit, a daily

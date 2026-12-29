@@ -22,8 +22,9 @@ async function api(method, path, { key, body, headers = {} } = {}) {
   const h = { ...headers };
   if (key) h.Authorization = `Bearer ${key}`;
   if (body !== undefined) h["Content-Type"] = "application/json";
-  // The hiscores take 20 reads a minute per address, and the tests here need more: each is its own visitor.
-  if (path.startsWith("/v1/hiscores")) h["CF-Connecting-IP"] = `10.${[8, 8, 8].map(() => Math.floor(Math.random() * 256)).join(".")}`;
+  // Everything is limited per address (new profiles to 5 an hour), and the tests need more: each call
+  // is its own visitor, unless the test says who is calling.
+  h["CF-Connecting-IP"] ??= `10.${[8, 8, 8].map(() => Math.floor(Math.random() * 256)).join(".")}`;
   const r = await fetch(BASE + path, { method, headers: h, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
   const text = await r.text();
   let data = null; try { data = JSON.parse(text); } catch { /* not JSON */ }
@@ -229,7 +230,7 @@ test("bad uploads are refused", async () => {
   assert.equal((await api("PUT", "/v1/profile", { key: newKey(), body: "not json" })).status, 400);
   assert.equal((await api("PUT", "/v1/profile", { key: newKey(), body: { profile: { player: {} } } })).status, 400, "not a profile");
   assert.equal((await api("PUT", "/v1/profile", { key: newKey(), body: { profile: profile("x", { wealth: { total: 1 } }) } })).status, 400, "wealth");
-  const big = profile("x", { pad: "a".repeat(1_600_000) });
+  const big = profile("x", { pad: "a".repeat(600_000) });
   assert.equal((await api("PUT", "/v1/profile", { key: newKey(), body: { profile: big } })).status, 413, "too large");
 });
 
@@ -847,21 +848,22 @@ test("admin stats: needs the admin token, and returns counts only", async () => 
 });
 
 // Last on purpose: it uses up this PC's name lookups for a minute. (Running `npm test` again
-// against the same `npm run dev` within that minute fails the lookup tests; `npm run test:local`
+// against the same `npm run dev` used to fail the lookup tests within that minute; `npm run test:local`
 // starts a new service each time.)
 test("rate limit: name lookups past 20 a minute get 429 with Retry-After; calls with an id don't count", async () => {
   let r;
-  for (let i = 0; i < 25 && r?.status !== 429; i++) r = await api("GET", `/v1/public/${uniq()}`);
+  const headers = { "CF-Connecting-IP": "192.0.2.20" };
+  for (let i = 0; i < 25 && r?.status !== 429; i++) r = await api("GET", `/v1/public/${uniq()}`, { headers });
   assert.equal(r.status, 429, "refused within 21 lookups");
   assert.equal(r.headers.get("Retry-After"), "60");
   assert.match(r.data.error, /Try again in a minute/);
-  assert.equal((await api("GET", "/v1/profile/AAAAAAAAAAAAAAAAAAAAAA")).status, 404, "reading by id isn't limited");
+  assert.equal((await api("GET", "/v1/profile/AAAAAAAAAAAAAAAAAAAAAA", { headers })).status, 404, "reading by id has its own, higher limit");
 });
 
 test("rate limit: uploads past 60 a minute from one address get 429 with Retry-After, before any key is checked", async () => {
-  // Earlier tests have already used part of this minute's allowance, so it runs out within 61 more.
   let r;
-  for (let i = 0; i < 61 && r?.status !== 429; i++) r = await api("PUT", "/v1/profile", { body: { profile: profile("x") } });
+  const headers = { "CF-Connecting-IP": "192.0.2.21" };
+  for (let i = 0; i < 65 && r?.status !== 429; i++) r = await api("PUT", "/v1/profile", { headers, body: { profile: profile("x") } });
   assert.equal(r.status, 429, "refused within 61 uploads");
   assert.equal(r.headers.get("Retry-After"), "60");
   assert.match(r.data.error, /Too many uploads/);
