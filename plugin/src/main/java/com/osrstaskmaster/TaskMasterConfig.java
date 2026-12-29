@@ -154,11 +154,12 @@ public interface TaskMasterConfig extends Config
 	@ConfigItem(
 		keyName = "autoUpload",
 		name = "Automatic upload",
-		description = "Uploads your levels, quests, diaries, combat<br>"
-			+ "tasks, collection log, kill counts, Slayer tasks,<br>"
-			+ "kill pace, league details and league trophies to<br>"
-			+ "the TaskMaster server so the website stays up to<br>"
-			+ "date. Never your gear. Bank only if you enable the<br>"
+		description = "Uploads your character name, account type, levels,<br>"
+			+ "quests, diaries, combat tasks, collection log,<br>"
+			+ "kill counts, Slayer tasks, kill pace, league<br>"
+			+ "details and league trophies to the TaskMaster<br>"
+			+ "server so the website stays up to date.<br>"
+			+ "Never your gear. Bank only if you enable the<br>"
 			+ "option below. Off by default. Turning it off takes<br>"
 			+ "your public page down and deletes bank counts;<br>"
 			+ "private links and your hiscores entry stay. The<br>"

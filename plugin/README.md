@@ -82,7 +82,9 @@ browser, with your goals.
 - **Hiscores (optional, off by default).** Switch on **Join the hiscores** in the
   plugin settings to get points for each suggestion or goal you finish, and to show your name,
   points and number of tasks done on the website's [hiscores](https://hiscores.taskmasterhq.app/). Each row in the panel
-  says what it's worth. Only tasks finished after you join count, each once. The rest of your
+  says what it's worth. The **Points** and **Tasks done** tabs count only tasks finished after you join,
+  each once. The **All-time** tab also counts the quests, diaries, combat achievements and collection
+  log ranks you had finished before joining, at the same points. The rest of your
   profile stays as private as it was. Points are
   counted when your progress uploads, so they can take up to about 30 minutes to show, or until
   you log out. The panel shows your points, tasks and rank. It needs Automatic
