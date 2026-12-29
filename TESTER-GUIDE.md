@@ -154,7 +154,8 @@ again with none, delete that folder, or start with `Local-TaskMaster Testing.bat
    diaries, combat achievements and collection log ranks you'd done before you joined. What you finish
    with TaskMaster is added to it, so it's never lower than **Points**.
 5. On the website, open **★ Showcase** under your name, choose **Hiscores**, and pick All-time, Points
-   or Tasks done. A badge with your rank shows beside your other favourites, and visitors see it too.
+   or Tasks done. A badge with your rank shows beside your other favourites, and visitors see it too:
+   clicking it takes them to your row on the hiscores. For you, clicking it changes the badge.
    Points and Tasks done are there once you've finished something with TaskMaster.
 6. Switch it off again: your name comes off all three tabs, and the badge goes with it.
 

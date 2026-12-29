@@ -341,13 +341,27 @@ async function badgeRank(env, row, owner) {
 }
 
 const HISCORE_PAGE = 25;
-/** A page of the hiscores: names and totals only, never a profile id. `public`: the name can be looked up. */
+/**
+ * A page of the hiscores: names and totals only, never a profile id. `public`: the name can be
+ * looked up. With `player` it is the page that player is on, found now because a rank seen earlier
+ * may be out of date and tied players share one. `player` in the reply is their name as listed, or
+ * null when they aren't on this list, which is all it says about anyone who isn't (and it's page 1).
+ */
 async function readHiscores(env, params) {
   const by = ["tasks", "alltime"].includes(params.get("by")) ? params.get("by") : "pts";
   // h says who is listed; t is where this tab's totals are (h too, except for All-time).
   const [from, t, sort] = by === "alltime" ? ["hiscore_alltime t JOIN hiscores h ON h.id = t.id", "t", "pts"] : ["hiscores h", "h", by];
   const shown = `h.listed = 1 AND ${t}.tasks > 0`;
-  const page = Math.max(1, Math.min(1_000, Math.floor(Number(params.get("page"))) || 1));
+  let page = Math.max(1, Math.min(1_000, Math.floor(Number(params.get("page"))) || 1));
+  const wanted = params.get("player");
+  let player = null;
+  if (wanted !== null) {
+    const me = NAME_RE.test(wanted) ? await env.DB.prepare(
+      `SELECT p.name, h.name_key, ${t}.pts, ${t}.tasks FROM ${from} JOIN profiles p ON p.id = h.id WHERE h.name_key = ? AND ${shown}`,
+    ).bind(normName(wanted)).first() : null;
+    player = me?.name ?? null;
+    page = me ? Math.floor((await rowsAbove(env, { from, t, sort, shown }, me)) / HISCORE_PAGE) + 1 : 1;
+  }
   const [rows, count] = await env.DB.batch([
     env.DB.prepare(
       `SELECT RANK() OVER (ORDER BY ${t}.${sort} DESC) AS rank, p.name, ${t}.pts, ${t}.tasks, p.public
@@ -359,8 +373,20 @@ async function readHiscores(env, params) {
   const total = count.results[0].n;
   return json({
     by, page, pages: Math.max(1, Math.ceil(total / HISCORE_PAGE)), total,
+    ...(wanted !== null ? { player } : {}),
     players: rows.results.map((r) => ({ rank: r.rank, name: r.name, pts: r.pts, tasks: r.tasks, public: r.public === 1 })),
   });
+}
+
+/** How many rows the list puts before this one: the same order as readHiscores, ties included. */
+async function rowsAbove(env, { from, t, sort, shown }, me) {
+  const order = `(${t}.${sort}, ${t}.pts, ${t}.tasks)`;
+  const mine = [me[sort], me.pts, me.tasks];
+  const r = await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM ${from} WHERE ${shown} AND ${t}.${sort} >= ?
+     AND (${order} > (?, ?, ?) OR (${order} = (?, ?, ?) AND h.name_key < ?))`,
+  ).bind(me[sort], ...mine, ...mine, me.name_key).first();
+  return r.n;
 }
 
 function tooSoon(wait) {
@@ -414,7 +440,7 @@ async function readById(request, env, id) {
 }
 
 async function readPublic(env, name) {
-  if (!/^[A-Za-z0-9 _-]{1,12}$/.test(name)) throw new HttpError(404, "No public profile with that name");
+  if (!NAME_RE.test(name)) throw new HttpError(404, "No public profile with that name");
   const row = await env.DB.prepare("SELECT id, public, updated_at, profile, goals, picks_at, json_extract(picks, '$.view.showcase.hiscore') AS badge FROM profiles WHERE name_key = ? AND public = 1 ORDER BY updated_at DESC LIMIT 1")
     .bind(normName(name)).first();
   if (!row) throw new HttpError(404, "No public profile with that name");
@@ -787,6 +813,7 @@ export async function deriveIds(key) {
   return { id, editToken, editHash: await sha256Hex(editToken) };
 }
 
+const NAME_RE = /^[A-Za-z0-9 _-]{1,12}$/;
 const normName = (n) => n.trim().toLowerCase().replace(/[\s_-]+/g, " ");
 
 /** A name from the address; a broken %-escape ("%E0%A4%A") is no name at all (404, not a 500). */

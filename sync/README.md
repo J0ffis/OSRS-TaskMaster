@@ -64,7 +64,8 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   The **hiscores badge** in a player's showcase saves only which list it shows (`view.showcase.hiscore`:
   `alltime`, `pts` or `tasks`). The rank and figures are added to the profile's reply (`hiscore`) while
   the player is listed, so they can't be made up in the browser. Finding a rank reads a row for each
-  player above, so a profile comes with that one list only; the owner's picker asks for all three. League accounts can't join. Leaving takes the name off
+  player above, so a profile comes with that one list only; the owner's picker asks for all three.
+  For visitors the badge links to the hiscores page at that player's row (`?by=alltime&player=Name`). League accounts can't join. Leaving takes the name off
   with the next upload and keeps the points; *Delete my uploaded data* removes them. Like profiles,
   **hiscores aren't verified**: someone who writes their own uploads can claim any progress.
 - **Delete my uploaded data** in the plugin deletes the row, switches uploads off and retires
@@ -77,7 +78,7 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
 | `POST /v1/profile/rotate` | plugin (`Authorization: Bearer <old key>`) | `{ newKey }`: move everything to the new key; old links stop working |
 | `GET /v1/profile/:id` | website | profile + goals |
 | `GET /v1/public/:name` | website | the same, for public profiles |
-| `GET /v1/hiscores?by=pts&page=1` | website | the hiscores, 25 a page; `by=tasks` ranks by tasks done, `by=alltime` by all-time points |
+| `GET /v1/hiscores?by=pts&page=1` | website | the hiscores, 25 a page; `by=tasks` ranks by tasks done, `by=alltime` by all-time points. `player=Name` gives the page that player is on (`player` in the reply: their name, or null and page 1 when they aren't on that list) |
 | `GET /v1/hiscores/:id` | website (`X-Edit-Token`) | the owner's own rank on each list, for the showcase's badge picker |
 | `PUT /v1/goals/:id` | website (`X-Edit-Token`) | replace the goals list; with `{ goals, known }`, goals added elsewhere since the page loaded are kept |
 | `POST /v1/goals/:id` | plugin (`X-Edit-Token`) | `{ pick }`: add the goal that saved pick carries (the panel's *Make it a goal*) |

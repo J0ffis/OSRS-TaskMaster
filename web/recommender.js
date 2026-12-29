@@ -1413,6 +1413,9 @@ export function hiscoreBadges(ranks) {
   });
 }
 
+/** The hiscores page on the tab a badge shows, opened at a player's row (web/hiscores.js reads both). */
+export const hiscoreRankUrl = (base, key, name) => `${base}?${new URLSearchParams({ by: key, player: name })}`;
+
 // ---- League trophy badges ------------------------------------------------------------------
 
 /** The trophy tiers a league gives, lowest first (the same names the game's trophies use). */

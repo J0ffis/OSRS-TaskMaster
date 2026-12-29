@@ -4,6 +4,13 @@ import { HISCORES_URL, LOCAL, REPORT_URL, SYNC_API, WEBSITE_URL } from "./config
 
 const $ = (id) => document.getElementById(id);
 let by = "pts", page = 1, asked = 0;
+// A badge on a player's page links here with ?by=<tab>&player=<name>, to open at their row.
+const address = new URLSearchParams(location.search);
+const player = address.get("player") ?? "";
+/** The same name however it's typed, as the service matches them (normName). */
+const nameKey = (n) => n.trim().toLowerCase().replace(/[\s_-]+/g, " ");
+/** The linked player as this page may say it: anything that can't be a name isn't repeated. */
+const playerLabel = /^[A-Za-z0-9 _-]{1,12}$/.test(player) ? player : "That player";
 
 // What each tab counts.
 const ABOUT = {
@@ -14,6 +21,7 @@ const ABOUT = {
 
 function row(p) {
   const tr = document.createElement("tr");
+  if (player && nameKey(p.name) === nameKey(player)) tr.setAttribute("aria-current", "true");
   const cell = (text) => { const td = document.createElement("td"); td.textContent = text; tr.append(td); return td; };
   cell(p.rank.toLocaleString());
   const name = cell(p.public ? "" : p.name);
@@ -29,12 +37,13 @@ function row(p) {
   return tr;
 }
 
-async function show() {
+/** Draw `page`, or with `find` whichever page the linked player is on. */
+async function show(find = false) {
   const mine = ++asked;
   $("status").textContent = "Loading…";
   let r = null;
   try {
-    const reply = await fetch(`${SYNC_API}/v1/hiscores?by=${by}&page=${page}`);
+    const reply = await fetch(`${SYNC_API}/v1/hiscores?by=${by}&page=${page}${find ? `&player=${encodeURIComponent(player)}` : ""}`);
     if (reply.status === 429 && mine === asked) { $("status").textContent = "Too many requests from here. Try again in a minute."; return; }
     if (reply.ok) r = await reply.json();
   } catch { /* said below */ }
@@ -43,25 +52,31 @@ async function show() {
   $("pager").hidden = !r || r.pages < 2;
   if (!r) { $("status").textContent = "The hiscores aren't available right now. Try again later."; return; }
   $("status").textContent = r.total ? `${r.total.toLocaleString()} player${r.total === 1 ? "" : "s"}` : "Nobody is on the hiscores yet. Yours could be the first name here.";
+  page = r.page;
   $("rows").replaceChildren(...r.players.map(row));
+  if (find) {
+    const theirs = $("rows").querySelector("[aria-current]");
+    if (theirs) theirs.scrollIntoView({ block: "center" });
+    // Only when the service says so: an older one doesn't look for the player.
+    else if (r.player === null) $("status").textContent += `. ${playerLabel} isn't on this list now.`;
+  }
   $("page").textContent = `Page ${r.page} of ${r.pages}`;
   $("prev").disabled = r.page <= 1;
   $("next").disabled = r.page >= r.pages;
 }
 
-for (const b of document.querySelectorAll("[data-by]")) {
-  b.addEventListener("click", () => {
-    by = b.dataset.by;
-    page = 1;
-    $("about").textContent = ABOUT[by];
-    for (const x of document.querySelectorAll("[data-by]")) x.setAttribute("aria-checked", String(x === b));
-    show();
-  });
+function openTab(key) {
+  by = key;
+  page = 1;
+  $("about").textContent = ABOUT[by];
+  for (const b of document.querySelectorAll("[data-by]")) b.setAttribute("aria-checked", String(b.dataset.by === by));
+  show(!!player);
 }
+for (const b of document.querySelectorAll("[data-by]")) b.addEventListener("click", () => openTab(b.dataset.by));
 $("prev").addEventListener("click", () => { page--; show(); });
 $("next").addEventListener("click", () => { page++; show(); });
 $("report").href = REPORT_URL;
 $("home").href = WEBSITE_URL;
 // This page is also part of the main website: opened there, it sends you to its own address.
-if (LOCAL || location.origin === new URL(HISCORES_URL).origin) show();
+if (LOCAL || location.origin === new URL(HISCORES_URL).origin) openTab(Object.hasOwn(ABOUT, address.get("by") ?? "") ? address.get("by") : by);
 else location.replace(HISCORES_URL);

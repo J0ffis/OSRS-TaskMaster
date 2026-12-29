@@ -534,9 +534,10 @@ test("removing a public profile by hand refuses anything that isn't a player nam
 
 // The hiscore tests upload the same profile several times, so they move its last upload back past the
 // 30 s gap in the scratch database.
-const backdate = (id, ms = 60_000) => {
+const backdate = (id, ms = 60_000) => sql(`UPDATE profiles SET updated_at = updated_at - ${ms} WHERE id = '${id}'`);
+const sql = (command) => {
   const r = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "..", "node_modules", "wrangler", "bin", "wrangler.js"),
-    "d1", "execute", "taskmaster", "--local", "--persist-to", process.env.SYNC_STATE, "--command", `UPDATE profiles SET updated_at = updated_at - ${ms} WHERE id = '${id}'`],
+    "d1", "execute", "taskmaster", "--local", "--persist-to", process.env.SYNC_STATE, "--command", command],
   { cwd: join(dirname(fileURLToPath(import.meta.url)), ".."), encoding: "utf8", env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
   assert.equal(r.status, 0, r.stderr);
 };
@@ -762,6 +763,31 @@ test("sample hiscores: made-up players fill three pages, and clearing removes on
   const opened = (await api("GET", `/v1/profile/${linked.id}`)).data;
   assert.deepEqual([opened.public, opened.profile.player.name], [true, linked.name], "a linked name opens a profile");
   assert.ok(opened.profile.skills.Attack || Object.keys(opened.profile.skills).length > 20, "with a whole account in it");
+
+  // A badge's link: ?player= gives the page that player is on, whichever way the name is typed.
+  const jump = async (by, player) => (await api("GET", `/v1/hiscores?by=${by}&player=${encodeURIComponent(player)}`)).data;
+  const ways = [(n) => n, (n) => n.toLowerCase(), (n) => n.toUpperCase().replace(" ", "_"), (n) => n.replace(" ", "-")];
+  const checkAll = async (by) => {
+    const pages = [];
+    do pages.push(await page(by, pages.length + 1)); while (pages.length < pages[0].pages);
+    const listed = pages.flatMap((p, i) => p.players.map((x) => [x.name, i]));
+    await Promise.all(listed.map(async ([n, i], at) => assert.deepEqual(await jump(by, ways[at % 4](n)), { ...pages[i], player: n }, `${by}: ${n}`)));
+    return pages;
+  };
+  for (const by of ["pts", "tasks", "alltime"]) assert.equal((await checkAll(by)).length, 3, "first, middle and last page");
+  // Everyone level, so the list is by name and every page break is inside a tie.
+  sql("UPDATE hiscores SET pts = 100, tasks = 5 WHERE id LIKE 'sample-hiscore-%'; UPDATE hiscore_alltime SET pts = 100, tasks = 5 WHERE id LIKE 'sample-hiscore-%'");
+  for (const by of ["pts", "tasks", "alltime"]) {
+    const [one, two] = await checkAll(by);
+    assert.equal(one.players.at(-1).rank, two.players[0].rank, "a shared rank on both sides");
+  }
+  sql("UPDATE hiscores SET listed = 0 WHERE id = 'sample-hiscore-0000003'; UPDATE hiscores SET tasks = 0, pts = 0 WHERE id = 'sample-hiscore-0000006'");
+  // Not listed, nothing finished, unknown and odd names all get the same answer: page 1.
+  for (const n of ["Sample 03", "Sample 06", "Nobody Here", "", "   ", "<b>x</b>", "' OR 1=1 --", "x".repeat(500), "%"]) {
+    assert.deepEqual(await jump("pts", n), { ...(await page("pts", 1)), player: null }, n);
+  }
+  assert.equal((await jump("alltime", "Sample 06")).player, "Sample 06", "still on this one");
+  assert.equal("player" in (await page("pts", 1)), false);
 
   run("--clear");
   const after = await page("pts", 1);

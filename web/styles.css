@@ -145,6 +145,7 @@ button.leaguetrophy.more { cursor: pointer; }
 .favs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; }
 .favchip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 6px; border-radius: 999px; cursor: pointer;
   background: var(--panel-2); border: 1px solid var(--line); color: var(--text); font: 500 13px var(--sans); }
+a.favchip { text-decoration: none; }
 .favchip:hover, .favchip:focus-visible { border-color: var(--gold-dim); }
 .favchip .gicon { max-height: 18px; width: auto; image-rendering: pixelated; }
 .favchip.max span { color: var(--gold); }
@@ -717,6 +718,10 @@ a.tierbox:hover { outline: 2px solid var(--gold-dim); outline-offset: 1px; }
 .hiscores th:nth-child(2), .hiscores td:nth-child(2) { text-align: left; width: 50%; }
 .hiscores tbody tr:last-child td { border-bottom: 0; }
 .hiscores a { color: var(--gold); }
+/* The player a badge's link opened at: bold and marked, not only coloured. */
+.hiscores tr[aria-current] td { background: var(--panel-2); font-weight: 700; }
+.hiscores tr[aria-current] td:first-child { box-shadow: inset 4px 0 0 var(--gold); }
+.hiscores tr[aria-current] td:nth-child(2)::before { content: "\25B6"; content: "\25B6" / ""; color: var(--gold); font-size: 11px; margin-right: 6px; }
 .hiscores h2 { margin-top: 32px; font-size: 18px; }
 .pager[hidden] { display: none; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; }

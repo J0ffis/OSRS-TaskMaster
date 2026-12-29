@@ -3,7 +3,8 @@
 // picker for one slot, and "All slots" goes back.
 
 import { store } from "../storage.js";
-import { showcasePicks, SHOWCASE_KINDS, showcaseChoices, showcaseSuggestion, leagueBadgePicks, hiscoreBadges, HISCORE_BADGES, leagueInfo } from "../recommender.js";
+import { showcasePicks, SHOWCASE_KINDS, showcaseChoices, showcaseSuggestion, leagueBadgePicks, hiscoreBadges, hiscoreRankUrl, HISCORE_BADGES, leagueInfo } from "../recommender.js";
+import { HISCORES_URL } from "../config.js";
 import { iconImg, itemUrl, spriteUrl } from "../game-icons.js";
 import { isReadOnly, keyOf, syncApi } from "./data.js";
 import { state, storeName } from "./state.js";
@@ -93,13 +94,17 @@ export function showcaseItemHTML(preview = false) {
   return `<button type="button" class="${cls}" data-showcase-open="item" title="${esc(`${o.name}${detail ? ` (${detail})` : ""}. Click to change`)}" aria-label="${esc(`Showcase item: ${o.name}. Change it`)}">${inner}</button>`;
 }
 
-/** The favourite boss, quest and skill and the hiscores badge, one line under the name (at most four chips). */
+/** The favourite boss, quest and skill and the hiscores badge, one line under the name (at most four
+ * chips). On someone else's page the hiscores badge is a link to their row on the hiscores. */
 export function showcaseChipsHTML(preview = false) {
   const p = picks();
   const text = { boss: (c) => `${c.name}${c.kc ? ` · ${c.kc.toLocaleString()} KC` : ""}`, quest: (c) => c.name, skill: (c) => `${c.name} ${c.level}`, hiscore: (c) => c.text };
   const chips = ["boss", "quest", "skill", "hiscore"].filter((k) => p[k]).map((k) => {
     const cls = `favchip ${k}${k === "skill" && p[k].level >= 99 ? " max" : ""}`;
     const inner = `${choiceIcon(p[k])}<span>${esc(text[k](p[k]))}</span>`;
+    if (!preview && k === "hiscore" && isReadOnly()) {
+      return `<a class="${cls}" href="${esc(hiscoreRankUrl(HISCORES_URL, p[k].key, state.snap.player.name))}" title="See their place on the hiscores">${inner}</a>`;
+    }
     return preview ? `<span class="${cls}">${inner}</span>`
       : `<button type="button" class="${cls}" data-showcase-open="${k}" title="${esc(`${k === "hiscore" ? "Hiscores rank" : `Favourite ${k}`}${k === "boss" && p[k].detail ? `: ${p[k].detail}` : ""}. Click to change`)}">${inner}</button>`;
   });
