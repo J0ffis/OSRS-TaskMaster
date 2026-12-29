@@ -135,12 +135,22 @@ test("supply counts (opt-in bank data) are cleaned, shown to the owner only, and
 
 test("supply goals are saved with the goals", async () => {
   const key = newKey(), { id, edit } = await ids(key);
-  assert.equal((await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq(), { supplies: { counts: { Shark: 3 } } }) } })).status, 200);
+  assert.equal((await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq(), { supplies: { asOf: 1_700_000_000_000, counts: { Shark: 3 } } }) } })).status, 200);
   const goals = [{ id: "s1", type: "supply", item: "Shark", qty: 100, mode: "obtain", base: 3 }];
   assert.equal((await api("PUT", `/v1/goals/${id}`, { headers: { "X-Edit-Token": edit }, body: { goals, known: [] } })).status, 200);
   const got = (await api("GET", `/v1/profile/${id}`, { headers: { "X-Edit-Token": edit } })).data;
   assert.deepEqual(got.goals, goals);
+  assert.deepEqual(got.profile.supplies.counts, { Shark: 3 });
+});
+
+test("supply counts without the time of a bank visit aren't kept, nor a goal's starting count then", async () => {
+  const key = newKey(), { id, edit } = await ids(key);
+  assert.equal((await api("PUT", "/v1/profile", { key, body: { profile: profile(uniq(), { supplies: { counts: { Shark: 3 } } }) } })).status, 200);
+  const goals = [{ id: "s1", type: "supply", item: "Shark", qty: 100, mode: "obtain", base: 3 }];
+  assert.equal((await api("PUT", `/v1/goals/${id}`, { headers: { "X-Edit-Token": edit }, body: { goals, known: [] } })).status, 200);
+  const got = (await api("GET", `/v1/profile/${id}`, { headers: { "X-Edit-Token": edit } })).data;
   assert.equal("supplies" in got.profile, false, "no time of the last bank visit, so no section");
+  assert.deepEqual(got.goals, [{ ...goals[0], base: null }], "counted from the next bank visit");
 });
 
 test("private profiles can't be found by name", async () => {

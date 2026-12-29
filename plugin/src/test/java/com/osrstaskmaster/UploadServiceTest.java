@@ -86,6 +86,7 @@ public class UploadServiceTest
 		await(() -> r.server.count() == 2);
 		assertEquals("GET", r.server.request(1).method());
 		assertEquals("http://upload.test/v1/picks/" + UploadKeys.deriveId(KEY), r.server.request(1).url().toString());
+		assertEquals("asked as the owner, or supply goals would be missing", UploadKeys.deriveEditToken(KEY), r.server.request(1).header("X-Edit-Token"));
 		await(() -> !r.view.picksAt.isEmpty());
 		assertEquals("nothing saved yet by the website", Long.valueOf(0), r.view.picksAt.get(0));
 	}

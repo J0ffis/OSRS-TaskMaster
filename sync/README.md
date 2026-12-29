@@ -46,6 +46,12 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   public profiles, as it does `slayer.finished`. They go with the profile on delete, and the plugin
   uploads straight away when the option is switched off so the stored copy is replaced. Goals of type
   `supply` are saved like any other goal.
+  What is made from the counts is owner-only too (`src/bank.js`): a "gather more" goal's starting count
+  (`base`), the supply goals' rows in the picks, and the route planned with the counts. Without the edit
+  token every reply leaves them out; `visitorRoute`, saved with the picks, is the route planned without
+  the counts. The first upload without counts takes them out of what is stored as well, and a "gather
+  more" goal then counts from the next bank visit. `npm run clear-bank-counts -- --local` (or `--remote`;
+  add `--apply` to change anything) does the same for players who haven't uploaded since switching off.
 - **Hiscores (opt in).** With *Join the hiscores* on in the plugin's settings, an upload carries
   `hiscore: true`. The service then checks the tasks TaskMaster listed for that player (the saved
   picks, route and goals, each with the points the website gave it) against the new profile
@@ -83,7 +89,7 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
 | `PUT /v1/goals/:id` | website (`X-Edit-Token`) | replace the goals list; with `{ goals, known }`, goals added elsewhere since the page loaded are kept |
 | `POST /v1/goals/:id` | plugin (`X-Edit-Token`) | `{ pick }`: add the goal that saved pick carries (the panel's *Make it a goal*) |
 | `PUT /v1/picks/:id` | website (`X-Edit-Token`) | save its current top picks per tier, the pinned route and the owner's view |
-| `GET /v1/picks/:id` | plugin | those picks, the route and the goals, for the panel's *Your next grinds* and *Your route*, and the in-game "completed" alerts |
+| `GET /v1/picks/:id` | plugin | those picks, the route and the goals, for the panel's *Your next grinds* and *Your route*, and the in-game "completed" alerts. The plugin sends its `X-Edit-Token`; without it, anything made from bank counts is left out |
 
 **Why picks come from the website:** the recommendation engine (`web/recommender.js`) needs about
 9–12 ms of CPU per run (≈ 30 ms cold), over the free Workers plan's 10 ms per request. So the

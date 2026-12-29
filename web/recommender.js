@@ -1577,6 +1577,13 @@ export function supplyHeld(snap, item) {
   return c && typeof c === "object" ? (Number.isFinite(c[item]) ? c[item] : 0) : null;
 }
 
+/** The profile as anyone but its owner gets it: no bank counts. */
+export function withoutBank(snap) {
+  if (!snap?.supplies) return snap;
+  const { supplies: _, ...rest } = snap;
+  return rest;
+}
+
 /** "as of last bank visit" with when, e.g. "as of last bank visit, 3 days ago". */
 export function supplyAsOf(snap) {
   const at = snap?.supplies?.asOf;

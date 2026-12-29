@@ -14,7 +14,9 @@
 //   POST   /v1/profile/rotate     Authorization: Bearer <old key>  { newKey }: move the profile,
 //                                                               goals and picks to a new key, so
 //                                                               every old link stops working (*)
-//   GET    /v1/profile/:id                                      profile + goals (anyone with the id)
+//   GET    /v1/profile/:id                                      profile + goals (anyone with the id; the
+//                                                               owner's X-Edit-Token adds the bank counts
+//                                                               and when Slayer tasks were finished)
 //   GET    /v1/public/:name                                     same, for profiles marked public (*)
 //   GET    /v1/hiscores           ?by=pts|tasks|alltime&page=1  the opt-in hiscores: names, points, tasks (*)
 //   GET    /v1/hiscores/:id       X-Edit-Token: <token>          the owner's own ranks on all three lists, for
@@ -30,7 +32,9 @@
 //   PUT    /v1/picks/:id          X-Edit-Token: <token>          the website's current suggestions,
 //                                                               the pinned route and the owner's
 //                                                               view (for visitors)
-//   GET    /v1/picks/:id                                        those suggestions and the goals (the RuneLite panel)
+//   GET    /v1/picks/:id                                        those suggestions and the goals (the RuneLite panel;
+//                                                               without the X-Edit-Token, nothing that
+//                                                               comes from bank counts: src/bank.js)
 //                                                               tiers: Quick, Medium, Long, Challenge,
 //                                                               Mix (the Mixed view: picks from every
 //                                                               tier, each keeping its own tier),
@@ -42,6 +46,7 @@
 // the plugin shows them.
 
 import { allTime, finishedEver } from "./alltime.js";
+import { HAS_BANK, MAY_HOLD_BANK, goalsWithoutBank, picksWithoutBank } from "./bank.js";
 import { cleanTaskPoints, finishedTasks, listedTasks } from "./tasks.js";
 
 const MAX_PROFILE_BYTES = 1_500_000;
@@ -114,7 +119,7 @@ async function route(request, env) {
   if ((p = path.match(/^\/v1\/goals\/([^/]+)$/)) && m === "PUT") return saveGoals(request, env, p[1]);
   if ((p = path.match(/^\/v1\/goals\/([^/]+)$/)) && m === "POST") return addGoal(request, env, p[1]);
   if ((p = path.match(/^\/v1\/picks\/([^/]+)$/)) && m === "PUT") return savePicks(request, env, p[1]);
-  if ((p = path.match(/^\/v1\/picks\/([^/]+)$/)) && m === "GET") return readPicks(env, p[1]);
+  if ((p = path.match(/^\/v1\/picks\/([^/]+)$/)) && m === "GET") return readPicks(request, env, p[1]);
   if (path === "/v1/hiscores" && m === "GET") return readHiscores(env, url.searchParams);
   if ((p = path.match(/^\/v1\/hiscores\/([^/]+)$/)) && m === "GET") return readOwnRanks(request, env, p[1]);
   if (path === "/v1/admin/stats" && m === "GET") return adminStats(request, env);
@@ -176,7 +181,13 @@ async function upload(request, env) {
   const nameKey = normName(name);
   const now = Date.now();
 
-  const existing = await env.DB.prepare("SELECT updated_at, picks_at FROM profiles WHERE id = ?").bind(id).first();
+
+  // An upload without bank counts (the option is off, or was never on) also takes out what earlier
+  // counts left in the goals and picks. They are only read when there may be something to take out.
+  const clean = !profile.supplies;
+  const existing = await env.DB.prepare(
+    `SELECT updated_at, picks_at, ${clean ? `CASE WHEN ${MAY_HOLD_BANK} THEN goals END AS goals, CASE WHEN ${MAY_HOLD_BANK} THEN picks END AS picks` : "NULL AS goals, NULL AS picks"} FROM profiles WHERE id = ?`,
+  ).bind(id).first();
   // Too soon: refused, not quietly dropped, so the plugin sends it again when Retry-After says.
   // (A dropped one used to leave an older profile here while the plugin said "Uploaded", and a
   // "Show my profile publicly" switched on right after another upload never took effect.)
@@ -204,21 +215,46 @@ async function upload(request, env) {
 
   // The gap is checked again inside the write (the WHERE below), so two uploads that both passed
   // the read above can't both go through: the second changes no row and is refused like the first.
-  const written = await env.DB.prepare(
+  const [written, ...cleaned] = await env.DB.batch([env.DB.prepare(
     `INSERT INTO profiles (id, edit_hash, account_tag, name, name_key, public, profile, goals, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)
      ON CONFLICT(id) DO UPDATE SET edit_hash = excluded.edit_hash, account_tag = COALESCE(excluded.account_tag, profiles.account_tag),
        name = excluded.name, name_key = excluded.name_key, public = excluded.public, profile = excluded.profile,
        updated_at = excluded.updated_at
      WHERE profiles.updated_at <= ?`,
-  ).bind(id, editHash, accountTag, name, nameKey, isPublic ? 1 : 0, profileJson, now, now, now - MIN_UPLOAD_GAP_MS).run();
+  ).bind(id, editHash, accountTag, name, nameKey, isPublic ? 1 : 0, profileJson, now, now, now - MIN_UPLOAD_GAP_MS), ...withoutOldBank(env, id, existing, now)]);
   if ((written.meta?.changes ?? 0) === 0) return tooSoon(Math.ceil(MIN_UPLOAD_GAP_MS / 1000));
 
   const hiscore = await saveHiscore(env, { id, nameKey, joined, listed: joined && !nameTaken, finished, ever: joined ? allTime(finishedEver(profile), [...paid, ...finished]) : null });
   // picksAt: when the website last saved its suggestions, so the plugin asks for them only if that
   // changed (one request fewer per upload).
-  return json({ ok: true, id, public: isPublic, note: publicNote, hiscore, picksAt: existing?.picks_at ?? 0 }, 200);
+  return json({ ok: true, id, public: isPublic, note: publicNote, hiscore, picksAt: cleaned.some((r) => r.meta?.changes > 0) ? now : existing?.picks_at ?? 0 }, 200);
 }
+
+/**
+ * The writes that take bank counts out of the stored goals and picks (`stored`: { goals, picks }, null
+ * when there is nothing to do). Each only applies if this upload went in and nobody saved a newer list
+ * meanwhile; the next upload looks again. New picks get a new time, so the panel and the website see them.
+ */
+function withoutOldBank(env, id, stored, now) {
+  if (!stored?.goals) return [];
+  const goals = JSON.parse(stored.goals);
+  const out = [];
+  const cleaned = JSON.stringify(goalsWithoutBank(goals));
+  if (cleaned !== stored.goals) {
+    out.push(env.DB.prepare("UPDATE profiles SET goals = ? WHERE id = ? AND updated_at = ? AND goals = ?").bind(cleaned, id, now, stored.goals));
+  }
+  if (stored.picks) {
+    const picks = JSON.stringify(storedWithoutBank(JSON.parse(stored.picks), goals, true));
+    if (picks !== stored.picks) {
+      out.push(env.DB.prepare("UPDATE profiles SET picks = ?, picks_at = ? WHERE id = ? AND updated_at = ? AND picks = ?").bind(picks, now, id, now, stored.picks));
+    }
+  }
+  return out;
+}
+
+/** Picks to store for a player who doesn't share bank counts: nobody's copy has anything to hide. */
+const storedWithoutBank = (picks, goals, bank) => ({ ...picksWithoutBank(picks, goals, bank), visitorRoute: "same" });
 
 /**
  * Whether this profile may show its name (public profile or hiscores). If another account shows
@@ -448,8 +484,7 @@ async function readById(request, env, id) {
   // The owner's own page sends the edit token and gets everything. Anyone else (a share link, a
   // public profile) gets the profile without the times of each finished Slayer task, which would
   // show when the player is online.
-  const token = request.headers.get("X-Edit-Token") ?? "";
-  const owner = !!token && await timingSafeEqualHex(await sha256Hex(token), row.edit_hash);
+  const owner = await isOwner(request, row.edit_hash);
   return profileResponse(row, await badgeRank(env, row, owner), owner);
 }
 
@@ -461,15 +496,23 @@ async function readPublic(env, name) {
   return profileResponse(row, await badgeRank(env, row, false));
 }
 
-/** Only the owner's link (with the edit token) may change goals or picks. */
+/** Whether the request carries this profile's edit token. */
+async function isOwner(request, editHash) {
+  const token = request.headers.get("X-Edit-Token") ?? "";
+  return !!token && await timingSafeEqualHex(await sha256Hex(token), editHash);
+}
+
+/**
+ * Only the owner's link (with the edit token) may change goals or picks. `bank` in the reply: the
+ * stored profile has bank counts. If not, a page still open from before they were switched off must
+ * not save them back, so what it sends is stored without them.
+ */
 async function requireEditToken(request, env, id) {
   if (!ID_RE.test(id)) throw new HttpError(404, "No profile here");
-  const token = request.headers.get("X-Edit-Token") ?? "";
-  const row = await env.DB.prepare("SELECT edit_hash FROM profiles WHERE id = ?").bind(id).first();
+  const row = await env.DB.prepare(`SELECT edit_hash, ${HAS_BANK} AS bank FROM profiles WHERE id = ?`).bind(id).first();
   if (!row) throw new HttpError(404, "No profile here");
-  if (!token || !(await timingSafeEqualHex(await sha256Hex(token), row.edit_hash))) {
-    throw new HttpError(403, "This link can view the profile but not change it");
-  }
+  if (!(await isOwner(request, row.edit_hash))) throw new HttpError(403, "This link can view the profile but not change it");
+  return row;
 }
 
 /**
@@ -479,7 +522,7 @@ async function requireEditToken(request, env, id) {
  * saved list.
  */
 async function saveGoals(request, env, id) {
-  await requireEditToken(request, env, id);
+  const { bank } = await requireEditToken(request, env, id);
   const raw = await readBody(request, MAX_GOALS_BYTES);
   let body;
   try { body = JSON.parse(raw); } catch { throw new HttpError(400, "Body isn't JSON"); }
@@ -494,6 +537,7 @@ async function saveGoals(request, env, id) {
     const added = JSON.parse(row?.goals || "[]").filter((g) => g?.id && !known.has(g.id) && !sent.has(g.id));
     goals = [...goals, ...added].slice(0, MAX_GOALS);
   }
+  if (!bank) goals = goalsWithoutBank(goals);
   await env.DB.prepare("UPDATE profiles SET goals = ? WHERE id = ?").bind(JSON.stringify(goals), id).run();
   return json({ ok: true, goals }, 200);
 }
@@ -526,7 +570,7 @@ async function addGoal(request, env, id) {
 }
 
 async function savePicks(request, env, id) {
-  await requireEditToken(request, env, id);
+  const { bank } = await requireEditToken(request, env, id);
   const raw = await readBody(request, MAX_PICKS_BYTES);
   let body;
   try { body = JSON.parse(raw); } catch { throw new HttpError(400, "Body isn't JSON"); }
@@ -539,8 +583,14 @@ async function savePicks(request, env, id) {
     clean[tier] = list.map((p) => cleanPick(p, tier));
   }
   const now = Date.now();
-  await env.DB.prepare("UPDATE profiles SET picks = ?, picks_at = ? WHERE id = ?")
-    .bind(JSON.stringify({ tiers: clean, filters: cleanText(body.filters, 200), view: cleanView(body.view), route: cleanRoute(body.route), goalPts: cleanGoalPoints(body.goalPts) }), now, id).run();
+  let picks = { tiers: clean, filters: cleanText(body.filters, 200), view: cleanView(body.view), route: cleanRoute(body.route), goalPts: cleanGoalPoints(body.goalPts) };
+  // The same route planned without bank counts, for everyone but the owner ("same": none were used).
+  if (body.visitorRoute !== undefined) picks.visitorRoute = body.visitorRoute === "same" ? "same" : cleanRoute(body.visitorRoute);
+  if (!bank) {
+    const row = await env.DB.prepare("SELECT goals FROM profiles WHERE id = ?").bind(id).first();
+    picks = storedWithoutBank(picks, JSON.parse(row?.goals || "[]"), false);
+  }
+  await env.DB.prepare("UPDATE profiles SET picks = ?, picks_at = ? WHERE id = ?").bind(JSON.stringify(picks), now, id).run();
   return json({ ok: true, picksAt: now }, 200);
 }
 
@@ -653,14 +703,23 @@ function cleanGoal(g) {
 
 const cleanText = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
 
-async function readPicks(env, id) {
+async function readPicks(request, env, id) {
   if (!ID_RE.test(id)) throw new HttpError(404, "No profile here");
-  const row = await env.DB.prepare("SELECT picks, picks_at, updated_at, goals FROM profiles WHERE id = ?").bind(id).first();
+  const row = await env.DB.prepare(`SELECT picks, picks_at, updated_at, goals, edit_hash, ${HAS_BANK} AS bank FROM profiles WHERE id = ?`).bind(id).first();
   if (!row) throw new HttpError(404, "No profile here");
-  const picks = row.picks ? JSON.parse(row.picks) : null;
+  let picks = row.picks ? JSON.parse(row.picks) : null;
   if (picks) picks.tiers = withChallenge(picks.tiers);
+  let goals = JSON.parse(row.goals || "[]");
+  // The plugin sends its edit token here. Plugins from before 2026-12-29 don't: they are answered like
+  // any visitor, with every row but the supply goals'.
+  if (await isOwner(request, row.edit_hash)) {
+    if (picks) delete picks.visitorRoute;
+  } else {
+    picks = picksWithoutBank(picks, goals, row.bank === 1);
+    goals = goalsWithoutBank(goals);
+  }
   // The goals too, so the panel can say "Goal completed" in game (GET /v1/profile/:id shows them anyway).
-  return json({ picks, picksAt: row.picks_at ?? null, uploadedAt: row.updated_at, goals: JSON.parse(row.goals || "[]") }, 200);
+  return json({ picks, picksAt: row.picks_at ?? null, uploadedAt: row.updated_at, goals }, 200);
 }
 
 /**
@@ -722,11 +781,12 @@ function forVisitors(profileJson) {
 }
 
 function profileResponse(row, hiscore, owner = false) {
+  const goals = JSON.parse(row.goals || "[]");
   const rest = JSON.stringify({
     id: row.id,
     public: row.public === 1,
     updatedAt: row.updated_at,
-    goals: JSON.parse(row.goals || "[]"),
+    goals: owner ? goals : goalsWithoutBank(goals),
     // When the website last saved picks for this profile (null: none yet, e.g. after Delete my
     // uploaded data or on a fresh database), so a browser that sent the same list before sends it again.
     picksAt: row.picks_at ?? null,
