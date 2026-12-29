@@ -121,6 +121,14 @@ final class UploadFakes
 			uploadModes.add(on + "/" + hasKey);
 		}
 
+		volatile int resetOffers;
+
+		@Override
+		public void offerReset()
+		{
+			resetOffers++;
+		}
+
 		final List<String> hiscores = Collections.synchronizedList(new ArrayList<>());
 
 		@Override
@@ -468,6 +476,45 @@ final class UploadFakes
 			return byProfile.get(pk);
 		}
 
+		/** What else is kept with an account: "pending|" and "told|" and its profile key. */
+		final Map<String, String> notes = new java.util.concurrent.ConcurrentHashMap<>();
+
+		@Override
+		String pending(String pk)
+		{
+			return notes.get("pending|" + pk);
+		}
+
+		@Override
+		void setPending(String pk, String key)
+		{
+			note("pending|" + pk, key);
+		}
+
+		@Override
+		String offTold(String pk)
+		{
+			return notes.get("told|" + pk);
+		}
+
+		@Override
+		void setOffTold(String pk, String told)
+		{
+			note("told|" + pk, told);
+		}
+
+		private void note(String name, String value)
+		{
+			if (value == null)
+			{
+				notes.remove(name);
+			}
+			else
+			{
+				notes.put(name, value);
+			}
+		}
+
 		@Override
 		synchronized void set(String pk, String key)
 		{
@@ -590,6 +637,9 @@ final class UploadFakes
 		final Gson gson = new Gson();
 		final UploadApi api = new UploadApi();
 		final UploadService upload = new UploadService();
+		final ServerFollowUp followUp = new ServerFollowUp();
+		/** Added to the follow-up's clock. */
+		volatile long later;
 		final AccountActions actions;
 		final List<String> browsed = Collections.synchronizedList(new ArrayList<>());
 		final List<String> copied = Collections.synchronizedList(new ArrayList<>());
@@ -643,7 +693,17 @@ final class UploadFakes
 			inject(actions, "keys", keys);
 			inject(actions, "api", api);
 			inject(actions, "upload", upload);
+			inject(actions, "followUp", followUp);
 			actions.bind(view);
+			inject(followUp, "clientThread", clientThread);
+			inject(followUp, "httpClient", server.client());
+			inject(followUp, "config", config);
+			inject(followUp, "settings", settings);
+			inject(followUp, "keys", keys);
+			inject(followUp, "api", api);
+			inject(followUp, "upload", upload);
+			followUp.clock = () -> System.currentTimeMillis() + later;
+			followUp.bind(view);
 			reader.settle();
 		}
 
@@ -655,6 +715,7 @@ final class UploadFakes
 			inject(plugin, "settings", settings);
 			inject(plugin, "upload", upload);
 			inject(plugin, "accountActions", actions);
+			inject(plugin, "followUp", followUp);
 			inject(plugin, "supplies", new SupplyTracker()
 			{
 				@Override

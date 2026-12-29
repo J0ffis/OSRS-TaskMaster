@@ -86,10 +86,14 @@ browser, with your goals.
   profile stays as private as it was. Points are
   counted when your progress uploads, so they can take up to about 30 minutes to show, or until
   you log out. The panel shows your points, tasks and rank. It needs Automatic
-  upload, covers every account you play with it on, and leaves leagues out. Switch it off while
-  Automatic upload is on and your name comes off (each account's with its next upload; your points
-  are kept for if you come back). **Delete my uploaded data** removes the points too, and switches
-  it off.
+  upload, covers every account you play with it on, and leaves leagues out. Switch it off and your
+  name comes off, whether Automatic upload is on or not (each account's once you're logged in to it;
+  your points are kept for if you come back). Switch off only Automatic upload and your name and points
+  stay, without a link to your profile. **Delete my uploaded data** removes the points too, and
+  switches it off.
+- **Switching Automatic upload off** sends one last request, so the server takes your public page down
+  and deletes your bank counts. Links you shared privately still work. If the server can't be reached,
+  the plugin tries again while you're logged in. Each account is done once you log in to it.
 - **What is sent:** the profile above (including your character name, which the website shows),
   and a secret per-account upload key the plugin makes. If you switch on **Show my profile
   publicly** or **Join the hiscores**, it also sends a one-way tag made from your RuneLite account hash, so the server can
@@ -101,7 +105,7 @@ browser, with your goals.
 - **How long it's kept:** if nothing is uploaded for **3 months**, your profile, goals and suggestions are
   deleted from the server. If you joined the hiscores, your name, points and tasks stay there, without
   a link to a profile, and you carry on from them if you upload again.
-- **Supply counts (optional, off by default).** With **Include certain bank data within uploads** on (it needs Automatic upload) the plugin reads your bank when you open it and keeps only how many of a fixed list of named supply items you hold (food, potions, ammo, herbs, ores, bars, gems, planks, logs, potion secondaries and a few quest items; the list is `SupplyItems.java`, made from the website's `SUPPLY_ITEMS`). No other item, no totals, no value, and nothing from your inventory or equipment. The counts feed the website's supply goals, are shown only to you (never on a public profile or share link) and say "as of last bank visit". Switching either option off deletes them here and, if Automatic upload is on, from the server. Without it, supply goals on the website are ticked off by hand.
+- **Supply counts (optional, off by default).** With **Include certain bank data within uploads** on (it needs Automatic upload) the plugin reads your bank when you open it and keeps only how many of a fixed list of named supply items you hold (food, potions, ammo, herbs, ores, bars, gems, planks, logs, potion secondaries and a few quest items; the list is `SupplyItems.java`, made from the website's `SUPPLY_ITEMS`). No other item, no totals, no value, and nothing from your inventory or equipment. The counts feed the website's supply goals, are shown only to you (never on a public profile or share link) and say "as of last bank visit". Switching either option off deletes them here and from the server. Without it, supply goals on the website are ticked off by hand.
 - Your profile is **private** by default: only people with your link can see it.
   **Copy share link** (here or on the website) gives friends a view-only link: they see your
   suggestions and goals but can't change anything.
@@ -114,7 +118,11 @@ browser, with your goals.
   has taken your name, or you want a public profile removed, email **reports@taskmasterhq.app**
   (private) and it is removed by hand. Switching it off stops people finding you
   by name, but anyone who already opened your page has your view-only link and can keep using
-  it: click **Reset my links** to cut that off. **Delete my uploaded data** removes everything.
+  it: the plugin then offers **Reset my links** to cut that off, and only does it if you say yes.
+  **Delete my uploaded data** removes everything.
+- **League trophies:** visitors only get the ones you chose to show under **Showcase** on the website.
+- If the server's answer to **Reset my links** gets lost, the plugin holds uploads and asks again until
+  it knows which links are the right ones.
 - **Delete my uploaded data** removes your profile and goals from the server and switches
   uploads off. It shows while Automatic upload is on, and for an account that has uploaded
   before even when upload is off, so you can still delete it later.

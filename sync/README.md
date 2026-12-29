@@ -29,6 +29,12 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   stays with the account that holds it until that account hasn't uploaded for 30 days. The name
   lookup returns the profile id, so switching *Show my profile publicly* off stops lookups but
   doesn't revoke an id someone already has; *Reset my links* does.
+- **Automatic upload switched off:** the plugin sends `POST /v1/profile/off` once. The profile stops being
+  public and its bank counts go, with what they left in the goals and picks. Private links keep
+  working, and the player stays on the hiscores without a link unless *Join the hiscores* is off as well
+  (`{ hiscore: false }`: the name comes off, the points stay). It never creates anything and doesn't
+  count as an upload, so the three months still run from the last one.
+- **League trophies:** visitors are only sent the leagues the owner chose to show (`view.leagueBadges`).
 - The profile's `player.world` is dropped on upload (older plugins sent it): nothing uses it, and
   it would show where a player is to anyone with their link.
 - **Who can change what:** only a request with the edit token can change goals or picks; anyone
@@ -54,7 +60,8 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   "Include certain bank data within uploads"). The service keeps only plain whole counts (names up to
   60 characters, at most 400 items). They are owner-only: `forVisitors` removes them from share links and
   public profiles, as it does `slayer.finished`. They go with the profile on delete, and the plugin
-  uploads straight away when the option is switched off so the stored copy is replaced. Goals of type
+  uploads straight away when the option is switched off so the stored copy is replaced (with Automatic
+  upload switched off, the request above takes them out). Goals of type
   `supply` are saved like any other goal.
   What is made from the counts is owner-only too (`src/bank.js`): a "gather more" goal's starting count
   (`base`), the supply goals' rows in the picks, and the route planned with the counts. Without the edit
@@ -82,7 +89,7 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   the player is listed, so they can't be made up in the browser. Finding a rank reads a row for each
   player above, so a profile comes with that one list only; the owner's picker asks for all three.
   For visitors the badge links to the hiscores page at that player's row (`?by=alltime&player=Name`). League accounts can't join. Leaving takes the name off
-  with the next upload and keeps the points; *Delete my uploaded data* removes them. Like profiles,
+  with the next upload (or `POST /v1/profile/off`) and keeps the points; *Delete my uploaded data* removes them. Like profiles,
   **hiscores aren't verified**: someone who writes their own uploads can claim any progress.
 - **Delete my uploaded data** in the plugin deletes the row, switches uploads off and retires
   the key, so old links stop working.
@@ -92,6 +99,7 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
 | `PUT /v1/profile` | plugin (`Authorization: Bearer <key>`) | upload `{ profile, public, hiscore, account }` |
 | `DELETE /v1/profile` | plugin (`Authorization: Bearer <key>`) | delete everything for this key |
 | `POST /v1/profile/rotate` | plugin (`Authorization: Bearer <old key>`) | `{ newKey }`: move everything to the new key; old links stop working |
+| `POST /v1/profile/off` | plugin (`Authorization: Bearer <key>`) | `{ hiscore }`: Automatic upload was switched off; replies `{ found, listed }` |
 | `GET /v1/profile/:id` | website | profile + goals |
 | `GET /v1/public/:name` | website | the same, for public profiles |
 | `GET /v1/hiscores?by=pts&page=1` | website | the hiscores, 25 a page; `by=tasks` ranks by tasks done, `by=alltime` by all-time points. `player=Name` gives the page that player is on (`player` in the reply: their name, or null and page 1 when they aren't on that list) |

@@ -72,7 +72,8 @@ reads your client                          keeps your profile in this browser
 4. With **Automatic upload** on (optional, off by default), the plugin also uploads the
    profile to the sync service (`sync/`): the website then loads it from a link on any browser, goals are saved with it, and
    the plugin's panel shows the website's latest picks. Profiles are private by default, with an
-   optional public lookup by name. Details in [sync/README.md](sync/README.md).
+   optional public lookup by name. Switching it off takes the public page down, and a profile is
+   deleted after three months without an upload. Details in [sync/README.md](sync/README.md).
 
 For a complete collection log, open it in game and click **Search** once. Kill counts are picked
 up from chat messages as you play, and from a boss's collection log page when you open it. The

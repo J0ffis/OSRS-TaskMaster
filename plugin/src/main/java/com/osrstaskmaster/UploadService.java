@@ -200,7 +200,7 @@ class UploadService
 		long now = clock.getAsLong();
 		// While the service is failing, nothing automatic goes to it (the progress stays due).
 		boolean waiting = backoff.blocked(now);
-		if (settingsDue && !inFlight && !waiting && settings.autoUpload())
+		if (settingsDue && !waiting && settings.autoUpload() && !held())
 		{
 			sync(true);
 		}
@@ -218,6 +218,25 @@ class UploadService
 		{
 			keepPending();
 		}
+	}
+
+	/**
+	 * Whether uploads have to wait: a request is on its way, or a link reset hasn't been answered, so
+	 * nobody knows which key the server goes by ({@link ServerFollowUp} finds out).
+	 */
+	private boolean held()
+	{
+		return inFlight || keys.pending(keys.profileKey()) != null;
+	}
+
+	/** An upload to send now: from here on the server has to be told again if uploads are switched off. */
+	private Upload newUpload(String key, String profileKey, long account, Map<String, Object> snap)
+	{
+		if (keys.offTold(profileKey) != null)
+		{
+			keys.setOffTold(profileKey, null);
+		}
+		return new Upload(key, profileKey, account, config.publicProfile(), config.hiscore(), snap);
 	}
 
 	/** Whether an upload or a delete is on its way. */
@@ -324,7 +343,7 @@ class UploadService
 			settingsDue = false;
 			panel.setStatus("This league isn't known to your RuneLite version yet, so it isn't uploaded (it would replace your main profile). Update RuneLite.", false);
 		}
-		else if (inFlight || (!manual && backoff.blocked(clock.getAsLong())))
+		else if (held() || (!manual && backoff.blocked(clock.getAsLong())))
 		{
 			dirty = true; // goes with the next one (or when the service is back)
 			important = wasImportant;
@@ -333,7 +352,7 @@ class UploadService
 		{
 			settingsSent = settingsDue;
 			settingsDue = false;
-			u = new Upload(keys.get(true), keys.profileKey(), client.getAccountHash(), config.publicProfile(), config.hiscore(), snap);
+			u = newUpload(keys.get(true), keys.profileKey(), client.getAccountHash(), snap);
 		}
 		// The panel drops suggestions this profile shows finished, without waiting for the website.
 		publish(snap, u, manual, true);
@@ -372,7 +391,7 @@ class UploadService
 		Upload u = null;
 		if (p.key != null && settings.autoUpload())
 		{
-			if (inFlight)
+			if (inFlight || keys.pending(p.profileKey) != null)
 			{
 				dirty = true; // goes out after the next login
 				important = wasImportant;
@@ -380,7 +399,7 @@ class UploadService
 			else
 			{
 				settingsSent = false; // a change still due stays due in settingsDue
-				u = new Upload(p.key, p.profileKey, p.account, config.publicProfile(), config.hiscore(), p.snap);
+				u = newUpload(p.key, p.profileKey, p.account, p.snap);
 			}
 		}
 		// Not judged for alerts: the player has just left the world.
@@ -499,7 +518,7 @@ class UploadService
 		{
 			sync(false);
 		}
-		else if (!inFlight)
+		else if (!inFlight && keys.pending(u.profileKey) == null)
 		{
 			send(u, false);
 		}
@@ -653,7 +672,7 @@ class UploadService
 		String key = settings.autoUpload() ? keys.get(false) : null;
 		// While links are being reset or the data deleted, the old id is on its way out: a 404
 		// for it would empty the panel for nothing.
-		if (key == null || linksChanging)
+		if (key == null || linksChanging || keys.pending(keys.profileKey()) != null)
 		{
 			return;
 		}

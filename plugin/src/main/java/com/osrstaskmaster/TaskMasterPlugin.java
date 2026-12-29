@@ -75,6 +75,7 @@ public class TaskMasterPlugin extends Plugin
 	@Inject private UploadSettings settings;
 	@Inject private UploadService upload;
 	@Inject private AccountActions accountActions;
+	@Inject private ServerFollowUp followUp;
 	@Inject private ProfileExport export;
 	@Inject private ProfileFiles files;
 	@Inject private PanelIcons icons;
@@ -141,6 +142,7 @@ public class TaskMasterPlugin extends Plugin
 		});
 		upload.bind(panel);
 		accountActions.bind(panel);
+		followUp.bind(panel);
 		export.bind(panel);
 		// Item icons load in the background and appear in the label when ready (safe from any thread).
 		panel.setIconSources(icons::skillIcon, (itemId, label) -> itemManager.getImage(itemId).addTo(label), icons::sprite);
@@ -232,6 +234,7 @@ public class TaskMasterPlugin extends Plugin
 	@Subscribe
 	public void onGameTick(GameTick t)
 	{
+		followUp.tick();
 		if (leagueTrophies.tick(client))
 		{
 			upload.changed(); // a trophy the saved list didn't have: goes out with the next update
@@ -460,6 +463,7 @@ public class TaskMasterPlugin extends Plugin
 	public void onRuneScapeProfileChanged(RuneScapeProfileChanged e)
 	{
 		accountActions.showUploadMode();
+		clientThread.invokeLater(followUp::now); // what this account's switch-off or link reset still has to tell the server
 	}
 
 	@Subscribe
@@ -488,10 +492,19 @@ public class TaskMasterPlugin extends Plugin
 			{
 				clientThread.invokeLater(upload::settingsChanged);
 			}
-			else if ("autoUpload".equals(e.getKey()))
+			else if ("autoUpload".equals(e.getKey()) || "hiscore".equals(e.getKey()))
 			{
-				// Goal and suggestion alerts come with the uploaded list: switched off, they stop.
-				clientThread.invokeLater(upload::forgetUploadedState);
+				if ("autoUpload".equals(e.getKey()))
+				{
+					// Goal and suggestion alerts come with the uploaded list: switched off, they stop.
+					clientThread.invokeLater(upload::forgetUploadedState);
+				}
+				// The server only hears about settings with an upload, and there are none now: tell it.
+				clientThread.invokeLater(followUp::now);
+			}
+			if ("publicProfile".equals(e.getKey()))
+			{
+				accountActions.offerReset();
 			}
 		}
 	}

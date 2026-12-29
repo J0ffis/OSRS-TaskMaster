@@ -32,6 +32,7 @@ class AccountActions
 	@Inject private UploadKeyStore keys;
 	@Inject private UploadApi api;
 	@Inject private UploadService upload;
+	@Inject private ServerFollowUp followUp;
 
 	private UploadView panel;
 
@@ -51,6 +52,10 @@ class AccountActions
 		if (key == null)
 		{
 			panel.setStatus("Turn on Automatic upload in the plugin settings and log in first.", false);
+			return;
+		}
+		if (resetUnsettled())
+		{
 			return;
 		}
 		Request request;
@@ -108,6 +113,10 @@ class AccountActions
 			panel.setStatus("Turn on Automatic upload in the plugin settings and log in first.", false);
 			return;
 		}
+		if (resetUnsettled())
+		{
+			return;
+		}
 		String link = settings.websiteUrl() + "#id=" + UploadKeys.deriveId(key);
 		SwingUtilities.invokeLater(() ->
 		{
@@ -132,8 +141,9 @@ class AccountActions
 
 	/**
 	 * Reset my links: the server moves the profile, goals and picks to a new key, so every old
-	 * link stops working (how a leaked owner link is revoked). The new key is only kept once the
-	 * server has confirmed. Uploads wait meanwhile, so none can recreate the old profile.
+	 * link stops working (how a leaked owner link is revoked). The new key only becomes the account's
+	 * once the server has confirmed ({@link ServerFollowUp}). Uploads wait meanwhile, so none can
+	 * recreate the old profile.
 	 */
 	void resetLinks()
 	{
@@ -143,65 +153,42 @@ class AccountActions
 			panel.setStatus("Nothing has been uploaded for this account, so there are no links to reset.", true);
 			return;
 		}
+		if (resetUnsettled())
+		{
+			return;
+		}
 		if (upload.busy())
 		{
 			panel.setStatus("An upload is in progress. Try Reset my links again in a moment.", false);
 			return;
 		}
-		String newKey = UploadKeyStore.newKey();
-		Request request;
-		try
-		{
-			request = api.rotate(oldKey, newKey);
-		}
-		catch (IllegalArgumentException ex)
-		{
-			panel.setStatus("The upload server address isn't valid.", false);
-			return;
-		}
-		// The key is written for this account even if the player logs out or switches account
-		// before the reply comes.
-		String profileKey = keys.profileKey();
-		upload.lock();
 		panel.setStatus("Resetting your links...", true);
-		httpClient.newCall(request).enqueue(new Callback()
-		{
-			@Override
-			public void onFailure(Call call, IOException ex)
-			{
-				upload.unlock();
-				panel.setStatus("Couldn't reach the upload server, so your links weren't changed. Try again later.", false);
-			}
+		// Kept for this account even if the player logs out or switches account before the reply comes.
+		followUp.startReset(keys.profileKey(), oldKey);
+	}
 
-			@Override
-			public void onResponse(Call call, Response response)
-			{
-				boolean reset = false;
-				try (Response r = response)
-				{
-					if (r.isSuccessful() || r.code() == 404)
-					{
-						// 404: nothing on the server yet, so a new key alone gives new links. Kept
-						// before uploads can start again, so none goes out under the old key.
-						keys.set(profileKey, newKey);
-						reset = true;
-						panel.setStatus("Your links were reset. Old links no longer work; use Open website and Copy share link for the new ones.", true);
-					}
-					else
-					{
-						panel.setStatus("The server couldn't reset your links (error " + r.code() + "). Nothing was changed.", false);
-					}
-				}
-				finally
-				{
-					upload.unlock();
-				}
-				if (reset)
-				{
-					clientThread.invokeLater(upload::fetchPicks);
-				}
-			}
-		});
+	/**
+	 * Whether a link reset is still waiting for the server's answer: until then nobody knows which key,
+	 * and so which links, are the right ones. Says so, and asks the server again.
+	 */
+	private boolean resetUnsettled()
+	{
+		if (keys.pending(keys.profileKey()) == null)
+		{
+			return false;
+		}
+		panel.setStatus("Your link reset is still waiting for the upload server. Try again in a moment.", false);
+		followUp.now();
+		return true;
+	}
+
+	/** Show my profile publicly was switched off: links given out still work, so offer to reset them. Only offered. */
+	void offerReset()
+	{
+		if (settings.autoUpload() && !config.publicProfile() && keys.get(false) != null)
+		{
+			panel.offerReset();
+		}
 	}
 
 	/** Delete uploaded data: removes it from the server, turns uploads off and retires the key. */
@@ -211,6 +198,10 @@ class AccountActions
 		if (key == null)
 		{
 			panel.setStatus("Nothing has been uploaded for this account.", true);
+			return;
+		}
+		if (resetUnsettled())
+		{
 			return;
 		}
 		Request request;
@@ -259,6 +250,7 @@ class AccountActions
 					// Switching uploads back on later mustn't put the name on the hiscores again.
 					settings.switchOffHiscore();
 					keys.set(profileKey, null);
+					keys.setOffTold(profileKey, null);
 					// Straight to the panel and the alerts: the setting may not have changed (a test
 					// run has it off already), so no ConfigChanged would do it.
 					clientThread.invokeLater(() ->
@@ -288,7 +280,7 @@ class AccountActions
 	{
 		String site = settings.websiteUrl();
 		String key = settings.autoUpload() ? keys.get(false) : null;
-		if (key == null)
+		if (key == null || resetUnsettled())
 		{
 			browse(site);
 			return;

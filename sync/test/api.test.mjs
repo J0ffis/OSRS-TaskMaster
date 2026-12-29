@@ -63,7 +63,8 @@ test("a league upload is its own profile, keeps a cleaned multiplier, and is nev
   const mk = newKey(), mp = profile(uniq());
   mp.leagueTrophies = [{ league: "Demonic Pacts", tier: "rune" }, { league: "Demonic Pacts", tier: "bronze" }, { league: "Raging Echoes", tier: "golden" }, { league: "<b>", tier: "iron" }, { league: "", tier: "dragon" }, "x"];
   assert.equal((await api("PUT", "/v1/profile", { key: mk, body: { profile: mp } })).status, 200);
-  assert.deepEqual((await api("GET", `/v1/profile/${(await ids(mk)).id}`)).data.profile.leagueTrophies, [{ league: "Demonic Pacts", tier: "rune" }, { league: "b", tier: "iron" }]);
+  const mine = await ids(mk);
+  assert.deepEqual((await api("GET", `/v1/profile/${mine.id}`, { headers: { "X-Edit-Token": mine.edit } })).data.profile.leagueTrophies, [{ league: "Demonic Pacts", tier: "rune" }, { league: "b", tier: "iron" }]);
   const lk = newKey(), lq = profile(uniq());
   lq.player.league = { name: "Demonic Pacts League", xpMultiplier: 2, points: 777 }; lq.leagueTrophies = [{ league: "X", tier: "bronze" }];
   assert.equal((await api("PUT", "/v1/profile", { key: lk, body: { profile: lq } })).status, 200);

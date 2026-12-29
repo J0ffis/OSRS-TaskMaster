@@ -30,7 +30,8 @@ export async function api(path, opts) {
 export const keyOf = (name) => String(name).trim().toLowerCase().replace(/[\s_-]+/g, " ");
 export const local = {
   names: () => store.json("tm.profileNames", []),
-  get: (name) => store.json(`tm.profile:${keyOf(name)}`, null),
+  // Cleaned here too, for profiles kept from before pasted ones were cleaned.
+  get: (name) => cleanServerText(store.json(`tm.profile:${keyOf(name)}`, null)),
   put(snap) {
     const name = snap.player.name;
     // Throws when the browser refuses it (storage full or blocked): the caller says so.
@@ -61,7 +62,12 @@ export const links = {
     links.save([merged, ...links.all().filter((l) => l.id !== link.id)]);
   },
   byId: (id) => links.all().find((l) => l.id === id),
-  byName: (name) => links.all().find((l) => keyOf(l.name) === keyOf(name)),
+  // Two profiles can share a name (a league account and its main, or somebody else using it): the
+  // player's own, the one this browser can edit, comes first.
+  byName(name) {
+    const named = links.all().filter((l) => keyOf(l.name) === keyOf(name));
+    return named.find((l) => l.edit) ?? named[0];
+  },
   remove: (id) => links.save(links.all().filter((l) => l.id !== id)),
 };
 

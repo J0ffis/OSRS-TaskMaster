@@ -70,6 +70,18 @@ class UploadApi
 			.build();
 	}
 
+	/** Automatic upload is off: take the public page down and delete the bank counts; without {@code hiscore}, the name comes off the hiscores too. */
+	Request switchedOff(String key, boolean hiscore)
+	{
+		Map<String, Object> body = new LinkedHashMap<>();
+		body.put("hiscore", hiscore);
+		return new Request.Builder()
+			.url(settings.serverUrl() + "/v1/profile/off")
+			.header("Authorization", "Bearer " + key)
+			.post(RequestBody.create(JSON, gson.toJson(body)))
+			.build();
+	}
+
 	/** Delete everything uploaded under this key. */
 	Request delete(String key)
 	{

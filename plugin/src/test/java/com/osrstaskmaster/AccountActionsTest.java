@@ -199,20 +199,17 @@ public class AccountActionsTest
 	}
 
 	@Test
-	public void aRefusedOrUnreachableResetChangesNothing()
+	public void aRefusedResetChangesNothing()
 	{
-		Rig refused = rigAnswering(500, "{}");
-		refused.actions.resetLinks();
-		await(() -> refused.view.said("The server couldn't reset your links (error 500). Nothing was changed."));
-		assertEquals(KEY, refused.keys.current);
-		assertFalse(refused.upload.busy());
-
-		Rig down = new Rig();
-		down.server.answer = req -> null;
-		down.actions.resetLinks();
-		await(() -> down.view.said("Couldn't reach the upload server, so your links weren't changed."));
-		assertEquals(KEY, down.keys.current);
-		assertFalse(down.upload.busy());
+		for (int code : new int[]{400, 429})
+		{
+			Rig refused = rigAnswering(code, "{}");
+			refused.actions.resetLinks();
+			await(() -> refused.view.said("The server couldn't reset your links (error " + code + "). Nothing was changed."));
+			await(() -> !refused.upload.busy());
+			assertEquals(KEY, refused.keys.current);
+			assertNull("nothing left to settle", refused.keys.pending(PROFILE_KEY));
+		}
 	}
 
 	@Test
