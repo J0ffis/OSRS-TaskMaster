@@ -63,9 +63,11 @@ class TaskMasterPanel extends PluginPanel implements UploadView
 	private final JLabel hiscoreNote = new JLabel();
 	private final IconSources icons = new IconSources();
 	private final PicksSection picksSection;
+	private final Actions actions;
 
 	TaskMasterPanel(Actions actions)
 	{
+		this.actions = actions;
 		setLayout(new BorderLayout());
 		setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
@@ -212,6 +214,26 @@ class TaskMasterPanel extends PluginPanel implements UploadView
 			}
 			revalidate();
 			repaint();
+		});
+	}
+
+	/** A question of its own, not a status line: the player is in the settings then, where this panel isn't showing. */
+	@Override
+	public void offerReset()
+	{
+		SwingUtilities.invokeLater(() ->
+		{
+			Object[] answers = {"Reset my links", "Keep my links"};
+			int answer = JOptionPane.showOptionDialog(this,
+				"Your profile can no longer be looked up by name.\n"
+					+ "Anyone who already has a link to it can still open it.\n\n"
+					+ "Reset my links stops every shared link from working, and gives you new ones.\n"
+					+ "Your goals and suggestions are kept.",
+				"Reset your links too?", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, answers, answers[1]);
+			if (answer == 0)
+			{
+				actions.resetLinks();
+			}
 		});
 	}
 

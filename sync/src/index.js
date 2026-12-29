@@ -17,6 +17,8 @@
 //   POST   /v1/profile/rotate     Authorization: Bearer <old key>  { newKey }: move the profile,
 //                                                               goals and picks to a new key, so
 //                                                               every old link stops working (*)
+//   POST   /v1/profile/off        Authorization: Bearer <key>   { hiscore }: Automatic upload was switched
+//                                                               off: no longer public, bank counts gone (*)
 //   GET    /v1/profile/:id                                      profile + goals (anyone with the id; the
 //                                                               owner's X-Edit-Token adds the bank counts
 //                                                               and when Slayer tasks were finished)
@@ -107,6 +109,7 @@ async function route(request, env) {
   const limited = m === "GET" && path.startsWith("/v1/public/") ? "lookup"
     : path === "/v1/profile" && m === "DELETE" ? "delete"
     : path === "/v1/profile/rotate" && m === "POST" ? "rotate"
+    : path === "/v1/profile/off" && m === "POST" ? "off"
     : path === "/v1/hiscores" && m === "GET" ? "hiscores"
     : path === "/v1/admin/stats" && m === "GET" ? "admin" : null;
   if (limited && await tooMany(request, env, limited)) {
@@ -114,7 +117,7 @@ async function route(request, env) {
   }
   // What the website and the plugin do all the time gets a far higher limit: a page asks for its
   // profile every 10 minutes and the plugin for its picks every 5, so only a script gets near it.
-  if (/^\/v1\/(profile|goals|picks|hiscores)\/[^/]+$/.test(path) && path !== "/v1/profile/rotate"
+  if (/^\/v1\/(profile|goals|picks|hiscores)\/[^/]+$/.test(path) && limited === null
     && await tooMany(request, env, m === "GET" ? "read" : "write", env.PAGE_LIMITS)) return tooManyReply();
 
   if (path === "/v1/profile" && m === "PUT") {
@@ -127,6 +130,7 @@ async function route(request, env) {
   }
   if (path === "/v1/profile" && m === "DELETE") return remove(request, env);
   if (path === "/v1/profile/rotate" && m === "POST") return rotate(request, env);
+  if (path === "/v1/profile/off" && m === "POST") return switchedOff(request, env);
   let p;
   if ((p = path.match(/^\/v1\/profile\/([^/]+)$/)) && m === "GET") return readById(request, env, p[1]);
   if ((p = path.match(/^\/v1\/public\/([^/]+)$/)) && m === "GET") return readPublic(env, decodeName(p[1]));
@@ -228,12 +232,14 @@ async function upload(request, env) {
   let publicNote = null;
   // The hiscores show the name too, so they follow the same rule, and one covers the other.
   const joined = body.hiscore === true && !league;
-  let nameTaken = false;
+  let refused = null;
   if (isPublic || joined) {
-    nameTaken = !(await claimName(env, { id, nameKey, accountTag, now }));
-    if (isPublic && nameTaken) {
+    refused = await claimName(env, { id, nameKey, accountTag, now });
+    if (isPublic && refused) {
       isPublic = false;
-      publicNote = "Another account is already showing this name publicly, so your profile stays private for now.";
+      publicNote = refused === "blocked"
+        ? `This name was reported, so your profile can't show it publicly and stays private. ${BLOCKED_HELP}`
+        : "Another account is already showing this name publicly, so your profile stays private for now.";
     }
   }
   // Before the write below replaces the last profile: which tasks this upload finishes.
@@ -254,7 +260,7 @@ async function upload(request, env) {
   ...(known && !existing ? [env.DB.prepare("DELETE FROM hiscore_names WHERE id = ?").bind(id)] : [])]);
   if ((written.meta?.changes ?? 0) === 0) return tooSoon(Math.ceil(MIN_UPLOAD_GAP_MS / 1000));
 
-  const hiscore = await saveHiscore(env, { id, nameKey, joined, listed: joined && !nameTaken, finished, ever: joined ? allTime(finishedEver(profile), [...paid, ...finished]) : null });
+  const hiscore = await saveHiscore(env, { id, nameKey, joined, listed: joined && !refused, blocked: refused === "blocked", finished, ever: joined ? allTime(finishedEver(profile), [...paid, ...finished]) : null });
   // picksAt: when the website last saved its suggestions, so the plugin asks for them only if that
   // changed (one request fewer per upload).
   const newPicks = cleaning.picks && cleaned[0].meta?.changes > 0;
@@ -265,22 +271,23 @@ async function upload(request, env) {
  * The writes that take bank counts out of the stored goals and picks (`stored`: { goals, picks }, null
  * when there is nothing to do). Each only applies if this upload went in and nobody saved a newer list
  * meanwhile; the next upload looks again. New picks get a new time, so the panel and the website see them.
+ * `uploaded`: the profile's updated_at when they run (this upload's own time, unless given).
  * Returns { writes, picks }, `picks` true when the first of them is for the picks.
  */
-function withoutOldBank(env, id, stored, now) {
+function withoutOldBank(env, id, stored, now, uploaded = now) {
   const writes = [];
   if (!stored?.goals) return { writes, picks: false };
   const goals = JSON.parse(stored.goals);
   if (stored.picks) {
     const picks = JSON.stringify(storedWithoutBank(JSON.parse(stored.picks), goals, true));
     if (picks !== stored.picks) {
-      writes.push(env.DB.prepare("UPDATE profiles SET picks = ?, picks_at = ? WHERE id = ? AND updated_at = ? AND picks = ?").bind(picks, now, id, now, stored.picks));
+      writes.push(env.DB.prepare("UPDATE profiles SET picks = ?, picks_at = ? WHERE id = ? AND updated_at = ? AND picks = ?").bind(picks, now, id, uploaded, stored.picks));
     }
   }
   const picks = writes.length > 0;
   const cleaned = JSON.stringify(goalsWithoutBank(goals));
   if (cleaned !== stored.goals) {
-    writes.push(env.DB.prepare("UPDATE profiles SET goals = ? WHERE id = ? AND updated_at = ? AND goals = ?").bind(cleaned, id, now, stored.goals));
+    writes.push(env.DB.prepare("UPDATE profiles SET goals = ? WHERE id = ? AND updated_at = ? AND goals = ?").bind(cleaned, id, uploaded, stored.goals));
   }
   return { writes, picks };
 }
@@ -293,8 +300,11 @@ const storedWithoutBank = (picks, goals, bank) => ({ ...picksWithoutBank(picks, 
  * it, no. Older profiles of the same account, and names held by one that hasn't uploaded for
  * NAME_HOLD_MS, give it up. A holder on the hiscores may have no profile any more (the clean-up); one
  * with neither a profile nor a kept name has nothing to hold the name with.
+ * Returns null when it may, "taken", or "blocked": this profile (or another of the same account) was
+ * reported for this name and taken off by hand, which nothing but --unblock undoes.
  */
 async function claimName(env, { id, nameKey, accountTag, now }) {
+  if (await env.DB.prepare("SELECT 1 FROM name_blocks WHERE name_key = ?1 AND (id = ?2 OR account_tag = ?3)").bind(nameKey, id, accountTag).first()) return "blocked";
   const holders = (await env.DB.prepare(
     `SELECT id, account_tag, updated_at FROM profiles WHERE name_key = ?1 AND public = 1 AND id != ?2
      UNION SELECT h.id, COALESCE(p.account_tag, n.account_tag), COALESCE(p.updated_at, n.updated_at, 0)
@@ -302,7 +312,7 @@ async function claimName(env, { id, nameKey, accountTag, now }) {
        WHERE h.name_key = ?1 AND h.listed = 1 AND h.id != ?2`,
   ).bind(nameKey, id).all()).results ?? [];
   const keeps = (h) => !(accountTag && h.account_tag === accountTag) && now - h.updated_at <= NAME_HOLD_MS;
-  if (holders.some(keeps)) return false;
+  if (holders.some(keeps)) return "taken";
   if (holders.length) {
     await env.DB.batch(holders.flatMap((h) => [
       env.DB.prepare("UPDATE profiles SET public = 0 WHERE id = ?").bind(h.id),
@@ -310,8 +320,9 @@ async function claimName(env, { id, nameKey, accountTag, now }) {
       env.DB.prepare("DELETE FROM hiscore_names WHERE id = ?").bind(h.id),
     ]));
   }
-  return true;
+  return null;
 }
+const BLOCKED_HELP = "If it's your name, write to reports@taskmasterhq.app.";
 
 // ---- Hiscores (opt in) ------------------------------------------------------------------------
 
@@ -344,7 +355,7 @@ async function newlyFinished(env, id, profile, known) {
 }
 
 /** Note the finished tasks and the totals, and the All-time ones (`ever`); the reply's `hiscore` part (null when not joined). */
-async function saveHiscore(env, { id, nameKey, joined, listed, finished, ever }) {
+async function saveHiscore(env, { id, nameKey, joined, listed, blocked, finished, ever }) {
   if (!joined) {
     // Points already earned are kept for if they join again; Delete my uploaded data removes them.
     await env.DB.prepare("UPDATE hiscores SET joined = 0, listed = 0 WHERE id = ? AND joined = 1").bind(id).run();
@@ -378,7 +389,8 @@ async function saveHiscore(env, { id, nameKey, joined, listed, finished, ever })
   ).bind(id).first();
   return {
     listed, pts: me.pts, tasks: me.tasks, rank: listed && me.tasks > 0 ? me.rank : null,
-    note: listed ? null : "Another account is already showing this name, so you aren't on the hiscores. Your points still count.",
+    note: listed ? null : blocked ? `This name was reported, so you aren't on the hiscores. Your points still count. ${BLOCKED_HELP}`
+      : "Another account is already showing this name, so you aren't on the hiscores. Your points still count.",
   };
 }
 
@@ -396,7 +408,10 @@ async function hiscoreRanks(env, id, lists) {
     "SELECT h.joined, h.listed, h.pts, h.tasks, t.pts AS allPts, t.tasks AS allTasks FROM hiscores h LEFT JOIN hiscore_alltime t ON t.id = h.id WHERE h.id = ?",
   ).bind(id).first();
   if (!me?.joined) return { state: "out", ranks: {} };
-  if (!me.listed) return { state: "taken", ranks: {} };
+  if (!me.listed) {
+    const blocked = await env.DB.prepare("SELECT 1 FROM name_blocks b JOIN hiscores h ON h.name_key = b.name_key WHERE h.id = ?1 AND (b.id = ?1 OR b.account_tag = (SELECT account_tag FROM profiles WHERE id = ?1))").bind(id).first();
+    return { state: blocked ? "blocked" : "taken", ranks: {} };
+  }
   const mine = { alltime: { pts: me.allPts, tasks: me.allTasks }, pts: { pts: me.pts, tasks: me.tasks }, tasks: { pts: me.pts, tasks: me.tasks } };
   const on = lists.filter((l) => mine[l].tasks > 0);
   if (!on.length) return { state: "listed", ranks: {} };
@@ -482,13 +497,43 @@ function tooSoon(wait) {
   return json({ error: "Uploaded less than 30 seconds ago. Send it again shortly.", retryAfter: wait }, 429, { "Retry-After": String(wait) });
 }
 
-/** Every table with something about a player, under their profile id. */
+/** Every table with something about a player, under their profile id (and name_blocks, which a delete leaves). */
 const PLAYER_TABLES = ["profiles", "hiscores", "hiscore_tasks", "hiscore_alltime", "hiscore_names"];
 
 async function remove(request, env) {
   const { id } = await deriveIds(bearer(request));
   const gone = await env.DB.batch(PLAYER_TABLES.map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE id = ?`).bind(id)));
   return json({ ok: true, deleted: gone.some((r) => (r.meta?.changes ?? 0) > 0) }, 200);
+}
+
+/**
+ * Automatic upload was switched off: the profile is no longer public and its bank counts go, with what
+ * they left in the goals and picks. The player stays on the hiscores, without a link, unless the body
+ * says `hiscore: false` (Join the hiscores is off too): then the name comes off and the points are kept.
+ * Only ever changes what is there, so it can't bring a deleted profile back, and it isn't an upload:
+ * the three months still count from the last one. `found: false` when there was nothing.
+ */
+async function switchedOff(request, env) {
+  const { id } = await deriveIds(bearer(request));
+  let body;
+  try { body = JSON.parse((await readBody(request, 1_000)) || "{}"); } catch { throw new HttpError(400, "Body isn't JSON"); }
+  const leave = body?.hiscore === false;
+  const [profile] = await env.DB.batch([
+    env.DB.prepare(`UPDATE profiles SET public = 0, profile = CASE WHEN ${HAS_BANK} THEN json_remove(profile, '$.supplies') ELSE profile END WHERE id = ?`).bind(id),
+    ...(leave ? [
+      env.DB.prepare("UPDATE hiscores SET joined = 0, listed = 0 WHERE id = ?").bind(id),
+      env.DB.prepare("DELETE FROM hiscore_names WHERE id = ?").bind(id),
+    ] : []),
+  ]);
+  // From here on the website can't save counts back (requireEditToken), so one more look is enough if
+  // it saved a list in between.
+  for (let i = 0; i < 3; i++) {
+    const row = await env.DB.prepare(`SELECT updated_at, goals, picks FROM profiles WHERE id = ? AND ${MAY_HOLD_BANK}`).bind(id).first();
+    const { writes } = row ? withoutOldBank(env, id, row, Date.now(), row.updated_at) : { writes: [] };
+    if (!writes.length || (await env.DB.batch(writes)).every((r) => (r.meta?.changes ?? 0) > 0)) break;
+  }
+  const h = await env.DB.prepare("SELECT listed FROM hiscores WHERE id = ?").bind(id).first();
+  return json({ ok: true, found: (profile.meta?.changes ?? 0) > 0 || !!h, listed: h?.listed === 1 }, 200);
 }
 
 /**
@@ -513,13 +558,17 @@ async function rotate(request, env) {
   await env.DB.batch([
     env.DB.prepare("UPDATE profiles SET id = ?, edit_hash = ? WHERE id = ?").bind(to.id, to.editHash, from.id),
     ...PLAYER_TABLES.filter((t) => t !== "profiles").map((t) => env.DB.prepare(`UPDATE ${t} SET id = ? WHERE id = ?`).bind(to.id, from.id)),
+    env.DB.prepare("UPDATE OR REPLACE name_blocks SET id = ? WHERE id = ?").bind(to.id, from.id),
   ]);
   return json({ ok: true, id: to.id }, 200);
 }
 
+/** What the owner chose to show, from their saved view: the hiscores badge and the league trophies. */
+const SHOWN = "json_extract(picks, '$.view.showcase.hiscore') AS badge, json_extract(picks, '$.view.leagueBadges') AS badges";
+
 async function readById(request, env, id) {
   if (!ID_RE.test(id)) throw new HttpError(404, "No profile here");
-  const row = await env.DB.prepare("SELECT id, public, updated_at, profile, goals, picks_at, edit_hash, json_extract(picks, '$.view.showcase.hiscore') AS badge FROM profiles WHERE id = ?").bind(id).first();
+  const row = await env.DB.prepare(`SELECT id, public, updated_at, profile, goals, picks_at, edit_hash, ${SHOWN} FROM profiles WHERE id = ?`).bind(id).first();
   if (!row) throw new HttpError(404, "No profile here");
   // The owner's own page sends the edit token and gets everything. Anyone else (a share link, a
   // public profile) gets the profile without the times of each finished Slayer task, which would
@@ -530,7 +579,7 @@ async function readById(request, env, id) {
 
 async function readPublic(env, name) {
   if (!NAME_RE.test(name)) throw new HttpError(404, "No public profile with that name");
-  const row = await env.DB.prepare("SELECT id, public, updated_at, profile, goals, picks_at, json_extract(picks, '$.view.showcase.hiscore') AS badge FROM profiles WHERE name_key = ? AND public = 1 ORDER BY updated_at DESC LIMIT 1")
+  const row = await env.DB.prepare(`SELECT id, public, updated_at, profile, goals, picks_at, ${SHOWN} FROM profiles WHERE name_key = ? AND public = 1 ORDER BY updated_at DESC LIMIT 1`)
     .bind(normName(name)).first();
   if (!row) throw new HttpError(404, "No public profile with that name");
   return profileResponse(row, await badgeRank(env, row, false));
@@ -812,10 +861,18 @@ function cleanSupplies(s) {
   return asOf ? { asOf, counts } : null;
 }
 
-/** Parts of a profile only its owner is shown: when each Slayer task was finished, and the supply counts. */
-function forVisitors(profileJson) {
+/**
+ * The profile without what only its owner is shown: when each Slayer task was finished, the supply
+ * counts, and the league trophies they haven't chosen to show (`badges`: the chosen leagues, as JSON).
+ */
+function forVisitors(profileJson, badges) {
   const profile = JSON.parse(profileJson);
   delete profile.supplies;
+  if (Array.isArray(profile.leagueTrophies)) {
+    const chosen = new Set(JSON.parse(badges || "[]"));
+    profile.leagueTrophies = profile.leagueTrophies.filter((t) => chosen.has(t.league));
+    if (!profile.leagueTrophies.length) delete profile.leagueTrophies;
+  }
   if (profile?.slayer && typeof profile.slayer === "object") delete profile.slayer.finished;
   return JSON.stringify(profile);
 }
@@ -834,7 +891,7 @@ function profileResponse(row, hiscore, owner = false) {
   });
   // The stored profile is already JSON (up to 600 KB): for the owner it goes into the reply as it
   // is, not parsed and written out again, which would cost CPU on every read.
-  return jsonText(`${rest.slice(0, -1)},"profile":${owner ? row.profile : forVisitors(row.profile)}}`, 200);
+  return jsonText(`${rest.slice(0, -1)},"profile":${owner ? row.profile : forVisitors(row.profile, row.badges)}}`, 200);
 }
 
 /**

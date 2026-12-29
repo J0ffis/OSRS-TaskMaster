@@ -4,7 +4,7 @@
 // every string in it (and every key) loses the characters that could open or close markup:
 // "<" and ">" are dropped and a double quote becomes a single one. The page also escapes text
 // where it builds HTML (esc() in app.js); this is the second layer, for any place that doesn't.
-// Real profile text never needs these characters.
+// Real profile text never needs these characters. Pasted profiles go through it too (ui/import.js).
 
 const clean = (s) => s.replace(/[<>]/g, "").replace(/"/g, "'");
 

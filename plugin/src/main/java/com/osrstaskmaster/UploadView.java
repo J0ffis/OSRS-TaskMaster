@@ -17,6 +17,9 @@ interface UploadView
 
 	void setUploadEnabled(boolean on, boolean hasKey);
 
+	/** Ask whether to reset the links too, now that the profile isn't public any more. Does nothing without a yes. */
+	void offerReset();
+
 	/** The hiscores line: shown while joined, with your score (null: none has come back yet). */
 	void setHiscore(boolean joined, String line);
 }

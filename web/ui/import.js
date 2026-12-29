@@ -1,6 +1,7 @@
 // Importing a profile: paste box, file drop, the list of known profiles.
 
 import { UPLOAD_LIVE } from "../config.js";
+import { cleanServerText } from "../server-text.js";
 import { store } from "../storage.js";
 import { keyOf, links, load, local } from "./data.js";
 import { $, esc } from "./dom.js";
@@ -26,7 +27,8 @@ function importError(msg) {
 function importProfile(text) {
   importError(null);
   let snap;
-  try { snap = JSON.parse(String(text).trim()); } catch { snap = null; }
+  // Cleaned like the upload service's replies: a pasted profile may be somebody else's file.
+  try { snap = cleanServerText(JSON.parse(String(text).trim())); } catch { snap = null; }
   if (!snap || typeof snap !== "object" || typeof snap.player?.name !== "string" || !snap.skills) {
     return importError("That isn't an OSRS TaskMaster profile. In RuneLite, click Copy my profile in the OSRS TaskMaster panel, then paste here.");
   }

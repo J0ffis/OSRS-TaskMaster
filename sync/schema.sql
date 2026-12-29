@@ -70,6 +70,17 @@ CREATE TABLE IF NOT EXISTS hiscore_names (
   updated_at  INTEGER NOT NULL
 );
 
+-- Names a profile may not show, after a report (scripts/remove-public.mjs --block): not publicly, and not
+-- on the hiscores. The account tag is there so a new key for the same account doesn't get round it.
+-- Kept through link resets, the clean-up and Delete my uploaded data; only --unblock removes a row.
+CREATE TABLE IF NOT EXISTS name_blocks (
+  id          TEXT NOT NULL,
+  name_key    TEXT NOT NULL,
+  account_tag TEXT,
+  created_at  INTEGER NOT NULL,
+  PRIMARY KEY (name_key, id)
+) WITHOUT ROWID;
+
 -- How many new profiles each network made this hour (src/limits.js). net is a hash that changes every
 -- hour, never an address; rows are deleted when their hour is over.
 CREATE TABLE IF NOT EXISTS new_profiles (

@@ -125,7 +125,7 @@ const TAB_RENDER = {
     return `<div class="skillgrid">${SKILLS.filter((k) => s.skills?.[k]).map((k) => {
       const { level, xp } = s.skills[k];
       // At 99 the level can't move, so show XP instead.
-      return `<div class="sk ${level >= 99 ? "max" : ""}" title="${xp.toLocaleString()} XP${level < 99 ? ` · ${fmt(xpForLevel(level + 1) - xp)} to ${level + 1}` : ""}"><span>${iconImg(spriteUrl(`skill-${k}`), { cls: "gicon tiny" })}${cap(k)}</span><span class="q">${starHTML("skill", k, shown, cap(k))}<b>${level >= 99 ? fmt(xp) : level}</b></span></div>`;
+      return `<div class="sk ${level >= 99 ? "max" : ""}" title="${esc(xp.toLocaleString())} XP${level < 99 ? ` · ${fmt(xpForLevel(level + 1) - xp)} to ${level + 1}` : ""}"><span>${iconImg(spriteUrl(`skill-${k}`), { cls: "gicon tiny" })}${cap(k)}</span><span class="q">${starHTML("skill", k, shown, cap(k))}<b>${esc(level >= 99 ? fmt(xp) : level)}</b></span></div>`;
     }).join("")}</div>`;
   },
   quests(s) {
@@ -165,7 +165,7 @@ const TAB_RENDER = {
     const tierLink = (t) => `<a class="plainlink" href="${esc(wikiGo(`${t} Combat Achievements`))}" target="_blank" rel="noopener noreferrer" title="Open the ${t} combat achievements on the OSRS Wiki">${t}</a>`;
     const rows = CA_TIERS.map((t) => {
       const b = a.caByTier[t];
-      return `<tr><td>${iconImg(spriteUrl(`ca-${t.toLowerCase()}`), { cls: "gicon tiny" })}${tierLink(t)}</td><td class="num">${b.total ? `${b.done}/${b.total}` : "—"}</td><td class="num">${ca.thresholds?.[t] ?? "—"}</td></tr>`;
+      return `<tr><td>${iconImg(spriteUrl(`ca-${t.toLowerCase()}`), { cls: "gicon tiny" })}${tierLink(t)}</td><td class="num">${b.total ? `${b.done}/${b.total}` : "—"}</td><td class="num">${esc(ca.thresholds?.[t] ?? "—")}</td></tr>`;
     }).join("");
     // The tasks, by tier, are under the boss field (caLists): one boss at a time, typed.
     const tasks = ca.tasks ?? [];
@@ -175,13 +175,13 @@ const TAB_RENDER = {
         <label class="check"><input type="checkbox" data-ca-filter="hide" ${state.caHideDone ? "checked" : ""}> Hide completed tasks</label>
       </div>` : "";
     return `<table class="list"><thead><tr><th>Tier</th><th class="num">Tasks</th><th class="num">Points needed</th></tr></thead><tbody>${rows}</tbody></table>
-      <p class="note">${ca.points ?? 0} points · current reward tier: ${esc(a.caRank)}${a.caNext ? ` · ${a.caNext.gap} to ${a.caNext.tier}` : ""}${a.caNext && tasks.length && !isReadOnly() ? `<button id="cabtn" type="button" class="btn tiny" data-ca-plan>Plan a tier</button>` : ""}</p>
+      <p class="note">${esc(ca.points ?? 0)} points · current reward tier: ${esc(a.caRank)}${a.caNext ? ` · ${esc(a.caNext.gap)} to ${esc(a.caNext.tier)}` : ""}${a.caNext && tasks.length && !isReadOnly() ? `<button id="cabtn" type="button" class="btn tiny" data-ca-plan>Plan a tier</button>` : ""}</p>
       ${filters}
       <div class="tflist">${caLists(s)}</div>`;
   },
   clog(s) {
     const log = s.collectionLog ?? {};
-    const cats = Object.entries(log.categories ?? {}).map(([c, v]) => `<tr><td>${esc(c)}</td><td class="num">${v.obtained}/${v.total}</td></tr>`).join("");
+    const cats = Object.entries(log.categories ?? {}).map(([c, v]) => `<tr><td>${esc(c)}</td><td class="num">${esc(v?.obtained ?? 0)}/${esc(v?.total ?? 0)}</td></tr>`).join("");
     const rk = clogRank(s);
     const rankLine = log.total ? `<p class="note">${rk.current ? `Rank: <b>${esc(rk.current.name)}</b>. ` : "No rank yet. "}${rk.next
       ? `${rk.next.items - log.obtained} more logged items for ${esc(rk.next.name)} (${rk.next.items}).` : "Top rank reached."}</p>` : "";

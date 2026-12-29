@@ -43,6 +43,14 @@ test("config: the deployed service keeps no request logs (profile ids are in the
   assert.match(read("wrangler.toml"), /^.observability.[^e]*enabled = false/m);
 });
 
+test("config: both Workers answer on their own address only, not on workers.dev", () => {
+  for (const f of ["wrangler.toml", "hiscores.toml"]) {
+    const top = read(f).split(/^\[/m)[0]; // settings above the first table
+    assert.match(top, /^workers_dev = false\r?$/m, f);
+    assert.match(top, /^preview_urls = false\r?$/m, f);
+  }
+});
+
 test("config: the clean-up runs every hour, and each limiter counts apart", () => {
   const toml = read("wrangler.toml");
   assert.match(toml, /^crons = \["17 \* \* \* \*"\]/m);

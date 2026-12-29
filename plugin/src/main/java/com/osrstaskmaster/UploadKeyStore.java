@@ -16,6 +16,10 @@ import net.runelite.client.config.ConfigManager;
 class UploadKeyStore
 {
 	private static final String KEY_UPLOAD = "uploadKey";
+	/** The new key of a link reset the server hasn't confirmed yet (see {@link ServerFollowUp}). */
+	private static final String KEY_PENDING = "uploadKeyPending";
+	/** Which server, profile and hiscores setting it has been told Automatic upload is off for. */
+	private static final String KEY_OFF_TOLD = "uploadsOffTold";
 
 	@Inject private ConfigManager configManager;
 
@@ -48,31 +52,63 @@ class UploadKeyStore
 	/** The upload key kept under a RuneLite profile key (readable after logging out too), or null. Any thread. */
 	String stored(String profileKey)
 	{
-		String k = profileKey == null ? null : configManager.getConfiguration(TaskMasterConfig.GROUP, profileKey, KEY_UPLOAD);
-		return k == null || k.isEmpty() ? null : k;
+		return read(profileKey, KEY_UPLOAD);
+	}
+
+	/** The new key of a link reset still waiting for the server's answer, or null. Any thread. */
+	String pending(String profileKey)
+	{
+		return read(profileKey, KEY_PENDING);
+	}
+
+	void setPending(String profileKey, String newKey)
+	{
+		write(profileKey, KEY_PENDING, newKey);
+	}
+
+	/** What the server was last told about Automatic upload being off, or null: nothing since the last upload. Any thread. */
+	String offTold(String profileKey)
+	{
+		return read(profileKey, KEY_OFF_TOLD);
+	}
+
+	void setOffTold(String profileKey, String told)
+	{
+		write(profileKey, KEY_OFF_TOLD, told);
+	}
+
+	private String read(String profileKey, String name)
+	{
+		String v = profileKey == null ? null : configManager.getConfiguration(TaskMasterConfig.GROUP, profileKey, name);
+		return v == null || v.isEmpty() ? null : v;
 	}
 
 	/** Store (or with null, remove) the upload key under a RuneLite profile key. Any thread. */
 	void set(String profileKey, String key)
 	{
+		write(profileKey, KEY_UPLOAD, key);
+	}
+
+	private void write(String profileKey, String name, String value)
+	{
 		if (profileKey == null)
 		{
-			if (key == null)
+			if (value == null)
 			{
-				configManager.unsetRSProfileConfiguration(TaskMasterConfig.GROUP, KEY_UPLOAD);
+				configManager.unsetRSProfileConfiguration(TaskMasterConfig.GROUP, name);
 			}
 			else
 			{
-				configManager.setRSProfileConfiguration(TaskMasterConfig.GROUP, KEY_UPLOAD, key);
+				configManager.setRSProfileConfiguration(TaskMasterConfig.GROUP, name, value);
 			}
 		}
-		else if (key == null)
+		else if (value == null)
 		{
-			configManager.unsetConfiguration(TaskMasterConfig.GROUP, profileKey, KEY_UPLOAD);
+			configManager.unsetConfiguration(TaskMasterConfig.GROUP, profileKey, name);
 		}
 		else
 		{
-			configManager.setConfiguration(TaskMasterConfig.GROUP, profileKey, KEY_UPLOAD, key);
+			configManager.setConfiguration(TaskMasterConfig.GROUP, profileKey, name, value);
 		}
 	}
 }

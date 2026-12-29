@@ -160,7 +160,10 @@ again with none, delete that folder, or start with `Local-TaskMaster Testing.bat
    or Tasks done. A badge with your rank shows beside your other favourites, and visitors see it too:
    clicking it takes them to your row on the hiscores. For you, clicking it changes the badge.
    Points and Tasks done are there once you've finished something with TaskMaster.
-6. Switch it off again: your name comes off all three tabs, and the badge goes with it.
+6. Switch it off again: your name comes off all three tabs, and the badge goes with it. This also works
+   with Automatic upload already off.
+7. Switch off only **Automatic upload**: the panel says your public page is down. Your name stays on the
+   hiscores, without a link.
 
 To see the local page with players on it, run `npm run sample-hiscores` in the `sync` folder: it adds
 60 made-up ones on your PC only. `npm run sample-hiscores:clear` removes them. *Sample 03*, *06* and *09* have a hiscores badge.

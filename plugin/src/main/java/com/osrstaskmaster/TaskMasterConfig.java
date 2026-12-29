@@ -159,7 +159,10 @@ public interface TaskMasterConfig extends Config
 			+ "kill pace, league details and league trophies to<br>"
 			+ "the TaskMaster server so the website stays up to<br>"
 			+ "date. Never your gear. Bank only if you enable the<br>"
-			+ "option below. Off by default."
+			+ "option below. Off by default. Turning it off takes<br>"
+			+ "your public page down and deletes bank counts;<br>"
+			+ "private links and your hiscores entry stay. The<br>"
+			+ "rest is deleted after 3 months without an upload."
 			+ (UPLOAD_LIVE ? "" : "<br>Not live yet: use Local-TaskMaster Testing.bat."),
 		section = uploadSection,
 		position = 11
@@ -178,7 +181,7 @@ public interface TaskMasterConfig extends Config
 			+ "bars, gems, planks, logs, secondaries, quest items)<br>"
 			+ "for supply goals. Nothing else is read: no other<br>"
 			+ "items, totals or value. Only you can see them.<br>"
-			+ "Turning this off deletes them.",
+			+ "Turning this or Automatic upload off deletes them.",
 		section = uploadSection,
 		position = 12
 	)
@@ -191,9 +194,10 @@ public interface TaskMasterConfig extends Config
 		keyName = "publicProfile",
 		name = "Show my profile publicly",
 		description = "Lets anyone look you up by name on the website.<br>"
-			+ "Off: only people with your link can see it.<br>"
-			+ "Names aren't verified. Needs Automatic upload.<br>"
-			+ "Reset my links revokes links already shared.",
+			+ "Off: only people with your link can see it, and<br>"
+			+ "you're offered Reset my links to stop links already<br>"
+			+ "shared. Names aren't verified. Needs Automatic<br>"
+			+ "upload: turning that off takes the page down too.",
 		section = uploadSection,
 		position = 13
 	)
@@ -209,9 +213,11 @@ public interface TaskMasterConfig extends Config
 			+ "everyone on the website: tasks finished after<br>"
 			+ "you join, and an all-time total that adds the<br>"
 			+ "quests, diaries, combat tasks and collection log<br>"
-			+ "ranks from before. Needs Automatic upload:<br>"
-			+ "turn this off while that is on, and your name<br>"
-			+ "comes off.",
+			+ "ranks from before. Needs Automatic upload to<br>"
+			+ "join and to count tasks. Turning that off keeps<br>"
+			+ "your name here, without a link to your profile.<br>"
+			+ "Turn this off and your name comes off; your<br>"
+			+ "points are kept in case you come back.",
 		section = uploadSection,
 		position = 14
 	)
