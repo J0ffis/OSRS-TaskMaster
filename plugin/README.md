@@ -34,7 +34,7 @@ uploaded.
 opt in to **Include certain bank data within uploads** (off by default; it needs Automatic upload):
 see *Supply counts* below.
 
-The latest profile is also saved on your PC in `.runelite/plugin-data/TaskMaster/<name>.json`
+The latest profile is also saved on your PC in `.runelite/plugin-data/osrs-taskmaster/<name>.json`
 (**Save profile as...** in the panel saves a copy wherever you choose), so you can load the file on the website instead of pasting.
 
 ## Automatic upload (optional)

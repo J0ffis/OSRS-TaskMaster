@@ -41,17 +41,19 @@ import net.runelite.client.util.Text;
  * <p>Builds a snapshot of the player's progress ({@link SnapshotCollector}), adds what can only be
  * seen at certain moments (collection log items, kill counts from chat; kept in
  * {@link ProgressStore}), and hands it to the player: copied to the clipboard, saved to
- * {@code .runelite/plugin-data/TaskMaster/<name>.json} and, only if the player switches on Automatic
- * upload, sent to the upload service (sync/). Never reads inventory or equipment; reads the bank only
+ * {@code .runelite/plugin-data/osrs-taskmaster/<name>.json} and, only if the player switches on
+ * Automatic upload, sent to the upload service (sync/). Never reads inventory or equipment; reads the bank only
  * when it is opened and only after the player opts in to Automatic upload and the bank option (see
  * {@link SupplyTracker}).
  */
 @Slf4j
 @PluginDescriptor(
 	name = "OSRS TaskMaster",
-	// The plugin's own folder (getPluginDirectory) is named after internalName and must never change.
-	// legacyDataDirectory: RuneLite moves the folder older versions made in .runelite/ into it.
-	internalName = "TaskMaster",
+	// Must equal the Plugin Hub entry's file name (plugins/osrs-taskmaster), or the Hub's build fails.
+	// The plugin's own folder (getPluginDirectory) is named after it too: .runelite/plugin-data/osrs-taskmaster.
+	// legacyDataDirectory: RuneLite moves the folder the oldest versions made in .runelite/ into it. Test
+	// versions in between used plugin-data/TaskMaster; that one stays, and new profile files are saved here.
+	internalName = "osrs-taskmaster",
 	legacyDataDirectory = "osrs-taskmaster",
 	description = "Suggests what to grind next from your own progress, on the OSRS TaskMaster website",
 	tags = {"goals", "planner", "collection", "combat achievements", "diary", "quests"}
