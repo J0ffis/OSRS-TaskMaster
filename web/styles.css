@@ -325,10 +325,13 @@ button.leaguetrophy.more { cursor: pointer; }
 .card { --c: var(--gold); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px;
   display: flex; flex-direction: column; gap: 10px; position: relative; overflow: hidden; animation: rise .3s ease-out; }
 .card::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--c); }
-.card .cat { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--c); font-weight: 600; display: flex; justify-content: space-between; }
-.card .effort { color: var(--muted); font-weight: 500; }
-.card .catright { display: inline-flex; align-items: center; gap: 8px; }
-.card .pts { color: var(--good); font-weight: 600; white-space: nowrap; text-transform: none; letter-spacing: 0; }
+.card .cat { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--c); font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+/* One line each: a long category shortens before the size or status beside it gives way. */
+.card .catname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .cat > :not(.catname) { flex: none; }
+.card .effort { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.card .cardmeta { display: flex; flex-wrap: wrap; gap: 0 10px; margin-top: -4px; font-size: 12px; line-height: 1.4; }
+.card .pts { color: var(--good); font-size: 12px; font-weight: 600; white-space: nowrap; text-transform: none; letter-spacing: 0; }
 .card .est { color: var(--gold); font-weight: 500; white-space: nowrap; text-transform: none; letter-spacing: 0; }
 .card h3 { font: 600 20px/1.2 var(--serif); margin: 0; }
 .card .detail { color: #d6c8af; margin: 0; font-size: 14px; }
@@ -415,7 +418,7 @@ button.tierbox:hover { outline: 2px solid var(--gold); outline-offset: 1px; }
 /* In Mixed, the top stripe, badge and progress bar use the tier colour (matching the tier bar
    above); the category name keeps its own colour, the same as in the single-tier views. */
 .cards.mix .card .catname { color: var(--cat); }
-.tierbadge { font-size: 11px; font-weight: 700; letter-spacing: .4px; padding: 1px 8px; border-radius: 99px; color: #1d150b; }
+.tierbadge { font-size: 11px; font-weight: 700; letter-spacing: .4px; padding: 1px 8px; border-radius: 99px; color: #1d150b; white-space: nowrap; flex: none; }
 .tierbadge.t-Quick { background: var(--t-Quick); color: var(--t-Quick-ink); }
 .tierbadge.t-Medium { background: var(--t-Medium); color: var(--t-Medium-ink); }
 .tierbadge.t-Long { background: var(--t-Long); color: var(--t-Long-ink); }

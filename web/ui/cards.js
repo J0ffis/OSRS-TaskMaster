@@ -233,16 +233,22 @@ function cardHTML(c, i) {
   const colour = isMix() ? `--c:var(--t-${c.effort}); --cat:var(--c-${c.category})` : `--c:var(--c-${c.category})`;
   return `
     <article class="card t-${c.effort}${spinning ? " spin" : ""}" style="${colour}; --i:${spinner.mode === "all" ? i : 0}">
-      <div class="cat"><span class="catname">${esc(CATEGORIES[c.category])}</span><span class="catright">${estHTML(c)}${pointsHTML(c)}${isMix()
+      <div class="cat"><span class="catname">${esc(CATEGORIES[c.category])}</span>${isMix()
         ? `<span class="tierbadge t-${c.effort}" title="${TIER_METAL[c.effort]} tier">${esc(TIER_LABEL[c.effort])}</span>`
-        : `<span class="effort">${esc(c.effort)}</span>`}</span></div>
-      ${wildBadge(c)}${titleHTML(c)}
+        : `<span class="effort">${esc(c.effort)}</span>`}</div>
+      ${metaHTML(c)}${wildBadge(c)}${titleHTML(c)}
       <p class="detail">${esc(c.detail)}</p>
       ${barHTML(c)}
       <ul>${c.why.slice(0, 3).map((w) => `<li>${esc(w)}</li>`).join("")}</ul>
       ${questMoreHTML(c)}
       <div class="actions">${actionsHTML(c, i)}</div>
     </article>`;
+}
+
+/** The line under the category and size: the time estimate and the points, when there are any. */
+function metaHTML(c) {
+  const parts = estHTML(c) + pointsHTML(c);
+  return parts ? `<div class="cardmeta">${parts}</div>` : "";
 }
 
 /** What finishing this is worth (points.js), for the hiscores. */
