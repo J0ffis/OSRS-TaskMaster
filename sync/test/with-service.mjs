@@ -1,13 +1,15 @@
-// Runs the service tests against a throwaway copy of the service, in one go:
+// Runs the service tests against throwaway copies of the service, in one go:
 //   1. a new, empty local database in a temp folder (never sync/.wrangler/state, where
 //      Local-TaskMaster Testing.bat keeps the test uploads);
 //   2. `wrangler dev` on a free port, with the settings that get deployed (wrangler.toml);
-//   3. `node --test "test/*.test.mjs"` against it;
+//   3. `node --test` against it;
 //   4. the service is stopped and the temp folder deleted, whether the tests pass or not.
+// Each test file that needs a service gets its own, all at the same time: they also change the
+// database directly, and two files doing that to one database lock each other out.
 // Used by CI (.github/workflows/upload-service.yml) and by `npm run test:local`.
 
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
@@ -17,9 +19,6 @@ const sync = join(dirname(fileURLToPath(import.meta.url)), "..");
 const wrangler = join(sync, "node_modules", "wrangler", "bin", "wrangler.js");
 const env = { ...process.env, WRANGLER_SEND_METRICS: "false" };
 const ADMIN_TOKEN = "test-admin-token-0123456789";
-const state = mkdtempSync(join(tmpdir(), "taskmaster-sync-test-"));
-let service = null;
-let log = "";
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -30,49 +29,76 @@ function freePort() {
   });
 }
 
-function stop() {
-  if (service && service.exitCode === null) {
-    // wrangler starts workerd as a child process: stop the whole tree.
-    if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(service.pid), "/T", "/F"], { stdio: "ignore" });
-    else try { process.kill(-service.pid, "SIGTERM"); } catch { /* already gone */ }
+/** Run a program to its end without holding up the others: { code, out }. */
+function finish(args, options = {}) {
+  return new Promise((resolve) => {
+    const p = spawn(process.execPath, args, { cwd: sync, env: { ...env, ...options.env }, stdio: ["ignore", "pipe", "pipe"] });
+    let out = "";
+    p.stdout.on("data", (d) => { out += d; });
+    p.stderr.on("data", (d) => { out += d; });
+    p.on("close", (code) => resolve({ code: code ?? 1, out }));
+  });
+}
+
+const stops = [];
+process.on("SIGINT", () => { for (const stop of stops) stop(); process.exit(130); });
+
+/** Start a scratch service, run these test files against it, and stop it: { ok, out }. */
+async function run(files) {
+  const state = mkdtempSync(join(tmpdir(), "taskmaster-sync-test-"));
+  let service = null;
+  let log = "";
+  const stop = () => {
+    if (service && service.exitCode === null) {
+      // wrangler starts workerd as a child process: stop the whole tree.
+      if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(service.pid), "/T", "/F"], { stdio: "ignore" });
+      else try { process.kill(-service.pid, "SIGTERM"); } catch { /* already gone */ }
+    }
+    // workerd can hold the database file for a moment after it stops.
+    rmSync(state, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  };
+  stops.push(stop);
+  const failed = (message, out = "") => ({ ok: false, out: `${out}\n${message}\n--- wrangler dev output ---\n${log.slice(-4000)}` });
+  try {
+    const schema = await finish([wrangler, "d1", "execute", "taskmaster", "--local", "--persist-to", state, "--file=schema.sql"]);
+    if (schema.code !== 0) return failed("Couldn't create the scratch database.", schema.out);
+
+    const port = await freePort();
+    const url = `http://127.0.0.1:${port}`;
+    service = spawn(process.execPath, [wrangler, "dev", "--ip", "127.0.0.1", "--port", String(port), "--local", "--persist-to", state,
+      "--inspector-port", String(await freePort()), "--var", `ADMIN_TOKEN:${ADMIN_TOKEN}`, "--show-interactive-dev-session=false"],
+    { cwd: sync, env, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
+    // Read all of it, or its pipe fills up and it stops answering; keep the end, for when something fails.
+    const keep = (d) => { log = (log + d).slice(-8000); };
+    service.stdout.on("data", keep);
+    service.stderr.on("data", keep);
+
+    let up = false;
+    for (let i = 0; i < 120 && !up && service.exitCode === null; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      try { up = (await fetch(`${url}/v1`)).ok; } catch { /* not listening yet */ }
+    }
+    if (!up) return failed(`The scratch service didn't start on ${url}.`);
+
+    const tests = await finish(["--test", ...files.map((f) => `test/${f}`)], { env: { SYNC_URL: url, SYNC_STATE: state, ADMIN_TOKEN } });
+    return tests.code === 0 ? { ok: true, out: tests.out } : failed("Some service tests failed (details above).", tests.out);
+  } finally {
+    stop();
   }
-  // workerd can hold the database file for a moment after it stops.
-  rmSync(state, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 }
 
-function fail(message) {
-  console.error(`\n${message}`);
-  if (log) console.error(`\n--- wrangler dev output ---\n${log.slice(-4000)}`);
-  stop();
-  process.exit(1);
-}
+const all = readdirSync(join(sync, "test")).filter((f) => f.endsWith(".test.mjs"));
+const needService = all.filter((f) => /SYNC_URL|helpers\.mjs/.test(readFileSync(join(sync, "test", f), "utf8")));
+const groups = needService.map((f) => [f]);
+groups.at(-1).push(...all.filter((f) => !needService.includes(f))); // the others need none, so they go anywhere
 
-process.on("SIGINT", () => { stop(); process.exit(130); });
-
-const schema = spawnSync(process.execPath, [wrangler, "d1", "execute", "taskmaster", "--local", "--persist-to", state, "--file=schema.sql"],
-  { cwd: sync, env, encoding: "utf8" });
-if (schema.status !== 0) { log = `${schema.stdout}\n${schema.stderr}`; fail("Couldn't create the scratch database."); }
-
-const port = await freePort();
-const url = `http://127.0.0.1:${port}`;
-service = spawn(process.execPath, [wrangler, "dev", "--ip", "127.0.0.1", "--port", String(port), "--local", "--persist-to", state,
-  "--var", `ADMIN_TOKEN:${ADMIN_TOKEN}`, "--show-interactive-dev-session=false"], { cwd: sync, env, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
-// Keep only the end of its output, for when something fails.
-const keep = (d) => { log = (log + d).slice(-8000); };
-service.stdout.on("data", keep);
-service.stderr.on("data", keep);
-
-let up = false;
-for (let i = 0; i < 120 && !up && service.exitCode === null; i++) {
-  await new Promise((r) => setTimeout(r, 500));
-  try { up = (await fetch(`${url}/v1`)).ok; } catch { /* not listening yet */ }
-}
-if (!up) fail(`The scratch service didn't start on ${url}.`);
-console.log(`Scratch service on ${url} (database in ${state})\n`);
-
-// Not spawnSync: the service's output has to keep being read while the tests run, or its pipe
-// fills up and it stops answering.
-const tests = spawn(process.execPath, ["--test", "test/*.test.mjs"], { cwd: sync, env: { ...env, SYNC_URL: url, SYNC_STATE: state, ADMIN_TOKEN }, stdio: "inherit" });
-const code = await new Promise((resolve) => tests.on("exit", (c) => resolve(c ?? 1)));
-if (code !== 0) fail("Some service tests failed (details above).");
-stop();
+const total = { pass: 0, fail: 0, skipped: 0 };
+const results = await Promise.all(groups.map(async (files) => {
+  const r = await run(files);
+  console.log(`\n=== ${files.join(", ")}\n${r.out}`);
+  for (const kind of Object.keys(total)) total[kind] += Number(r.out.match(new RegExp(`^\\S+ ${kind} (\\d+)`, "m"))?.[1] ?? 0);
+  return r.ok;
+}));
+const ok = results.every(Boolean);
+console.log(`\nAll service tests: ${total.pass} passed, ${total.fail} failed, ${total.skipped} skipped${ok ? "" : ". See above."}`);
+process.exitCode = ok ? 0 : 1;

@@ -155,10 +155,10 @@ function refreshUpload(minAgeMs) {
 }
 document.addEventListener("visibilitychange", () => refreshUpload(60_000));
 
-// Also while the tab stays open and visible: every 5 minutes, so new progress shows without a
-// manual refresh. One small GET per tab (no-op reply when nothing changed); hidden tabs make none,
-// and a pop-up being open is never interrupted.
-const AUTO_REFRESH_MS = 5 * 60_000;
+// Also while the tab stays open and visible: every 10 minutes (the plugin uploads at most that
+// often by default), so new progress shows without a manual refresh. One small GET per tab (no-op
+// reply when nothing changed); hidden tabs make none, and a pop-up being open is never interrupted.
+const AUTO_REFRESH_MS = 10 * 60_000;
 setInterval(() => {
   if (document.querySelector("dialog[open]")) return;
   refreshUpload(AUTO_REFRESH_MS - 5_000);

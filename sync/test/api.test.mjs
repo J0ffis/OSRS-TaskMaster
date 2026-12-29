@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { players as samplePlayers } from "../scripts/sample-hiscores.mjs";
+import { clearOf } from "./helpers.mjs";
 
 const BASE = process.env.SYNC_URL ?? "http://127.0.0.1:8789";
 const SITE = "https://j0ffis.github.io";
@@ -22,8 +23,9 @@ async function api(method, path, { key, body, headers = {} } = {}) {
   const h = { ...headers };
   if (key) h.Authorization = `Bearer ${key}`;
   if (body !== undefined) h["Content-Type"] = "application/json";
-  // The hiscores take 20 reads a minute per address, and the tests here need more: each is its own visitor.
-  if (path.startsWith("/v1/hiscores")) h["CF-Connecting-IP"] = `10.${[8, 8, 8].map(() => Math.floor(Math.random() * 256)).join(".")}`;
+  // Everything is limited per address (new profiles to 5 an hour), and the tests need more: each call
+  // is its own visitor, unless the test says who is calling.
+  h["CF-Connecting-IP"] ??= `10.${[8, 8, 8].map(() => Math.floor(Math.random() * 256)).join(".")}`;
   const r = await fetch(BASE + path, { method, headers: h, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
   const text = await r.text();
   let data = null; try { data = JSON.parse(text); } catch { /* not JSON */ }
@@ -35,6 +37,7 @@ test("upload, then read by id", async () => {
   const up = await api("PUT", "/v1/profile", { key, body: { profile: profile(name), public: false } });
   assert.equal(up.status, 200);
   assert.equal(up.data.id, id, "server and client derive the same id");
+  assert.equal(up.data.picksAt, 0, "the reply says when the website last saved suggestions (never), so the plugin can skip asking");
   const got = await api("GET", `/v1/profile/${id}`);
   assert.equal(got.status, 200);
   assert.equal(got.data.profile.player.name, name);
@@ -228,19 +231,23 @@ test("bad uploads are refused", async () => {
   assert.equal((await api("PUT", "/v1/profile", { key: newKey(), body: "not json" })).status, 400);
   assert.equal((await api("PUT", "/v1/profile", { key: newKey(), body: { profile: { player: {} } } })).status, 400, "not a profile");
   assert.equal((await api("PUT", "/v1/profile", { key: newKey(), body: { profile: profile("x", { wealth: { total: 1 } }) } })).status, 400, "wealth");
-  const big = profile("x", { pad: "a".repeat(1_600_000) });
+  const big = profile("x", { pad: "a".repeat(600_000) });
   assert.equal((await api("PUT", "/v1/profile", { key: newKey(), body: { profile: big } })).status, 413, "too large");
 });
 
 test("a body sent in chunks with no Content-Length is refused once it passes the limit", async () => {
+  // Just past the 604 KB a body may have. With megabytes still to send, the local dev server drops the
+  // connection while the test is writing, and the 413 is sometimes lost.
   const chunk = new TextEncoder().encode("a".repeat(100_000));
   let sent = 0;
-  const body = new ReadableStream({ pull(controller) { if (sent++ < 30) controller.enqueue(chunk); else controller.close(); } });
+  const key = newKey();
+  const body = new ReadableStream({ pull(controller) { if (sent++ < 7) controller.enqueue(chunk); else controller.close(); } });
   const r = await fetch(BASE + "/v1/profile", {
-    method: "PUT", headers: { Authorization: `Bearer ${newKey()}`, "Content-Type": "application/json" }, body, duplex: "half",
+    method: "PUT", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body, duplex: "half",
   });
-  assert.equal(r.status, 413, "3 MB in chunks is too large");
+  assert.equal(r.status, 413, "700 KB in chunks is too large");
   await r.arrayBuffer();
+  assert.equal((await api("GET", `/v1/profile/${(await ids(key)).id}`)).status, 404, "nothing was stored");
 });
 
 test("two uploads at the same moment: one lands, the other is told to wait", async () => {
@@ -731,6 +738,7 @@ test("hiscores: one account per name, shared with public profiles; leagues never
   const name = uniq();
   const up = (key, extra, prof = profile(name)) => api("PUT", "/v1/profile", { key, body: { profile: prof, ...extra } });
   assert.equal((await up(newKey(), { hiscore: true, account: "owner" })).data.hiscore.listed, true);
+  assert.equal((await up(newKey(), { hiscore: true, account: "owner" })).data.picksAt, 0, "the reply carries both the hiscores part and picksAt");
   const other = (await up(newKey(), { hiscore: true, account: "impostor" })).data;
   assert.equal(other.hiscore.listed, false);
   assert.match(other.hiscore.note, /Another account/);
@@ -845,13 +853,25 @@ test("admin stats: needs the admin token, and returns counts only", async () => 
 });
 
 // Last on purpose: it uses up this PC's name lookups for a minute. (Running `npm test` again
-// against the same `npm run dev` within that minute fails the lookup tests; `npm run test:local`
+// against the same `npm run dev` used to fail the lookup tests within that minute; `npm run test:local`
 // starts a new service each time.)
 test("rate limit: name lookups past 20 a minute get 429 with Retry-After; calls with an id don't count", async () => {
+  await clearOf(60_000, 10_000);
   let r;
-  for (let i = 0; i < 25 && r?.status !== 429; i++) r = await api("GET", `/v1/public/${uniq()}`);
+  const headers = { "CF-Connecting-IP": "192.0.2.20" };
+  for (let i = 0; i < 25 && r?.status !== 429; i++) r = await api("GET", `/v1/public/${uniq()}`, { headers });
   assert.equal(r.status, 429, "refused within 21 lookups");
   assert.equal(r.headers.get("Retry-After"), "60");
   assert.match(r.data.error, /Try again in a minute/);
-  assert.equal((await api("GET", "/v1/profile/AAAAAAAAAAAAAAAAAAAAAA")).status, 404, "reading by id isn't limited");
+  assert.equal((await api("GET", "/v1/profile/AAAAAAAAAAAAAAAAAAAAAA", { headers })).status, 404, "reading by id has its own, higher limit");
+});
+
+test("rate limit: uploads past 60 a minute from one address get 429 with Retry-After, before any key is checked", async () => {
+  await clearOf(60_000, 10_000);
+  let r;
+  const headers = { "CF-Connecting-IP": "192.0.2.21" };
+  for (let i = 0; i < 65 && r?.status !== 429; i++) r = await api("PUT", "/v1/profile", { headers, body: { profile: profile("x") } });
+  assert.equal(r.status, 429, "refused within 61 uploads");
+  assert.equal(r.headers.get("Retry-After"), "60");
+  assert.match(r.data.error, /Too many uploads/);
 });

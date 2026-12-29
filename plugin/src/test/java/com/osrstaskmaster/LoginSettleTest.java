@@ -96,6 +96,9 @@ public class LoginSettleTest
 		assertEquals("at least a second", 1, UploadWire.retryAfterSeconds("0"));
 		assertEquals("at most two minutes", 120, UploadWire.retryAfterSeconds("86400"));
 		assertEquals("missing", 30, UploadWire.retryAfterSeconds(null));
+		assertEquals("too many new players: as long as the server says", 2400, UploadWire.newProfileWaitSeconds("2400"));
+		assertEquals("but at most an hour", 3600, UploadWire.newProfileWaitSeconds("86400"));
+		assertEquals(600, UploadWire.newProfileWaitSeconds(null));
 		assertEquals("an HTTP date instead of seconds", 30, UploadWire.retryAfterSeconds("Wed, 21 Oct 2026 07:28:00 GMT"));
 	}
 }

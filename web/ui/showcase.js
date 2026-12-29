@@ -68,7 +68,7 @@ export function loadMissingRank() {
 function noBadgeText() {
   if (leagueInfo(state.snap)) return "League accounts aren't on the hiscores.";
   const at = state.source?.kind === "sync" ? state.source.hiscore?.state : "out";
-  if (at === "listed") return "You're on the hiscores, but there's nothing to rank yet. Click Sync in the RuneLite panel, then open this page again.";
+  if (at === "listed") return "You're on the hiscores, but there's nothing to rank yet. Open this page again after your next upload.";
   if (at === "taken") return "Another account is showing this name on the hiscores, so there's no rank to show.";
   if (at === "out") return "Join the hiscores to show your rank: in RuneLite, open the OSRS TaskMaster plugin's settings and switch on Automatic upload and Join the hiscores. It's here after your next upload.";
   return "Your hiscores rank isn't available right now. Try again later.";

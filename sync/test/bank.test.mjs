@@ -16,13 +16,13 @@ const scratch = { skip: !process.env.SYNC_STATE && "needs npm run test:local" };
 const b64url = (bytes) => Buffer.from(bytes).toString("base64url");
 const sha = async (t) => new Uint8Array(await webcrypto.subtle.digest("SHA-256", new TextEncoder().encode(t)));
 const newKey = () => b64url(webcrypto.getRandomValues(new Uint8Array(32)));
-// Each test is its own visitor, so the per-address limits of the other files' tests don't mix with these.
-const address = `10.${[8, 8, 8].map(() => Math.floor(Math.random() * 256)).join(".")}`;
+// Each call is its own visitor, so the per-address limits don't get in the way.
+const address = () => `10.${[8, 8, 8].map(() => Math.floor(Math.random() * 256)).join(".")}`;
 
 async function api(method, path, { key, edit, body } = {}) {
   // A connection per request: the scripts below block this process for longer than the service keeps an
   // idle one open, and the next request would go out on a connection that is already closed.
-  const headers = { Connection: "close", "CF-Connecting-IP": address, ...(key ? { Authorization: `Bearer ${key}` } : {}), ...(edit ? { "X-Edit-Token": edit } : {}) };
+  const headers = { Connection: "close", "CF-Connecting-IP": address(), ...(key ? { Authorization: `Bearer ${key}` } : {}), ...(edit ? { "X-Edit-Token": edit } : {}) };
   const r = await fetch(BASE + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const text = await r.text();
   return { status: r.status, text, data: JSON.parse(text) };

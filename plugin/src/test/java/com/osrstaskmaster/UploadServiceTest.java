@@ -238,6 +238,51 @@ public class UploadServiceTest
 	}
 
 	@Test
+	public void theScoreIsShownEvenWhenTheSuggestionsAreUnchanged()
+	{
+		Rig r = rig();
+		r.hiscore[0] = true;
+		String picks = "\"picksAt\":123";
+		r.server.answer = req -> new Reply(200, req.method().equals("PUT")
+			? SCORED.body.replace("\"ok\":true", "\"ok\":true," + picks) : "{" + picks + ",\"uploadedAt\":5,\"goals\":[]}", null);
+		r.upload.fetchPicks();
+		await(() -> !r.view.picksAt.isEmpty());
+		r.clientThread.runAll();
+		r.upload.sync(false); // an automatic update: the list hasn't changed, so it isn't asked for
+		await(() -> r.view.hiscores.contains(SCORE));
+		await(() -> !r.upload.busy());
+		r.clientThread.runAll();
+		assertEquals("the first list and the upload", 2, r.server.count());
+	}
+
+	@Test
+	public void leavingTheHiscoresWhileTheServiceIsDownGoesOutWhenTheBackoffEnds()
+	{
+		Rig r = scoring();
+		r.minMinutes[0] = 60;     // it doesn't wait for the next update
+		r.autoSync[0] = false;    // nor need automatic updates
+		r.hiscore[0] = true;
+		r.server.answer = req -> req.method().equals("PUT") ? new Reply(503, "oops", null) : NO_PICKS;
+		r.setHiscore(false);
+		r.clientThread.runAll();
+		await(() -> r.view.said("Upload failed: server error 503"));
+		await(() -> !r.clientThread.queue.isEmpty());
+		r.clientThread.runAll();
+		r.upload.tick();
+		assertEquals("not while the service is backed off", 1, puts(r));
+
+		r.server.answer = req -> req.method().equals("PUT") ? SCORED : NO_PICKS;
+		r.upload.backoff.succeeded(); // the wait is over
+		r.upload.tick();
+		await(() -> puts(r) == 2);
+		assertFalse(put(r, 1), put(r, 1).contains("hiscore"));
+		await(() -> !r.upload.busy());
+		r.clientThread.runAll();
+		r.upload.tick();
+		assertEquals("only once", 2, puts(r));
+	}
+
+	@Test
 	public void oneAccountsScoreIsNeverShownForAnother() throws Exception
 	{
 		Rig r = scoring();
@@ -359,11 +404,232 @@ public class UploadServiceTest
 		await(() -> r.view.said("Couldn't reach the upload server (http://upload.test)"));
 		assertFalse("the failure is shown as a problem", r.view.statusOk.get(r.view.statusOk.size() - 1));
 		assertFalse(r.upload.busy());
+		assertTrue("the player is told it is queued", r.view.said("the upload is queued"));
 
 		r.server.answer = req -> req.method().equals("PUT") ? OK : NO_PICKS;
-		r.clientThread.runAll(); // marks the profile as due again
+		r.clientThread.runAll(); // marks the profile as due again, and the service as failing
+		assertEquals("told once, in the chat", 1, r.alerts.notices.size());
+		assertTrue(r.alerts.notices.get(0), r.alerts.notices.get(0).contains("queued"));
+		r.upload.tick();
+		assertEquals("not asked again while the service is backed off", 1, puts(r));
+
+		r.upload.backoff.succeeded(); // the wait is over
 		r.upload.tick();
 		await(() -> puts(r) == 2);
+		await(() -> r.view.said("Uploaded at"));
+		r.clientThread.runAll();
+		assertEquals("and told when it went through", 2, r.alerts.notices.size());
+		assertTrue(r.alerts.notices.get(1), r.alerts.notices.get(1).contains("gone through"));
+	}
+
+	@Test
+	public void aBusyServiceIsWaitedOutNotAskedEveryFewSeconds()
+	{
+		// Cloudflare's own limit or a used-up daily allowance: a 429 with no (or a long) Retry-After.
+		for (String retryAfter : new String[]{null, "60"})
+		{
+			Rig r = rig();
+			r.server.answer = req -> req.method().equals("PUT") ? new Reply(429, "<html>busy</html>", retryAfter) : NO_PICKS;
+			r.upload.sync(false);
+			await(() -> r.view.said("The upload service is busy"));
+			r.clientThread.runAll();
+			assertEquals("no quick retry is scheduled", 0, r.scheduled.size());
+			assertEquals(1, r.alerts.notices.size());
+			assertTrue(r.upload.backoff.blocked(System.currentTimeMillis()));
+			r.upload.tick();
+			assertEquals(1, puts(r));
+		}
+	}
+
+	@Test
+	public void tooManyNewPlayersOnOneNetworkIsExplainedAndWaitedOut()
+	{
+		Rig r = rig();
+		Reply busy = new Reply(429, "{\"error\":\"Too many new players\",\"reason\":\"new-profiles\",\"retryAfter\":2400}", "2400");
+		int[] sent = {0};
+		r.server.answer = req -> !req.method().equals("PUT") ? NO_PICKS : sent[0]++ == 0 ? busy : OK;
+		r.upload.sync(false);
+		await(() -> r.view.said("Several new players have uploaded from your internet connection"));
+		assertTrue(r.view.last(), r.view.last().contains("will upload on its own in about 40 minutes"));
+		r.clientThread.runAll();
+		assertEquals("no quick retry", 0, r.scheduled.size());
+		assertEquals("the service isn't down, so the chat says nothing", 0, r.alerts.notices.size());
+		long now = System.currentTimeMillis();
+		assertTrue("the whole wait, past the usual two minutes and half hour", r.upload.backoff.blocked(now + 39 * 60_000L));
+		assertFalse(r.upload.backoff.blocked(now + 42 * 60_000L));
+		r.upload.tick();
+		assertEquals(1, puts(r));
+		r.upload.backoff.succeeded(); // the wait is over
+		r.minMinutes[0] = 0;
+		r.upload.tick();
+		await(() -> r.view.said("Uploaded at"));
+		assertEquals(2, puts(r));
+	}
+
+	@Test
+	public void theWaitGrowsWithEachFailureAndIsClearedByASuccess()
+	{
+		UploadBackoff b = new UploadBackoff();
+		assertFalse(b.blocked(0));
+		long first = b.failed(0, 0.5, 0);
+		assertEquals("a minute, with no spread at the middle", UploadBackoff.BASE_MS, first);
+		assertTrue(b.blocked(first - 1));
+		assertFalse(b.blocked(first));
+		assertEquals(2 * UploadBackoff.BASE_MS, b.failed(0, 0.5, 0));
+		assertEquals(4 * UploadBackoff.BASE_MS, b.failed(0, 0.5, 0));
+		for (int i = 0; i < 20; i++)
+		{
+			b.failed(0, 1.0, 0);
+		}
+		assertEquals("never longer than half an hour (plus spread)", (long) (UploadBackoff.MAX_MS * 1.25), b.failed(0, 1.0, 0));
+		assertEquals("the server's own request wins when longer", UploadBackoff.MAX_MS, new UploadBackoff().failed(0, 0, 10 * UploadBackoff.MAX_MS));
+		assertTrue(b.succeeded());
+		assertFalse(b.blocked(0));
+		assertFalse("nothing to recover from", b.succeeded());
+	}
+
+	@Test
+	public void theSyncButtonWorksOnlyEveryThirtySeconds()
+	{
+		Rig r = rig();
+		r.upload.syncPicks();
+		await(() -> puts(r) == 1);
+		await(() -> r.view.said("Uploaded at"));
+		r.clientThread.runAll();
+		await(() -> r.server.count() == 2); // the upload, and the suggestions the panel's Sync asks for
+		int requests = r.server.count();
+		r.upload.syncPicks();
+		r.upload.syncPicks();
+		assertTrue(r.view.last(), r.view.last().startsWith("Synced a moment ago. Try again in "));
+		assertEquals("clicks within the half minute cost the service nothing", requests, r.server.count());
+	}
+
+	/** A rig with a 10 minute gap, a clock the test moves, and one upload already sent. */
+	private static Rig tiered(long[] clock)
+	{
+		Rig r = rig();
+		r.minMinutes[0] = 10;
+		clock[0] = 1_000_000_000L;
+		r.upload.clock = () -> clock[0];
+		r.upload.sync(false);
+		await(() -> r.view.said("Uploaded at"));
+		r.clientThread.runAll();
+		assertEquals(1, puts(r));
+		return r;
+	}
+
+	private static final long MINUTE = 60_000L;
+
+	@Test
+	public void routineProgressWaitsThreeTimesTheGapAndMilestonesDoNot()
+	{
+		long[] t = new long[1];
+		Rig routine = tiered(t);
+		routine.upload.changedRoutine(); // a kill count
+		t[0] += 11 * MINUTE;
+		routine.upload.tick();
+		assertEquals("11 minutes is not enough for kill counts", 1, puts(routine));
+		t[0] += 20 * MINUTE; // 31 minutes in all
+		routine.upload.tick();
+		await(() -> puts(routine) == 2);
+
+		Rig milestone = tiered(t);
+		milestone.upload.changed(); // a level-up, a quest, a collection log slot
+		t[0] += 11 * MINUTE;
+		milestone.upload.tick();
+		await(() -> puts(milestone) == 2);
+
+		Rig mixed = tiered(t);
+		mixed.upload.changedRoutine();
+		mixed.upload.changed(); // a milestone among the kill counts: the whole profile goes at the normal pace
+		t[0] += 11 * MINUTE;
+		mixed.upload.tick();
+		await(() -> puts(mixed) == 2);
+	}
+
+	@Test
+	public void routineProgressNeverWaitsMoreThanAnHour()
+	{
+		long[] t = new long[1];
+		Rig r = tiered(t);
+		r.minMinutes[0] = 60; // three times that would be three hours
+		r.upload.changedRoutine();
+		t[0] += 59 * MINUTE;
+		r.upload.tick();
+		assertEquals(1, puts(r));
+		t[0] += 2 * MINUTE;
+		r.upload.tick();
+		await(() -> puts(r) == 2);
+	}
+
+	@Test
+	public void leavingTheWorldSendsRoutineProgressWithoutWaiting()
+	{
+		long[] t = new long[1];
+		Rig r = tiered(t);
+		r.upload.changedRoutine();
+		t[0] += 2 * MINUTE;
+		r.upload.tick(); // far too soon for an update: a copy is kept instead
+		assertEquals(1, puts(r));
+		r.upload.flushPending(); // logging out or hopping
+		await(() -> puts(r) == 2);
+	}
+
+	@Test
+	public void anUploadThatFailedIsRetriedAtTheBackoffPaceNotTheRoutineOne()
+	{
+		long[] t = new long[1];
+		Rig r = tiered(t);
+		r.server.answer = req -> req.method().equals("PUT") ? new Reply(503, "oops", null) : NO_PICKS;
+		r.upload.changedRoutine();
+		t[0] += 31 * MINUTE;
+		r.upload.tick();
+		await(() -> r.view.said("Upload failed: server error 503"));
+		r.clientThread.runAll();
+		assertEquals(2, puts(r));
+
+		r.server.answer = req -> req.method().equals("PUT") ? OK : NO_PICKS;
+		r.upload.backoff.succeeded(); // the wait is over
+		t[0] += 11 * MINUTE; // past the normal gap, well short of the routine one
+		r.upload.tick();
+		await(() -> puts(r) == 3);
+	}
+
+	@Test
+	public void theSyncButtonDoesNothingOutsideDeveloperMode()
+	{
+		Rig r = rig();
+		r.settings.manualSync = false; // a released plugin
+		r.upload.syncPicks();
+		assertEquals("nothing is sent", 0, r.server.count());
+		assertEquals("nothing is saved", 0, r.files.written.size());
+		assertTrue(r.view.statuses.isEmpty());
+	}
+
+	@Test
+	public void suggestionsAreNotAskedForAgainWhenTheWebsiteSavedNothingNew()
+	{
+		Rig r = rig();
+		r.server.answer = req -> req.method().equals("PUT") ? new Reply(200, "{\"ok\":true,\"public\":false,\"picksAt\":123}", null)
+			: new Reply(200, "{\"picksAt\":123,\"uploadedAt\":5,\"goals\":[]}", null);
+		r.upload.fetchPicks();
+		await(() -> !r.view.picksAt.isEmpty());
+		r.clientThread.runAll();
+		int before = r.server.count();
+
+		r.upload.sync(false); // the automatic update
+		await(() -> r.view.said("Uploaded at"));
+		r.clientThread.runAll();
+		assertEquals("only the upload went out", before + 1, r.server.count());
+
+		r.server.answer = req -> req.method().equals("PUT") ? new Reply(200, "{\"ok\":true,\"public\":false,\"picksAt\":456}", null) : NO_PICKS;
+		r.upload.backoff.succeeded();
+		r.upload.sync(false);
+		await(() -> r.server.count() == before + 2);
+		await(() -> r.clientThread.queue.size() >= 2); // the reply was handled: service OK, and the suggestions to ask for
+		r.clientThread.runAll();
+		await(() -> r.server.count() == before + 3); // the website saved a new list: it is fetched
+		assertEquals("GET", r.server.request(before + 2).method());
 	}
 
 	@Test
@@ -374,6 +640,9 @@ public class UploadServiceTest
 		r.upload.sync(false);
 		await(() -> r.view.said("Upload failed: server error 503"));
 		r.clientThread.runAll();
+		r.upload.tick();
+		assertEquals("not at once: the service is backed off", 1, puts(r));
+		r.upload.backoff.succeeded(); // the wait is over
 		r.upload.tick();
 		await(() -> puts(r) == 2);
 		await(() -> !r.upload.busy());

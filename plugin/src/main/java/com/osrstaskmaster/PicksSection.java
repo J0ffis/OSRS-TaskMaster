@@ -97,14 +97,20 @@ class PicksSection extends JPanel
 			page[t]++;
 			render();
 		});
-		JButton sync = new JButton("Sync");
-		sync.setToolTipText(PanelStyle.tip("Uploads your progress now and fetches the website's list. Finished tasks drop off."));
-		sync.setMargin(new Insets(1, 6, 1, 6));
-		sync.addActionListener(e -> actions.syncPicks());
-		JPanel buttons = new JPanel(new GridLayout(1, 2, 4, 0));
+		// Sync exists only in developer-mode builds (the launchers): in the released plugin, uploads
+		// follow their own schedule, so nobody can force extra requests on the upload service.
+		boolean manualSync = actions.manualSync();
+		JPanel buttons = new JPanel(new GridLayout(1, manualSync ? 2 : 1, 4, 0));
 		buttons.setOpaque(false);
 		buttons.add(nextButton);
-		buttons.add(sync);
+		if (manualSync)
+		{
+			JButton sync = new JButton("Sync");
+			sync.setToolTipText(PanelStyle.tip("Uploads your progress now and fetches the website's list. Finished tasks drop off."));
+			sync.setMargin(new Insets(1, 6, 1, 6));
+			sync.addActionListener(e -> actions.syncPicks());
+			buttons.add(sync);
+		}
 		head.add(title, BorderLayout.NORTH);
 		head.add(buttons, BorderLayout.CENTER);
 

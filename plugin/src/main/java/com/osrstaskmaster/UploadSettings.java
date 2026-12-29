@@ -54,6 +54,16 @@ class UploadSettings
 		return config.autoUpload() || launchUpload;
 	}
 
+	/**
+	 * Whether the panel's Sync button exists. Only in developer mode (the two launchers, which are
+	 * the owner's and the testers'): a normal RuneLite uploads on its own schedule and can't force
+	 * extra requests on the service.
+	 */
+	boolean manualSyncAllowed()
+	{
+		return developerMode;
+	}
+
 	/** Switch Automatic upload off in the plugin's settings (deleting uploaded data does this). */
 	void switchOffAutoUpload()
 	{

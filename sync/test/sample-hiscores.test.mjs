@@ -32,7 +32,7 @@ test("sample hiscores: every change is limited to its own rows", () => {
     assert.match(p.name, /^[A-Za-z0-9 _-]{1,12}$/, "a name the service accepts");
     assert.ok(p.pts >= p.tasks, "every task is worth something");
   }
-  assert.deepEqual(clearSql().split("\n"), ["hiscore_tasks", "hiscore_alltime", "hiscores", "profiles"].map((t) => `DELETE FROM ${t} WHERE id LIKE '${PREFIX}%';`));
+  assert.deepEqual(clearSql().split("\n"), ["hiscore_tasks", "hiscore_alltime", "hiscore_names", "hiscores", "profiles"].map((t) => `DELETE FROM ${t} WHERE id LIKE '${PREFIX}%';`));
   for (const line of fillSql().split("\n").filter((l) => /^(DELETE|UPDATE)/.test(l))) assert.ok(/ WHERE (public = 1 AND )?id LIKE 'sample-hiscore-%';$/.test(line), line.slice(-120));
   assert.ok(fillSql().split("\n").every((l) => Buffer.byteLength(l) < 100_000), "D1's limit for one statement");
   const order = (score) => [...list].sort((a, b) => score(b) - score(a)).map((p) => p.name).slice(0, 25).join();

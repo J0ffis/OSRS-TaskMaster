@@ -50,14 +50,28 @@ class UploadService
 	@Inject private CompletionAlerts alerts;
 
 	private UploadView panel;
+	/** The time in milliseconds; the tests move it. */
+	java.util.function.LongSupplier clock = System::currentTimeMillis;
 
 	/** Something changed since the last update: a profile is due (client thread). */
 	private boolean dirty;
+	/**
+	 * Part of what changed is important (a level, quest, diary, combat task, collection log slot,
+	 * finished Slayer task): the profile goes out after the normal gap. When only routine things
+	 * changed (kill counts, Slayer progress, bank counts) it waits for the longer one. Leaving the
+	 * world sends it either way. Client thread.
+	 */
+	private boolean important;
+	/** Routine changes wait this many times the normal gap, but never more than an hour. */
+	private static final int ROUTINE_GAP_FACTOR = 3;
+	private static final long ROUTINE_GAP_MAX_MS = 60 * 60_000L;
 	/**
 	 * An upload setting changed: send a profile as soon as one can go (logged in, settled, nothing
 	 * on its way), without the usual wait between updates. Client thread.
 	 */
 	private boolean settingsDue;
+	/** The last upload carried such a change: if it fails, the change is due again as soon as the backoff allows. Client thread. */
+	private boolean settingsSent;
 	/** A new account's first profile goes out as soon as its login has settled. */
 	private boolean firstSyncPending;
 	/**
@@ -75,6 +89,18 @@ class UploadService
 	/** The website saves a new list whenever it's open; the panel asks for it this often too. */
 	private static final long PICKS_REFRESH_MS = 5 * 60_000L;
 	private long lastPicksFetchAt;
+	/** When the website last saved its suggestions, as far as this plugin knows (-1: not asked yet). */
+	private volatile long knownPicksAt = -1;
+	/**
+	 * Waits out failures: after the service fails, nothing automatic goes to it until the wait is
+	 * over (see {@link UploadBackoff}). Client thread; package-private for the tests.
+	 */
+	final UploadBackoff backoff = new UploadBackoff();
+	/** The player has been told the upload is queued, and not yet that it went through. */
+	private boolean outageNotified;
+	/** The Sync button works at most this often: each click costs the service a request. */
+	private static final long MANUAL_SYNC_COOLDOWN_MS = 30_000L;
+	private long lastManualSyncAt;
 	/**
 	 * Bumped when the plugin stops: replies to requests sent before then are ignored where they
 	 * would only refresh the panel or the alerts (key and setting changes still apply).
@@ -94,10 +120,24 @@ class UploadService
 		return session;
 	}
 
-	/** The progress changed: a profile is due. Client thread. */
+	/** Something important changed: a profile is due after the normal gap. Client thread. */
 	void changed()
 	{
 		dirty = true;
+		important = true;
+	}
+
+	/** Only routine progress changed (kill counts, Slayer progress, bank counts): a profile is due after the longer gap. Client thread. */
+	void changedRoutine()
+	{
+		dirty = true;
+	}
+
+	/** How long after the last update this kind of change may go out. */
+	private long gapMs(boolean forImportant)
+	{
+		long gap = config.minMinutesBetweenSyncs() * 60_000L;
+		return forImportant ? gap : Math.max(gap, Math.min(gap * ROUTINE_GAP_FACTOR, ROUTINE_GAP_MAX_MS));
 	}
 
 	/**
@@ -128,7 +168,11 @@ class UploadService
 		retry = null;
 		retryScheduled = false;
 		dirty = false;
+		important = false;
 		settingsDue = false;
+		settingsSent = false;
+		backoff.succeeded();
+		outageNotified = false;
 		// inFlight stays: a request still on its way clears it when its reply comes, and until
 		// then nothing may start another (a delete must not race an upload).
 	}
@@ -143,7 +187,7 @@ class UploadService
 			{
 				sync(false);
 			}
-			if (settings.autoUpload())
+			if (settings.autoUpload() && !backoff.blocked(clock.getAsLong()))
 			{
 				fetchPicks();
 			}
@@ -153,19 +197,20 @@ class UploadService
 	/** Every game tick once the login has settled: the throttle for updates, list refreshes and the kept copy. Client thread. */
 	void tick()
 	{
-		long now = System.currentTimeMillis();
-		long minGap = config.minMinutesBetweenSyncs() * 60_000L;
-		if (settingsDue && !inFlight && settings.autoUpload())
+		long now = clock.getAsLong();
+		// While the service is failing, nothing automatic goes to it (the progress stays due).
+		boolean waiting = backoff.blocked(now);
+		if (settingsDue && !inFlight && !waiting && settings.autoUpload())
 		{
 			sync(true);
 		}
-		else if (dirty && config.autoSync() && now - lastSyncAt >= minGap)
+		else if (dirty && config.autoSync() && now - lastSyncAt >= gapMs(important) && !waiting)
 		{
 			sync(false);
 		}
 		// A list the website saved since the last upload (it was opened, or redrew its cards)
 		// would otherwise wait for the next upload or a Sync click.
-		else if (!inFlight && settings.autoUpload() && now - lastPicksFetchAt >= PICKS_REFRESH_MS)
+		else if (!inFlight && !waiting && settings.autoUpload() && now - lastPicksFetchAt >= PICKS_REFRESH_MS)
 		{
 			fetchPicks();
 		}
@@ -263,8 +308,10 @@ class UploadService
 		{
 			return;
 		}
+		boolean wasImportant = important;
 		dirty = false;
-		lastSyncAt = System.currentTimeMillis();
+		important = false;
+		lastSyncAt = clock.getAsLong();
 		pending = null; // this one is newer
 		Upload u = null;
 		if (!settings.autoUpload())
@@ -277,12 +324,14 @@ class UploadService
 			settingsDue = false;
 			panel.setStatus("This league isn't known to your RuneLite version yet, so it isn't uploaded (it would replace your main profile). Update RuneLite.", false);
 		}
-		else if (inFlight)
+		else if (inFlight || (!manual && backoff.blocked(clock.getAsLong())))
 		{
-			dirty = true; // goes with the next one
+			dirty = true; // goes with the next one (or when the service is back)
+			important = wasImportant;
 		}
 		else
 		{
+			settingsSent = settingsDue;
 			settingsDue = false;
 			u = new Upload(keys.get(true), keys.profileKey(), client.getAccountHash(), config.publicProfile(), config.hiscore(), snap);
 		}
@@ -298,7 +347,7 @@ class UploadService
 		{
 			return;
 		}
-		pendingAt = System.currentTimeMillis();
+		pendingAt = clock.getAsLong();
 		// The key is read now: once logged out, the account's own settings may not be readable.
 		pending = new Pending(snap, settings.autoUpload() && !LeagueInfo.sharesMainProfile(client) ? keys.get(true) : null, keys.profileKey(), client.getAccountHash());
 	}
@@ -316,17 +365,21 @@ class UploadService
 		{
 			return;
 		}
+		boolean wasImportant = important;
 		dirty = false;
-		lastSyncAt = System.currentTimeMillis();
+		important = false;
+		lastSyncAt = clock.getAsLong();
 		Upload u = null;
 		if (p.key != null && settings.autoUpload())
 		{
 			if (inFlight)
 			{
 				dirty = true; // goes out after the next login
+				important = wasImportant;
 			}
 			else
 			{
+				settingsSent = false; // a change still due stays due in settingsDue
 				u = new Upload(p.key, p.profileKey, p.account, config.publicProfile(), config.hiscore(), p.snap);
 			}
 		}
@@ -334,13 +387,78 @@ class UploadService
 		publish(p.snap, u, false, false);
 	}
 
-	/** Something must go out again later: noted on the client thread, where `dirty` is read. Any thread. */
-	private void markDirty()
+	/**
+	 * The service didn't take a request (unreachable, an error, busy): the progress is due again,
+	 * and nothing automatic goes to the service until the backoff wait is over. The first failure
+	 * of a run tells the player in the chat that the upload is queued ({@code announce} is false
+	 * for the quiet suggestions fetch). {@code serverWaitMs} is what the server asked for. Any thread.
+	 */
+	private void serviceFailed(long serverWaitMs, boolean announce)
 	{
 		clientThread.invokeLater(() ->
 		{
 			dirty = true;
+			important = true; // it failed: it goes out as soon as the backoff allows, not after the routine gap
+			backoff.failed(clock.getAsLong(), Math.random(), serverWaitMs);
+			if (announce && settingsSent)
+			{
+				// It carried a settings change (leaving the hiscores, going private): that doesn't
+				// wait for the gap between updates either.
+				settingsSent = false;
+				settingsDue = true;
+			}
+			if (announce && !outageNotified)
+			{
+				outageNotified = true;
+				notice("The upload service is busy right now. Your progress is saved and your upload is queued; it will retry on its own.");
+			}
 		});
+	}
+
+	/**
+	 * Too many new players uploaded from this network lately, so this first upload has to wait. The
+	 * service is fine, so nothing is said in the game chat: the panel has the reason. Any thread.
+	 */
+	private void tooManyNewPlayers(int seconds)
+	{
+		clientThread.invokeLater(() ->
+		{
+			dirty = true;
+			important = true;
+			// A little spread, so a household's uploads don't all come back in the same second.
+			backoff.waitFor(clock.getAsLong(), seconds * 1000L + (long) (Math.random() * 60_000));
+			if (settingsSent)
+			{
+				settingsSent = false;
+				settingsDue = true;
+			}
+		});
+		int minutes = (seconds + 59) / 60;
+		panel.setStatus("Several new players have uploaded from your internet connection in the last hour, so yours has to wait. "
+			+ "Your profile is saved on this PC and will upload on its own in about " + minutes + (minutes == 1 ? " minute." : " minutes."), false);
+	}
+
+	/** The service answered: the backoff is over, and a player who was told about the queue hears it went through. Any thread. */
+	private void serviceOk()
+	{
+		clientThread.invokeLater(() ->
+		{
+			backoff.succeeded();
+			if (outageNotified)
+			{
+				outageNotified = false;
+				notice("The upload service is back. Your queued upload has gone through.");
+			}
+		});
+	}
+
+	/** A line in the game chat (only while logged in; it follows the plugin's chat setting). Client thread. */
+	private void notice(String text)
+	{
+		if (client.getGameState() == GameState.LOGGED_IN)
+		{
+			alerts.uploadNotice(text);
+		}
 	}
 
 	/** An upload is starting: nothing else may start until its reply. Any thread. */
@@ -440,9 +558,9 @@ class UploadService
 			public void onFailure(Call call, IOException ex)
 			{
 				inFlight = false;
-				markDirty();
+				serviceFailed(0, true);
 				// Name the address: the service not running yet is the usual cause.
-				panel.setStatus("Couldn't reach the upload server (" + settings.serverUrl() + "). Your profile is saved on this PC and will upload later.", false);
+				panel.setStatus("Couldn't reach the upload server (" + settings.serverUrl() + "). Your profile is saved on this PC; the upload is queued and will retry on its own.", false);
 			}
 
 			@Override
@@ -453,23 +571,43 @@ class UploadService
 				{
 					if (r.code() == 429)
 					{
-						// Too soon after the last upload: this one goes once the server says it can.
-						int wait = UploadWire.retryAfterSeconds(r.header("Retry-After"));
-						if (s == session)
+						String header = r.header("Retry-After");
+						if (r.body() != null && UploadWire.NEW_PROFILES.equals(api.parse(r.body().string()).get("reason")))
 						{
-							retryLater(u, wait);
+							tooManyNewPlayers(UploadWire.newProfileWaitSeconds(header));
+							return;
 						}
-						panel.setStatus("Uploaded a moment ago, so your latest progress follows in " + wait + " s.", true);
+						int wait = UploadWire.retryAfterSeconds(header);
+						// The service's own "too soon" (uploads 30 s apart) says to come back within the
+						// half minute: this one goes then. Anything else (Cloudflare's own limit, a daily
+						// allowance used up, the per-address limit) is the service being busy: wait it
+						// out with backoff instead of asking every few seconds.
+						if (header != null && wait <= UploadWire.TOO_SOON_MAX_SECONDS)
+						{
+							if (s == session)
+							{
+								retryLater(u, wait);
+							}
+							panel.setStatus("Uploaded a moment ago, so your latest progress follows in " + wait + " s.", true);
+							return;
+						}
+						serviceFailed(header == null ? 0 : wait * 1000L, true);
+						panel.setStatus("The upload service is busy. Your upload is queued and will retry on its own.", false);
 						return;
 					}
 					String text = r.body() == null ? "" : r.body().string();
 					Map<?, ?> reply = api.parse(text);
 					if (r.isSuccessful())
 					{
+						serviceOk();
 						Object note = reply.get("note");
 						boolean isPublic = Boolean.TRUE.equals(reply.get("public"));
 						panel.setStatus(note instanceof String ? (String) note
 							: "Uploaded at " + UploadService.now() + (isPublic ? " (public)." : " (private: only your link can see it)."), note == null);
+						// The reply says when the website last saved its suggestions: they are asked for
+						// again only if that changed (the panel's Sync button always asks).
+						Object at = reply.get("picksAt");
+						boolean picksChanged = manual || !(at instanceof Number) || ((Number) at).longValue() != knownPicksAt;
 						if (s == session)
 						{
 							// Unless the player left meanwhile, or another account logged in.
@@ -478,23 +616,31 @@ class UploadService
 							{
 								panel.setHiscore(true, league ? HiscoreText.LEAGUE : HiscoreText.line(reply));
 							}
-							clientThread.invokeLater(UploadService.this::fetchPicks);
+							if (picksChanged)
+							{
+								clientThread.invokeLater(UploadService.this::fetchPicks);
+							}
 						}
 					}
 					else
 					{
+						Object err = reply.get("error");
+						String what = "Upload failed: " + (err instanceof String ? err : "server error " + r.code());
 						if (r.code() >= 500)
 						{
-							markDirty();
+							serviceFailed(0, true);
+							panel.setStatus(what + ". Your upload is queued and will retry on its own.", false);
 						}
-						Object err = reply.get("error");
-						panel.setStatus("Upload failed: " + (err instanceof String ? err : "server error " + r.code()), false);
+						else
+						{
+							panel.setStatus(what, false);
+						}
 					}
 				}
 				catch (IOException ex)
 				{
-					markDirty();
-					panel.setStatus("Upload failed while reading the server's reply.", false);
+					serviceFailed(0, true);
+					panel.setStatus("Upload failed while reading the server's reply. It is queued and will retry on its own.", false);
 				}
 			}
 		});
@@ -503,7 +649,7 @@ class UploadService
 	/** Fetch the suggestions the website last saved for this account. Client thread. */
 	void fetchPicks()
 	{
-		lastPicksFetchAt = System.currentTimeMillis();
+		lastPicksFetchAt = clock.getAsLong();
 		String key = settings.autoUpload() ? keys.get(false) : null;
 		// While links are being reset or the data deleted, the old id is on its way out: a 404
 		// for it would empty the panel for nothing.
@@ -527,6 +673,7 @@ class UploadService
 			public void onFailure(Call call, IOException ex)
 			{
 				// Keep showing the last list; the status line already reports upload problems.
+				serviceFailed(0, false);
 			}
 
 			@Override
@@ -541,16 +688,25 @@ class UploadService
 					}
 					if (r.code() == 404)
 					{
+						serviceOk();
+						knownPicksAt = 0;
 						panel.setPicks(null, 0); // nothing uploaded yet
 						return;
 					}
 					if (!r.isSuccessful() || r.body() == null)
 					{
+						if (r.code() == 429 || r.code() >= 500)
+						{
+							String header = r.header("Retry-After");
+							serviceFailed(header == null ? 0 : UploadWire.retryAfterSeconds(header) * 1000L, false);
+						}
 						return;
 					}
+					serviceOk();
 					Picks.Reply reply = gson.fromJson(r.body().string(), Picks.Reply.class);
 					if (reply != null)
 					{
+						knownPicksAt = reply.picksAt == null ? 0 : reply.picksAt;
 						panel.setPicks(reply.picks, reply.picksAt == null ? 0 : reply.picksAt);
 						List<CompletionTracker.Item> watch = CompletionTracker.watchList(reply);
 						List<Map<String, Object>> goals = reply.goals;
@@ -572,6 +728,20 @@ class UploadService
 	 */
 	void syncPicks()
 	{
+		if (!settings.manualSyncAllowed())
+		{
+			return; // the button isn't there in a released plugin; nothing else may call this
+		}
+		// Each click costs the service a request (and a database write), so it works at most
+		// every 30 seconds. The automatic updates are not held up by it.
+		long now = clock.getAsLong();
+		long left = lastManualSyncAt + MANUAL_SYNC_COOLDOWN_MS - now;
+		if (left > 0)
+		{
+			panel.setStatus("Synced a moment ago. Try again in " + ((left + 999) / 1000) + " s.", true);
+			return;
+		}
+		lastManualSyncAt = now;
 		if (reader.settle.settled() && settings.autoUpload())
 		{
 			sync(true);

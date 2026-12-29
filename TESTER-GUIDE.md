@@ -67,10 +67,12 @@ there**; **Delete my uploaded data** in the RuneLite panel removes it again.
    right-hand sidebar (a small gold square with bars) and click **Open website**, which opens
    **https://tasks.taskmasterhq.app/**. There's nothing to set up in RuneLite's settings, and the
    browser doesn't open until you click it.
-4. Just play. Your progress uploads by itself, at most every 5 minutes as it changes and once more
+4. Just play. Your progress uploads by itself as it changes: levels, quests and other milestones
+   within about 10 minutes, kill counts, Slayer progress and bank counts within about 30, and once more
    when you log out or hop worlds, and the website picks it up when you switch back to it.
    **Your next grinds** in the panel fills in once you've opened the website; click **Sync** there
-   to update it.
+   to update it straight away (at most every 30 seconds). If the service is busy, a chat line says
+   your upload is queued, and another says when it has gone through.
 
 **What it looks like:** the panel's note says *Automatic upload is on*, and it has a **Copy share
 link** button, plus **Your next grinds** (your suggestions, a tier at a time; **Sync** there
@@ -147,7 +149,8 @@ again with none, delete that folder, or start with `Local-TaskMaster Testing.bat
    before or after logging in. Once you're in the game and it has uploaded, the **OSRS TaskMaster**
    panel says *Hiscores: You're in*.
 2. Open the website once, so your suggestions carry points (each card and panel row says how many).
-3. Finish a suggestion or goal, then click **Sync**. Your points, tasks and rank show in the
+3. Finish a suggestion or goal, then click **Sync** (or wait: points are counted when your progress
+   uploads, about 10 minutes for most things, 30 for kill counts, or when you log out). Your points, tasks and rank show in the
    panel, and your name is on **Hiscores** at the top of the website
    ([hiscores.taskmasterhq.app](https://hiscores.taskmasterhq.app/); in local testing, a page on your PC).
 4. Open the **All-time** tab: your name is there from the first upload, with points for the quests,

@@ -15,8 +15,13 @@ routes = [{ pattern = "sync.taskmasterhq.app", custom_domain = true }]
 [vars]
 ALLOWED_ORIGINS = "https://tasks.taskmasterhq.app,https://hiscores.taskmasterhq.app,https://j0ffis.github.io"
 
+# The hourly clean-up (src/cleanup.js): profiles without an upload for three months, and the counts of new
+# profiles whose hour is over.
+[triggers]
+crons = ["17 * * * *"]
+
 # Rate limit (Cloudflare's Workers rate limiting binding): the public name lookup, deletes and link
-# resets, each up to 20 a minute per IP address. Cloudflare counts per location and only roughly.
+# resets, each up to 20 a minute per IP address (per /64 network for IPv6: src/limits.js). Cloudflare counts per location and only roughly.
 # src/index.js runs without it if this block is removed (only the 30 s upload gap then limits
 # anything). namespace_id is any number not used by another limiter in the Cloudflare account.
 [[ratelimits]]
@@ -25,6 +30,27 @@ namespace_id = "1001"
 
 [ratelimits.simple]
 limit = 20
+period = 60
+
+# A second limiter for uploads (PUT /v1/profile): up to 60 a minute per IP address. A player
+# uploads about once every 10 minutes, so this only stops a script that makes up upload keys to
+# fill the database or use up the free daily allowance. Same rules as above (no binding: no limit).
+[[ratelimits]]
+name = "UPLOAD_LIMITS"
+namespace_id = "1002"
+
+[ratelimits.simple]
+limit = 60
+period = 60
+
+# Calls with a profile id (reading a profile, picks or ranks; saving goals or picks): up to 120 a minute
+# each for reading and saving. Pages and the plugin ask a few times in ten minutes. Same rules as above.
+[[ratelimits]]
+name = "PAGE_LIMITS"
+namespace_id = "1003"
+
+[ratelimits.simple]
+limit = 120
 period = 60
 
 # Created with: npx wrangler d1 create taskmaster  (paste the id it prints below before deploying)

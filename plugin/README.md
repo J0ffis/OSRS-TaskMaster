@@ -48,7 +48,8 @@ The latest profile is also saved on your PC in `.runelite/plugin-data/TaskMaster
 > [tester guide](https://github.com/J0ffis/OSRS-TaskMaster/blob/main/TESTER-GUIDE.md#4-local-testing-local-taskmaster-testingbat)).
 
 Rather not copy and paste? Switch on **Automatic upload** in the plugin's settings. Your profile
-then uploads on login, as you play, and once more when you log out or hop worlds, and
+then uploads on login, as you play (levels, quests and other milestones within about 10 minutes,
+kill counts and other routine progress within about 30), and once more when you log out or hop worlds, and
 **Open website** shows your latest suggestions on any
 browser, with your goals.
 
@@ -57,7 +58,7 @@ browser, with your goals.
   right-click it and choose **Make it a goal** to add it to your goals (the row then says
   "Goal ✓", and the website shows it next time it loads).
   **Refresh** shows different suggestions from the same tier (5 at a time, up to 15).
-  **Sync** uploads your progress now and fetches the website's latest list; anything you've
+  **Sync** (test builds only, not the released plugin) uploads your progress now and fetches the website's latest list; anything you've
   finished in game drops off straight away ("Get any missing …" rows once you log one of them).
   Bars and counts on log, combat achievement, level and goal rows follow your progress too.
   The list itself is made by the website, so opening the website gives you a fresh one; the
@@ -82,7 +83,9 @@ browser, with your goals.
   plugin settings to get points for each suggestion or goal you finish, and to show your name,
   points and number of tasks done on the website's [hiscores](https://hiscores.taskmasterhq.app/). Each row in the panel
   says what it's worth. Only tasks finished after you join count, each once. The rest of your
-  profile stays as private as it was. The panel shows your points, tasks and rank. It needs Automatic
+  profile stays as private as it was. Points are
+  counted when your progress uploads, so they can take up to about 30 minutes to show, or until
+  you log out. The panel shows your points, tasks and rank. It needs Automatic
   upload, covers every account you play with it on, and leaves leagues out. Switch it off while
   Automatic upload is on and your name comes off (each account's with its next upload; your points
   are kept for if you come back). **Delete my uploaded data** removes the points too, and switches
@@ -91,7 +94,13 @@ browser, with your goals.
   and a secret per-account upload key the plugin makes. If you switch on **Show my profile
   publicly** or **Join the hiscores**, it also sends a one-way tag made from your RuneLite account hash, so the server can
   tell whether a name is yours; the account hash itself never leaves RuneLite, and nothing like
-  it is sent otherwise. Your IP address is visible to the server, which doesn't log it.
+  it is sent otherwise. Your IP address is visible to the server, which doesn't log or store it.
+  The first time an account uploads, the server keeps a scrambled code made from the address for up to
+  about two hours, to stop someone flooding it with made-up players: at most 5 new players an hour can
+  come from one internet connection. If yours has to wait, the panel says so and it uploads by itself.
+- **How long it's kept:** if nothing is uploaded for **3 months**, your profile, goals and suggestions are
+  deleted from the server. If you joined the hiscores, your name, points and tasks stay there, without
+  a link to a profile, and you carry on from them if you upload again.
 - **Supply counts (optional, off by default).** With **Include certain bank data within uploads** on (it needs Automatic upload) the plugin reads your bank when you open it and keeps only how many of a fixed list of named supply items you hold (food, potions, ammo, herbs, ores, bars, gems, planks, logs, potion secondaries and a few quest items; the list is `SupplyItems.java`, made from the website's `SUPPLY_ITEMS`). No other item, no totals, no value, and nothing from your inventory or equipment. The counts feed the website's supply goals, are shown only to you (never on a public profile or share link) and say "as of last bank visit". Switching either option off deletes them here and, if Automatic upload is on, from the server. Without it, supply goals on the website are ticked off by hand.
 - Your profile is **private** by default: only people with your link can see it.
   **Copy share link** (here or on the website) gives friends a view-only link: they see your

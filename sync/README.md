@@ -14,7 +14,17 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
     can save goals. The website keeps it in that browser and strips it from the address bar.
 - The database stores the profile, the goals, a SHA-256 of the edit token and a SHA-256 of the
   RuneLite account hash (used only so two accounts can't show the same name publicly).
-  It never stores the upload key, and the service doesn't log IP addresses.
+  It never stores the upload key, and the service doesn't log or store IP addresses. The one thing kept
+  that comes from an address is a scrambled code, made when a key uploads for the first time, to limit
+  new profiles to 5 an hour per network (`src/limits.js`): a hash made with the `ADMIN_TOKEN` secret,
+  different every hour and deleted within an hour of that hour's end. Without that secret set, someone
+  with the database could work the address out by trying them all, so keep it set.
+- **Three months without an upload** and the profile, goals and picks are deleted, public or not
+  (`src/cleanup.js`, run every hour by the cron in `wrangler.toml`; 92 days, so never sooner than three
+  calendar months). The hiscores record is kept for good: the player stays on the lists, without a link,
+  and `hiscore_names` keeps the name and account tag that needs. If they upload again they carry on
+  with the same points; if another account has taken the name meanwhile (see the 30 days below), the
+  points still count and they are listed again once it's free. Only *Delete my uploaded data* removes the record.
 - **Public profiles** (the plugin's *Show my profile publicly*) can be looked up by name. A name
   stays with the account that holds it until that account hasn't uploaded for 30 days. The name
   lookup returns the profile id, so switching *Show my profile publicly* off stops lookups but
@@ -109,7 +119,7 @@ also carry `route` (its next 30 steps with titles, times, which goals they're fo
 needs, plus steps done and total) for the panel, and `view.route` (the goal ids and step keys)
 so visitors of a share link see the same route, planned in their browser from the owner's goals.
 
-Limits: profiles up to 1.5 MB, 200 goals, 15 picks per tier (fields trimmed to what the panel shows, plus each pick's goal up to 1.5 KB), a route of up to 30 steps, picks 160 KB in all, uploads at most every 30 seconds per key (a sooner one gets `429` with `Retry-After`, and the plugin sends it again then), name lookups, hiscore pages, deletes and link resets at most 20 a minute each per IP address (`429` with `Retry-After` after that; counted by Cloudflare's rate limiting binding, `[[ratelimits]]` in `wrangler.toml`, and the address isn't stored), browsers
+Limits: profiles up to 600 KB (about twice the largest a real one gets, 297 KB when measured on 2026-12-29 with everything filled in), 200 goals, 15 picks per tier (fields trimmed to what the panel shows, plus each pick's goal up to 1.5 KB), a route of up to 30 steps, picks 160 KB in all, uploads at most every 30 seconds per key (a sooner one gets `429` with `Retry-After`, and the plugin sends it again then), 5 new profiles an hour per network (a key with neither a profile nor a hiscores record; the `429` says `reason: "new-profiles"` and `Retry-After` is up to an hour, which the plugin waits out and explains), uploads at most 60 a minute per network, calls with a profile id 120 a minute for reading and 120 for saving, name lookups, hiscore pages, deletes and link resets at most 20 a minute each per network (`429` with `Retry-After` after that; counted by Cloudflare's rate limiting binding, `[[ratelimits]]` in `wrangler.toml`, and the address isn't stored). A network is an IPv4 address, or the /64 an IPv6 connection gets. Browsers
 only from the sites in `ALLOWED_ORIGINS`, and no wealth data. `wrangler.toml` lists only the live
 website, since that's what gets deployed. `npm run dev` and `Local-TaskMaster Testing.bat` add the local
 test sites with `--var` (`test/config.test.mjs` checks both).
@@ -272,10 +282,23 @@ it. The website's own `/hiscores.html` forwards there.
 Free-tier limits (requests and
 database reads/writes per day) are visible in the Cloudflare dashboard.
 
-The service limits name lookups, deletes and link resets itself (`[[ratelimits]]` in
-`wrangler.toml`). A dashboard rate-limiting rule (**Security → WAF**) can't help here: those
-rules belong to a domain of your own, and a `workers.dev` address is in Cloudflare's (the service
-now runs on `sync.taskmasterhq.app`, so a WAF rule is possible if it's ever needed). The rate
-limiting binding was accepted on the Free plan. If `npm run deploy` ever refuses
+The service limits requests itself (see **Limits** above; three `[[ratelimits]]` blocks in `wrangler.toml`). A database that refuses answers `503` with
+`Retry-After`; the plugin then waits with a growing delay and tells the player in the chat that
+the upload is queued. The rate limiting binding was accepted on the Free plan. If `npm run deploy` ever refuses
 it, remove the `[[ratelimits]]` block and deploy again: the service then runs without it, and
-only the 30 s upload gap limits anything.
+only the 30 s upload gap and the limit on new profiles are left.
+
+**The free firewall rule (not set up; worth adding).** Requests the service refuses still count towards
+the day's free allowance, because the service has to run to refuse them. A Cloudflare rate limiting
+rule stops them before that. The Free plan includes one per domain, counted over 10 seconds and
+blocking for 10 seconds. In the Cloudflare dashboard, open `taskmasterhq.app`, then the security
+rules, and create a rate limiting rule:
+
+- Name: `sync service flood`
+- When: **URI Path** starts with `/v1/` (only the upload service has such addresses)
+- Counted by: **IP**
+- Rate: 100 requests in 10 seconds
+- Then: **Block** for 10 seconds
+
+A page and the plugin together make a handful of requests in that time. The plugin treats the block like
+any busy reply and tries again later.

@@ -155,7 +155,7 @@ export async function load(name, opts = {}) {
       refreshKnown();
       return showError("That link doesn't work any more: its owner reset their links or deleted their uploaded data. If it's yours, click Open website in the RuneLite panel for your current link.");
     }
-    if (e.sync && e.status === 429) return showError("Too many name lookups from here in the last minute. Try again in a minute.");
+    if (e.sync && e.status === 429) return showError("Too many requests from here in the last minute. Try again in a minute.");
     if (e.status === 404) return showError(`No profile for "${name}" yet. If it's yours: in RuneLite, open the OSRS TaskMaster panel and ${UPLOAD_LIVE ? "either click Copy my profile and paste it here, or switch on Automatic upload and click Open website" : "click Copy my profile, then paste it here"}.`);
     if (e.status === 400) return showError("That doesn't look like an OSRS name (1–12 letters, numbers, spaces, - or _).");
     return showError("Something went wrong loading that profile. Try again in a moment.");

@@ -41,16 +41,20 @@ public interface TaskMasterConfig extends Config
 		return true;
 	}
 
-	@Range(min = 1, max = 60)
+	@Range(min = 5, max = 60)
 	@ConfigItem(
 		keyName = "minMinutesBetweenSyncs",
 		name = "Min minutes between updates",
-		description = "Updates happen at most this often.",
+		description = "Levels, quests, diaries and other milestones<br>"
+			+ "update at most this often. Routine progress (kill<br>"
+			+ "counts, Slayer progress, bank counts) waits three<br>"
+			+ "times as long, up to an hour. Logging out or<br>"
+			+ "hopping sends whatever is waiting.",
 		position = 3
 	)
 	default int minMinutesBetweenSyncs()
 	{
-		return 5;
+		return 10;
 	}
 
 	// Goal and suggestion alerts need the website's list, so they work with Automatic upload (or
@@ -95,6 +99,19 @@ public interface TaskMasterConfig extends Config
 		return false;
 	}
 
+	@ConfigItem(
+		keyName = "uploadChat",
+		name = "Chat message when upload is queued",
+		description = "Chat message when the upload service is busy and<br>"
+			+ "your upload is queued, and when it goes through.<br>"
+			+ "Needs Automatic upload.",
+		position = 8
+	)
+	default boolean uploadChat()
+	{
+		return true;
+	}
+
 	@Range(min = 1, max = 6)
 	@ConfigItem(
 		keyName = "routeOverlaySteps",
@@ -116,7 +133,7 @@ public interface TaskMasterConfig extends Config
 			+ "the website are shortened to match. TaskMaster can't<br>"
 			+ "read it from the game: set it to the value shown in<br>"
 			+ "your league and update it as it changes. 1 = none.",
-		position = 8
+		position = 9
 	)
 	default int leagueXpMultiplier()
 	{

@@ -23,15 +23,35 @@ final class UploadWire
 	}
 
 	/** Seconds to wait from a reply's Retry-After header: 1 to 120, 30 when it's missing or odd. */
+	/**
+	 * A 429 asking for this many seconds or fewer is the service's own "uploads 30 s apart" (retry
+	 * then); a longer one, or none, means the service is busy (back off).
+	 */
+	static final int TOO_SOON_MAX_SECONDS = 30;
+
 	static int retryAfterSeconds(String header)
+	{
+		return seconds(header, 1, 120, 30);
+	}
+
+	/** `reason` in a 429 reply: too many new players uploaded from this network in the last hour. */
+	static final String NEW_PROFILES = "new-profiles";
+
+	/** The wait for that one: up to an hour, which is as long as the server ever asks. Ten minutes when missing or odd. */
+	static int newProfileWaitSeconds(String header)
+	{
+		return seconds(header, 60, 3600, 600);
+	}
+
+	private static int seconds(String header, int min, int max, int otherwise)
 	{
 		try
 		{
-			return Math.max(1, Math.min(120, Integer.parseInt(header == null ? "" : header.trim())));
+			return Math.max(min, Math.min(max, Integer.parseInt(header == null ? "" : header.trim())));
 		}
 		catch (NumberFormatException e)
 		{
-			return 30;
+			return otherwise;
 		}
 	}
 }
