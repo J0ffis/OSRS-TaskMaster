@@ -45,8 +45,8 @@ doesn't answer, `Start TaskMaster.bat` offers to carry on without Automatic uplo
 `Local-TaskMaster Testing.bat -NoRuneLite` starts only the local service and website (for a client
 you started yourself).
 
-Both launchers ship from `main`: testers download it with **Code → Download ZIP**, and every push
-to `main` that touches `web/` republishes the live site (https://tasks.taskmasterhq.app/), which
+Both launchers ship from `main`, which only takes changes through a pull request: testers download it
+with **Code → Download ZIP**, and every merge that touches `web/` republishes the live site (https://tasks.taskmasterhq.app/), which
 `Start TaskMaster.bat` opens, so a website change reaches those testers straight away. The plugin
 (and, for `Local-TaskMaster Testing.bat`, the website) comes from the download. Keep both
 launchers working: a change to `main` must not make copy and paste
@@ -225,7 +225,7 @@ section is closed and labelled as not live, the panel's copy-and-paste note poin
 When it's on, all three switch to their normal wording. `Local-TaskMaster Testing.bat` and copy and paste
 work the same either way. `tests/upload-switch.test.mjs` fails if the two sides differ or point at
 different services, and once live, if the tester guide or plugin README still says it isn't.
-Going live reaches the website on the next push to `main` and RuneLite players with the next
+Going live reaches the website with the next pull request merged into `main` and RuneLite players with the next
 Plugin Hub update.
 
 ### After a game update
@@ -241,7 +241,7 @@ It then refreshes, in order: the game names in `tests/fixtures/game-names.json` 
 newest profile the plugin saved in `%USERPROFILE%\.runelite\plugin-data\TaskMaster`), the game icons
 (below), the drop rates for new items (below), the requirements of new quests (below), and runs
 the checks and tests. At the end it says **Nothing new** (nothing to commit) or lists what
-changed; review that, commit and push to `main` to republish the website.
+changed; review that, commit it on a branch and merge that into `main` with a pull request to republish the website.
 
 The wiki steps only ask about what the files don't cover yet, so a run after an update with no
 new items or quests doesn't contact the wiki at all. `-DryRun` says what they would look up and

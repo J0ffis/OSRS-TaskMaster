@@ -144,6 +144,20 @@ test("site: the hiscores page has the same Content-Security-Policy as the main p
   for (const m of read("hiscores.js").matchAll(/\$\("(\w+)"\)/g)) assert.ok(ids.has(m[1]), `hiscores.js uses #${m[1]}`);
 });
 
+test("site: a stolen name is reported by email, to one address that is only in config.js", async () => {
+  const { REPORT_EMAIL, reportMailto } = await import("../web/config.js");
+  assert.equal(REPORT_EMAIL, "reports@taskmasterhq.app");
+  assert.equal(reportMailto("Report a name"), "mailto:reports@taskmasterhq.app?subject=Report%20a%20name");
+  const js = read("hiscores.js"), page = read("hiscores.html");
+  assert.match(js, /\$\("report"\)\.href = reportMailto\("/);
+  assert.match(js, /\$\("report"\)\.textContent = REPORT_EMAIL/);
+  assert.match(page, /Report it privately to <a id="report"><\/a>/);
+  assert.match(js, /\$\("issue"\)\.href = REPORT_URL/, "GitHub stays, as the public way for other problems");
+  for (const text of [js, page, html, app]) assert.ok(!text.includes(REPORT_EMAIL), "the address is only written in config.js");
+  // No Content-Security-Policy directive these pages use covers links; navigate-to or sandbox would.
+  for (const h of [html, page]) assert.doesNotMatch(h.match(/Content-Security-Policy" content="([^"]+)"/)[1], /navigate-to|sandbox/);
+});
+
 test("site: every hiscores tab says what it counts, and is one the service knows", () => {
   const tabs = [...read("hiscores.html").matchAll(/data-by="(\w+)"/g)].map((m) => m[1]);
   assert.deepEqual(tabs, ["pts", "tasks", "alltime"]);

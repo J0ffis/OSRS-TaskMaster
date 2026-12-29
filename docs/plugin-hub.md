@@ -70,4 +70,4 @@ plugin-hub README) are checked against the plugin like this:
   `runScript`, `hopToWorld`, other players' data, menu entries or interface changes.
 - **What is sent:** the warning and the README say it. The raw account hash never leaves
   RuneLite: public profiles send a one-way tag. Public profiles are unverified and say so, with a
-  report link, and `sync/README.md` explains the takedown.
+  report address, and `sync/README.md` explains the takedown.

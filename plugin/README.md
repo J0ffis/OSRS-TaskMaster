@@ -101,9 +101,9 @@ browser, with your goals.
 - Switch on **Show my profile publicly** to let anyone look you up by name on the website. It is
   off by default and only works with Automatic upload on. **The name isn't verified:** the
   service can't check that a profile belongs to the name on it, so the first account to claim a
-  name keeps it, and every public page says it is uploaded by a player and unverified, with a
-  **Report this profile** link. If someone has taken your name, or you want a public profile
-  removed, report it there and it is removed by hand. Switching it off stops people finding you
+  name keeps it, and every public page says it is uploaded by a player and unverified. If someone
+  has taken your name, or you want a public profile removed, email **reports@taskmasterhq.app**
+  (private) and it is removed by hand. Switching it off stops people finding you
   by name, but anyone who already opened your page has your view-only link and can keep using
   it: click **Reset my links** to cut that off. **Delete my uploaded data** removes everything.
 - **Delete my uploaded data** removes your profile and goals from the server and switches
@@ -137,4 +137,5 @@ Trophies from past leagues appear on your **main** profile once you have opened 
 
 ## Support
 
-Report problems or ideas at https://github.com/J0ffis/OSRS-TaskMaster/issues.
+Report problems or ideas at https://github.com/J0ffis/OSRS-TaskMaster/issues (anyone can read them).
+If someone is using your name on a public profile or the hiscores, email reports@taskmasterhq.app instead.

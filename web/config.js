@@ -11,9 +11,13 @@ export const SYNC_API = LOCAL ? "http://127.0.0.1:8789" : "https://sync.taskmast
 export const WEBSITE_URL = LOCAL ? "./" : "https://tasks.taskmasterhq.app/";
 export const HISCORES_URL = LOCAL ? "./hiscores.html" : "https://hiscores.taskmasterhq.app/";
 
-// Where a visitor reports a public profile that isn't theirs (the service can't check that a
-// profile belongs to the name on it, so a report is how one is removed: see sync/README.md,
-// "Removing a public profile"). Change it here when there is a domain and a contact address.
+// Where a player privately reports a public profile or hiscores entry that uses their name (the
+// service can't check that a profile belongs to the name on it, so a report is how one is removed:
+// see sync/README.md, "Removing a public profile"). The pages show the address as well as linking
+// it, for a browser with no email program set up.
+export const REPORT_EMAIL = "reports@taskmasterhq.app";
+export const reportMailto = (subject) => `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent(subject)}`;
+// Everything else: a new issue on GitHub, which anyone can read.
 export const REPORT_URL = "https://github.com/J0ffis/OSRS-TaskMaster/issues/new";
 
 // The go-live switch for Automatic upload, shared with UPLOAD_LIVE in the plugin's
