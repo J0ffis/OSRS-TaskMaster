@@ -699,4 +699,5 @@ a.tierbox:hover { outline: 2px solid var(--gold-dim); outline-offset: 1px; }
 .hiscores tbody tr:last-child td { border-bottom: 0; }
 .hiscores a { color: var(--gold); }
 .hiscores h2 { margin-top: 32px; font-size: 18px; }
+.pager[hidden] { display: none; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; }
