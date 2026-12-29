@@ -9,6 +9,8 @@
     "db:remote": "wrangler d1 execute taskmaster --remote --file=schema.sql",
     "deploy": "npm run db:remote && wrangler deploy && npm run deploy:hiscores",
     "deploy:hiscores": "node scripts/build-hiscores.mjs && wrangler deploy --config hiscores.toml",
+    "sample-hiscores": "node scripts/sample-hiscores.mjs",
+    "sample-hiscores:clear": "node scripts/sample-hiscores.mjs --clear",
     "remove-public": "node scripts/remove-public.mjs",
     "test": "node --test \"test/*.test.mjs\"",
     "test:local": "node test/with-service.mjs"

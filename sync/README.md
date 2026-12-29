@@ -117,6 +117,9 @@ there isn't one (into `%LOCALAPPDATA%\Programs\node`) and installs the service's
 
 - `Local-TaskMaster Testing.bat -Reset` starts with an empty local database.
 - `Local-TaskMaster Testing.bat -NoRuneLite` starts only the service and the website.
+- `npm run sample-hiscores` (in `sync/`) puts 60 made-up players on the local hiscores, and
+  `npm run sample-hiscores:clear` takes them off again. It works while the service runs, leaves your
+  own test uploads alone, and can only change the local database (`scripts/sample-hiscores.mjs`).
 
 The run-only settings are `-PuploadServer` and `-Pwebsite` on `gradlew run`, which the plugin
 reads as the `osrstaskmaster.uploadServer` and `osrstaskmaster.website` system properties. Saved

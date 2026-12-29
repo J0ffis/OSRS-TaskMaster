@@ -152,6 +152,9 @@ again with none, delete that folder, or start with `Local-TaskMaster Testing.bat
    ([hiscores.taskmasterhq.app](https://hiscores.taskmasterhq.app/); in local testing, a page on your PC).
 4. Switch it off again: your name comes off the hiscores.
 
+To see the local page with players on it, run `npm run sample-hiscores` in the `sync` folder: it adds
+60 made-up ones on your PC only. `npm run sample-hiscores:clear` removes them.
+
 ## Getting a newer version
 
 When you're told there's a new version, download the ZIP again and extract it over the old

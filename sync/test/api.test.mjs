@@ -6,6 +6,7 @@ import { webcrypto } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { players as samplePlayers } from "../scripts/sample-hiscores.mjs";
 
 const BASE = process.env.SYNC_URL ?? "http://127.0.0.1:8789";
 const SITE = "https://j0ffis.github.io";
@@ -601,6 +602,44 @@ test("hiscores: one account per name, shared with public profiles; leagues never
   const league = profile(uniq());
   league.player.league = { name: "L", xpMultiplier: 5 };
   assert.equal((await up(newKey(), { hiscore: true, account: "x" }, league)).data.hiscore, null);
+});
+
+test("sample hiscores: made-up players fill three pages, and clearing removes only them", scratch, async () => {
+  const run = (...args) => {
+    const r = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "sample-hiscores.mjs"), "--persist-to", process.env.SYNC_STATE, ...args], { encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+  };
+  // A real test account on the hiscores: it must come through untouched.
+  const key = newKey(), name = uniq(), { id, edit } = await ids(key);
+  const put = (done) => api("PUT", "/v1/profile", { key, body: { profile: profile(name, quests(...done)), hiscore: true, account: "acct-" + name } });
+  await put([]);
+  await api("PUT", `/v1/picks/${id}`, { headers: { "X-Edit-Token": edit }, body: { tiers: { Medium: [quest("B", 999_999)] } } });
+  backdate(id);
+  const mine = (await put(["B"])).data.hiscore;
+  assert.equal(mine.tasks, 1);
+  const page = async (by, n) => (await api("GET", `/v1/hiscores?by=${by}&page=${n}`)).data;
+  const before = (await page("pts", 1)).total;
+
+  run();
+  run(); // again: replaced, not doubled
+  const first = await page("pts", 1);
+  assert.equal(first.total, before + 59, "60, less the one with no tasks");
+  assert.equal(first.pages, 3);
+  const all = [...first.players, ...(await page("pts", 2)).players, ...(await page("pts", 3)).players].filter((p) => p.name.startsWith("Sample "));
+  assert.deepEqual(all.map((p) => [p.name, p.pts, p.tasks, p.public]).sort(),
+    samplePlayers().filter((p) => p.tasks).map((p) => [p.name, p.pts, p.tasks, p.open]).sort(), "totals add up from the tasks");
+  // By id: name lookups are rate limited, and the last test counts them.
+  const linked = samplePlayers().find((p) => p.open);
+  const opened = (await api("GET", `/v1/profile/${linked.id}`)).data;
+  assert.deepEqual([opened.public, opened.profile.player.name], [true, linked.name], "a linked name opens a profile");
+  assert.ok(opened.profile.skills.Attack || Object.keys(opened.profile.skills).length > 20, "with a whole account in it");
+
+  run("--clear");
+  const after = await page("pts", 1);
+  assert.equal(after.total, before);
+  assert.deepEqual(after.players.find((p) => p.name === name), { rank: 1, name, pts: mine.pts, tasks: 1, public: false });
+  assert.equal((await api("GET", `/v1/profile/${linked.id}`)).status, 404);
+  await api("DELETE", "/v1/profile", { key });
 });
 
 test("hiscores: odd points and addresses are cleaned", async () => {
