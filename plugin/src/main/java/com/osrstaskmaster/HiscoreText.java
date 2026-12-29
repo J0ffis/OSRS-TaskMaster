@@ -4,9 +4,13 @@ import java.text.NumberFormat;
 import java.util.Locale;
 import java.util.Map;
 
-/** The line under "Join the hiscores": your points, tasks and rank from an upload's reply. */
+/** The panel's hiscores line, while Join the hiscores is on: your points, tasks and rank from an upload's reply. */
 final class HiscoreText
 {
+	/** Joined, but no upload has come back with a score since. */
+	static final String WAITING = "Your points show here after your next upload.";
+	static final String LEAGUE = "League accounts aren't included.";
+
 	private HiscoreText()
 	{
 	}

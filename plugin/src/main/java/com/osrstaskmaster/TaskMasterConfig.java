@@ -184,4 +184,20 @@ public interface TaskMasterConfig extends Config
 	{
 		return false;
 	}
+
+	@ConfigItem(
+		keyName = "hiscore",
+		name = "Join the hiscores",
+		description = "Shows your name, points and tasks done to<br>"
+			+ "everyone on the website. Only tasks finished<br>"
+			+ "after you join count. Needs Automatic upload:<br>"
+			+ "turn this off while that is on, and your name<br>"
+			+ "comes off.",
+		section = uploadSection,
+		position = 14
+	)
+	default boolean hiscore()
+	{
+		return false;
+	}
 }

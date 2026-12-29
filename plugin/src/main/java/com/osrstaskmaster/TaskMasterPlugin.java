@@ -133,7 +133,6 @@ public class TaskMasterPlugin extends Plugin
 			@Override public void copyShareLink() { clientThread.invokeLater(accountActions::copyShareLink); }
 			@Override public void deleteUploaded() { clientThread.invokeLater(accountActions::deleteUploadedData); }
 			@Override public void resetLinks() { clientThread.invokeLater(accountActions::resetLinks); }
-			@Override public void setHiscore(boolean join) { clientThread.invokeLater(() -> accountActions.setHiscore(join)); }
 			@Override public void syncPicks() { clientThread.invokeLater(upload::syncPicks); }
 			@Override public void routeChanged(Picks picks, LiveProgress live) { routeOverlay.update(picks, live); }
 			@Override public void openPick(String pickId) { clientThread.invokeLater(() -> accountActions.openWebsiteOn(pickId)); }
@@ -462,7 +461,7 @@ public class TaskMasterPlugin extends Plugin
 			return;
 		}
 		if ("autoUpload".equals(e.getKey()) || "publicProfile".equals(e.getKey()) || "includeBankData".equals(e.getKey())
-			|| "leagueXpMultiplier".equals(e.getKey()))
+			|| "leagueXpMultiplier".equals(e.getKey()) || "hiscore".equals(e.getKey()))
 		{
 			if ("autoUpload".equals(e.getKey()))
 			{
@@ -475,10 +474,10 @@ public class TaskMasterPlugin extends Plugin
 			{
 				supplies.clear();
 			}
-			// Upload straight away so the website reflects the change.
+			// Upload straight away (or once logged in) so the website reflects the change.
 			if (settings.autoUpload())
 			{
-				clientThread.invokeLater(() -> upload.sync(true));
+				clientThread.invokeLater(upload::settingsChanged);
 			}
 			else if ("autoUpload".equals(e.getKey()))
 			{

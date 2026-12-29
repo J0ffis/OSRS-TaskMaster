@@ -78,16 +78,18 @@ browser, with your goals.
   *TaskMaster: Goal completed: 85 Slayer* (or *Suggestion completed*). Only things you finish
   while playing count, each once. A few goal kinds aren't checked in game (pets and items
   you named, "any missing piece", goals you tick by hand).
-- **Hiscores (optional, off by default).** Tick **Join the hiscores** in the panel to get points
-  for each suggestion or goal you finish, and to show your name, points and number of tasks done
-  on the website's [hiscores](https://tasks.taskmasterhq.app/hiscores.html). Each row in the panel
+- **Hiscores (optional, off by default).** Switch on **Join the hiscores** in the
+  plugin settings to get points for each suggestion or goal you finish, and to show your name,
+  points and number of tasks done on the website's [hiscores](https://tasks.taskmasterhq.app/hiscores.html). Each row in the panel
   says what it's worth. Only tasks finished after you join count, each once. The rest of your
-  profile stays as private as it was. It's per account, needs Automatic upload, and leagues aren't
-  included. Untick it and your name comes off (your points are kept for if you come back); **Delete
-  my uploaded data** removes them too.
+  profile stays as private as it was. The panel shows your points, tasks and rank. It needs Automatic
+  upload, covers every account you play with it on, and leaves leagues out. Switch it off while
+  Automatic upload is on and your name comes off (each account's with its next upload; your points
+  are kept for if you come back). **Delete my uploaded data** removes the points too, and switches
+  it off.
 - **What is sent:** the profile above (including your character name, which the website shows),
   and a secret per-account upload key the plugin makes. If you switch on **Show my profile
-  publicly** or tick **Join the hiscores**, it also sends a one-way tag made from your RuneLite account hash, so the server can
+  publicly** or **Join the hiscores**, it also sends a one-way tag made from your RuneLite account hash, so the server can
   tell whether a name is yours; the account hash itself never leaves RuneLite, and nothing like
   it is sent otherwise. Your IP address is visible to the server, which doesn't log it.
 - **Supply counts (optional, off by default).** With **Include certain bank data within uploads** on (it needs Automatic upload) the plugin reads your bank when you open it and keeps only how many of a fixed list of named supply items you hold (food, potions, ammo, herbs, ores, bars, gems, planks, logs, potion secondaries and a few quest items; the list is `SupplyItems.java`, made from the website's `SUPPLY_ITEMS`). No other item, no totals, no value, and nothing from your inventory or equipment. The counts feed the website's supply goals, are shown only to you (never on a public profile or share link) and say "as of last bank visit". Switching either option off deletes them here and, if Automatic upload is on, from the server. Without it, supply goals on the website are ticked off by hand.
@@ -130,8 +132,8 @@ Trophies from past leagues appear on your **main** profile once you have opened 
   rises in red, and the chat box says *TaskMaster: Slayer task completed: 150 Abyssal demons
   (25 in a row)*. Wilderness tasks from Krystilia count too.
 - **League XP multiplier**: your league's XP multiplier, used on a league account only (see *Leagues*).
-- **Automatic upload**, **Include certain bank data within uploads**, **Show my profile publicly**:
-  see above. All off by default.
+- **Automatic upload**, **Include certain bank data within uploads**, **Show my profile publicly**,
+  **Join the hiscores**: see above. All off by default.
 
 ## Support
 

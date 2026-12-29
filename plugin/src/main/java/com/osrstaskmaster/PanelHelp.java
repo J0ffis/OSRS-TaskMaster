@@ -31,7 +31,7 @@ final class PanelHelp
 		+ "Your profile uploads on login and as you play. The list above comes from the website: "
 		+ "open it now and then to refresh it. Click a suggestion to open it there.<br><br>"
 		+ "<b>Copy share link</b> gives a view-only link for friends. Others can find you by name only "
-		+ "if <b>Show my profile publicly</b> is on, or see your name if you <b>Join the hiscores</b>.<br><br>"
+		+ "if <b>Show my profile publicly</b> is on, or see your name if <b>Join the hiscores</b> is on (both in this plugin's settings).<br><br>"
 		+ "<b>For a complete profile</b><br>"
 		+ "&bull; Open the <b>collection log</b> and click <b>Search</b> once.<br>"
 		+ "&bull; Kill counts are picked up from chat as you play, and from a boss's collection log page when you open it.<br><br>"

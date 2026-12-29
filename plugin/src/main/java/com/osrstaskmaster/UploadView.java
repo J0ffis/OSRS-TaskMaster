@@ -17,6 +17,6 @@ interface UploadView
 
 	void setUploadEnabled(boolean on, boolean hasKey);
 
-	/** The hiscores tick box, and the line under it (null: what joining means). */
+	/** The hiscores line: shown while joined, with your score (null: none has come back yet). */
 	void setHiscore(boolean joined, String line);
 }

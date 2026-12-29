@@ -247,7 +247,7 @@ function cardHTML(c, i) {
 
 /** What finishing this is worth (points.js), for the hiscores. */
 const pointsHTML = (c) => (c.pts > 0
-  ? `<span class="pts" title="What this task is worth on the hiscores, for players who join them in the RuneLite plugin">${c.pts} pts</span>` : "");
+  ? `<span class="pts" title="What this task is worth on the hiscores, for players who switch on Join the hiscores in the RuneLite plugin's settings">${c.pts} pts</span>` : "");
 
 /** Under "Fastest logs first", the rough time a log or pet card takes, so the order makes sense. */
 function estHTML(c) {

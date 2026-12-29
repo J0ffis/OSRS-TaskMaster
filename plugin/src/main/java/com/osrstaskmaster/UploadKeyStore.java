@@ -16,8 +16,6 @@ import net.runelite.client.config.ConfigManager;
 class UploadKeyStore
 {
 	private static final String KEY_UPLOAD = "uploadKey";
-	/** "Join the hiscores" in the panel. Kept per account, so joining on one never lists another. */
-	private static final String KEY_HISCORE = "hiscore";
 
 	@Inject private ConfigManager configManager;
 
@@ -52,21 +50,6 @@ class UploadKeyStore
 	{
 		String k = profileKey == null ? null : configManager.getConfiguration(TaskMasterConfig.GROUP, profileKey, KEY_UPLOAD);
 		return k == null || k.isEmpty() ? null : k;
-	}
-
-	/** Whether the account under a RuneLite profile key has joined the hiscores (off by default). Any thread. */
-	boolean hiscore(String profileKey)
-	{
-		return profileKey != null && "true".equals(configManager.getConfiguration(TaskMasterConfig.GROUP, profileKey, KEY_HISCORE));
-	}
-
-	/** Join or leave the hiscores for the account under a RuneLite profile key. Any thread. */
-	void setHiscore(String profileKey, boolean on)
-	{
-		if (profileKey != null)
-		{
-			configManager.setConfiguration(TaskMasterConfig.GROUP, profileKey, KEY_HISCORE, String.valueOf(on));
-		}
 	}
 
 	/** Store (or with null, remove) the upload key under a RuneLite profile key. Any thread. */

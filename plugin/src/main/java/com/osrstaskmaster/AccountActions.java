@@ -27,6 +27,7 @@ class AccountActions
 {
 	@Inject private ClientThread clientThread;
 	@Inject private OkHttpClient httpClient;
+	@Inject private TaskMasterConfig config;
 	@Inject private UploadSettings settings;
 	@Inject private UploadKeyStore keys;
 	@Inject private UploadApi api;
@@ -96,26 +97,6 @@ class AccountActions
 				}
 			}
 		});
-	}
-
-	/**
-	 * The panel's "Join the hiscores" tick box: remembered for this account, and sent straight away
-	 * so the name goes up (or comes off) now. Client thread.
-	 */
-	void setHiscore(boolean join)
-	{
-		String profileKey = keys.profileKey();
-		if (!settings.autoUpload() || profileKey == null)
-		{
-			panel.setStatus("Turn on Automatic upload in the plugin settings and log in first.", false);
-			showUploadMode(); // puts the tick box back
-			return;
-		}
-		keys.setHiscore(profileKey, join);
-		panel.setHiscore(join, null);
-		// Due even if it can't go out this moment (still logging in, or an upload on its way).
-		upload.changed();
-		upload.syncPicks();
 	}
 
 	/** Copy share link: a read-only link to your uploaded profile. */
@@ -275,9 +256,9 @@ class AccountActions
 					// A new key next time means old links stop working, even if uploads are switched back on.
 					settings.endTestUpload();
 					settings.switchOffAutoUpload();
-					keys.set(profileKey, null);
 					// Switching uploads back on later mustn't put the name on the hiscores again.
-					keys.setHiscore(profileKey, false);
+					settings.switchOffHiscore();
+					keys.set(profileKey, null);
 					// Straight to the panel and the alerts: the setting may not have changed (a test
 					// run has it off already), so no ConfigChanged would do it.
 					clientThread.invokeLater(() ->
@@ -331,10 +312,12 @@ class AccountActions
 	 * The panel's upload parts: its upload buttons, list and help while Automatic upload is on,
 	 * and Delete my uploaded data whenever this account has an upload key, so data uploaded
 	 * before upload was switched off can still be deleted. Players who never used it don't see it.
+	 * The hiscores line shows only with Automatic upload and Join the hiscores both on.
 	 */
 	void showUploadMode()
 	{
 		panel.setUploadEnabled(settings.autoUpload(), keys.get(false) != null);
-		panel.setHiscore(keys.hiscore(keys.profileKey()), null);
+		// Back to no score yet: the last one may be another account's, or from before leaving.
+		panel.setHiscore(settings.autoUpload() && config.hiscore(), null);
 	}
 }

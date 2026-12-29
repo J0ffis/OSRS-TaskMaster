@@ -37,7 +37,6 @@ public class PanelSmokeTest
 			@Override public void copyShareLink() { calls.add("share"); }
 			@Override public void deleteUploaded() { calls.add("delete"); }
 			@Override public void resetLinks() { calls.add("reset"); }
-			@Override public void setHiscore(boolean join) { calls.add("hiscore " + join); }
 			@Override public void syncPicks() { calls.add("sync"); }
 			@Override public void routeChanged(Picks picks, LiveProgress live) { }
 			@Override public void openPick(String id) { calls.add("pick " + id); }
@@ -110,23 +109,43 @@ public class PanelSmokeTest
 	}
 
 	@Test
-	public void theHiscoresAreOptInAndNeedAutomaticUpload() throws Exception
+	public void theHiscoresLineIsOnlyTextAndShowsOnlyWhileJoined() throws Exception
 	{
 		TaskMasterPanel panel = panel();
-		flush();
-		AbstractButton box = need(panel, AbstractButton.class, "Join the hiscores");
-		assertTrue("shown, so players find it", box.isVisible());
-		assertTrue("but can't be ticked without Automatic upload", !box.isEnabled());
-		assertTrue("off by default", !box.isSelected());
 		panel.setUploadEnabled(true, true);
 		flush();
-		box.doClick();
-		assertEquals(List.of("hiscore true"), calls);
-		// Refused, or another account logged in: the box follows, without calling back.
+		assertEquals("joining is a plugin setting, not a panel control", null, find(panel, javax.swing.JCheckBox.class, null));
+		assertEquals("nothing until joined", null, hiscoreLine(panel));
+		panel.setHiscore(true, null);
+		flush();
+		assertTrue(hiscoreLine(panel).contains(HiscoreText.WAITING));
+		panel.setHiscore(true, "5 pts · 1 task · rank 2");
+		flush();
+		assertTrue(hiscoreLine(panel).contains("Hiscores: 5 pts · 1 task · rank 2"));
 		panel.setHiscore(false, null);
 		flush();
-		assertTrue(!box.isSelected());
-		assertEquals(1, calls.size());
+		assertEquals(null, hiscoreLine(panel));
+	}
+
+	/** The visible hiscores line's text, or null. */
+	private static String hiscoreLine(Component c)
+	{
+		if (c instanceof javax.swing.JLabel && c.isVisible() && String.valueOf(((javax.swing.JLabel) c).getText()).contains("Hiscores: "))
+		{
+			return ((javax.swing.JLabel) c).getText();
+		}
+		if (c instanceof Container)
+		{
+			for (Component k : ((Container) c).getComponents())
+			{
+				String found = hiscoreLine(k);
+				if (found != null)
+				{
+					return found;
+				}
+			}
+		}
+		return null;
 	}
 
 	@Test

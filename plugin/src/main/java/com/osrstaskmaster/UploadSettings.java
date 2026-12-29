@@ -60,6 +60,12 @@ class UploadSettings
 		configManager.setConfiguration(TaskMasterConfig.GROUP, "autoUpload", false);
 	}
 
+	/** Switch Join the hiscores off in the plugin's settings (deleting uploaded data does this). */
+	void switchOffHiscore()
+	{
+		configManager.setConfiguration(TaskMasterConfig.GROUP, "hiscore", false);
+	}
+
 	/** The tester switched Automatic upload in settings, or deleted their data: their choice wins from now on. */
 	void endTestUpload()
 	{

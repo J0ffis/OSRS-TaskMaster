@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS profiles (
 CREATE INDEX IF NOT EXISTS profiles_public_name ON profiles (name_key) WHERE public = 1;
 
 -- The opt-in hiscores: one row per profile that has ever joined.
--- joined : the player has "Join the hiscores" ticked (points are only counted while they do)
+-- joined : the player has the "Join the hiscores" setting on (points are only counted while they do)
 -- listed : shown on the hiscores (joined, and no other account holds the name)
 -- pts, tasks : totals of hiscore_tasks, kept here so the list can be sorted
 CREATE TABLE IF NOT EXISTS hiscores (

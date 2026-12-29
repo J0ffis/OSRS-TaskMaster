@@ -252,6 +252,7 @@ public class AccountActionsTest
 	public void deletingRemovesTheServerCopyTurnsUploadsOffAndRetiresTheKey()
 	{
 		Rig r = rigAnswering(200, "{\"ok\":true,\"deleted\":true}");
+		r.hiscore[0] = true;
 		r.actions.deleteUploadedData();
 		await(() -> r.view.said("Your uploaded profile and goals were deleted, and Automatic upload is off."));
 		Request req = r.server.request(0);
@@ -260,6 +261,7 @@ public class AccountActionsTest
 		assertEquals("Bearer " + KEY, req.header("Authorization"));
 		assertTrue(r.settings.endedTestUpload);
 		assertTrue(r.settings.switchedOff);
+		assertFalse("uploads on again later mustn't list the name again", r.hiscore[0]);
 		assertNull("the old key is gone, so the next upload makes a new one", r.keys.stored(PROFILE_KEY));
 		assertFalse("uploads are free again, but off", r.upload.busy());
 
@@ -272,10 +274,12 @@ public class AccountActionsTest
 	public void aFailedDeleteKeepsTheKeyAndTheSetting()
 	{
 		Rig refused = rigAnswering(500, "{}");
+		refused.hiscore[0] = true;
 		refused.actions.deleteUploadedData();
 		await(() -> refused.view.said("The server couldn't delete your data (error 500). Try again later."));
 		assertEquals(KEY, refused.keys.stored(PROFILE_KEY));
 		assertFalse(refused.settings.switchedOff);
+		assertTrue(refused.hiscore[0]);
 		assertFalse(refused.upload.busy());
 
 		Rig down = new Rig();

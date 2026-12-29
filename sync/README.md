@@ -46,7 +46,7 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   public profiles, as it does `slayer.finished`. They go with the profile on delete, and the plugin
   uploads straight away when the option is switched off so the stored copy is replaced. Goals of type
   `supply` are saved like any other goal.
-- **Hiscores (opt in).** With *Join the hiscores* ticked in the plugin's panel, an upload carries
+- **Hiscores (opt in).** With *Join the hiscores* on in the plugin's settings, an upload carries
   `hiscore: true`. The service then checks the tasks TaskMaster listed for that player (the saved
   picks, route and goals, each with the points the website gave it) against the new profile
   (`src/tasks.js`). One counts, once, if it's done now and the last upload showed it unfinished

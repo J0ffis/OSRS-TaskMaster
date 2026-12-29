@@ -15,7 +15,7 @@ final class Upload
 	final String profileKey;
 	final long account;
 	final boolean isPublic;
-	/** The player joined the hiscores ({@link UploadKeyStore#hiscore}). */
+	/** The player joined the hiscores ({@link TaskMasterConfig#hiscore}). */
 	final boolean hiscore;
 	final Map<String, Object> snap;
 	/** The profile as JSON, once made (by publish, or by body()). */

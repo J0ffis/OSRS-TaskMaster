@@ -7,6 +7,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import javax.inject.Inject;
@@ -52,6 +53,11 @@ class UploadService
 
 	/** Something changed since the last update: a profile is due (client thread). */
 	private boolean dirty;
+	/**
+	 * An upload setting changed: send a profile as soon as one can go (logged in, settled, nothing
+	 * on its way), without the usual wait between updates. Client thread.
+	 */
+	private boolean settingsDue;
 	/** A new account's first profile goes out as soon as its login has settled. */
 	private boolean firstSyncPending;
 	/**
@@ -94,6 +100,18 @@ class UploadService
 		dirty = true;
 	}
 
+	/**
+	 * A setting the server acts on changed (public, hiscores, bank counts...): upload now. Switched
+	 * at the login screen, while a login loads or during another upload, it goes from the first
+	 * {@link #tick} that can send it, so the change is never lost. Client thread.
+	 */
+	void settingsChanged()
+	{
+		dirty = true;
+		settingsDue = true;
+		sync(true);
+	}
+
 	/** A different account logged in: nothing kept for the last one is sent, and its first profile is due. */
 	void newAccount()
 	{
@@ -110,6 +128,7 @@ class UploadService
 		retry = null;
 		retryScheduled = false;
 		dirty = false;
+		settingsDue = false;
 		// inFlight stays: a request still on its way clears it when its reply comes, and until
 		// then nothing may start another (a delete must not race an upload).
 	}
@@ -136,7 +155,11 @@ class UploadService
 	{
 		long now = System.currentTimeMillis();
 		long minGap = config.minMinutesBetweenSyncs() * 60_000L;
-		if (dirty && config.autoSync() && now - lastSyncAt >= minGap)
+		if (settingsDue && !inFlight && settings.autoUpload())
+		{
+			sync(true);
+		}
+		else if (dirty && config.autoSync() && now - lastSyncAt >= minGap)
 		{
 			sync(false);
 		}
@@ -251,6 +274,7 @@ class UploadService
 		else if (LeagueInfo.sharesMainProfile(client))
 		{
 			// RuneLite files this league under the main account, so its key is the main account's: not uploaded.
+			settingsDue = false;
 			panel.setStatus("This league isn't known to your RuneLite version yet, so it isn't uploaded (it would replace your main profile). Update RuneLite.", false);
 		}
 		else if (inFlight)
@@ -259,7 +283,8 @@ class UploadService
 		}
 		else
 		{
-			u = new Upload(keys.get(true), keys.profileKey(), client.getAccountHash(), config.publicProfile(), keys.hiscore(keys.profileKey()), snap);
+			settingsDue = false;
+			u = new Upload(keys.get(true), keys.profileKey(), client.getAccountHash(), config.publicProfile(), config.hiscore(), snap);
 		}
 		// The panel drops suggestions this profile shows finished, without waiting for the website.
 		publish(snap, u, manual, true);
@@ -302,7 +327,7 @@ class UploadService
 			}
 			else
 			{
-				u = new Upload(p.key, p.profileKey, p.account, config.publicProfile(), keys.hiscore(p.profileKey), p.snap);
+				u = new Upload(p.key, p.profileKey, p.account, config.publicProfile(), config.hiscore(), p.snap);
 			}
 		}
 		// Not judged for alerts: the player has just left the world.
@@ -448,9 +473,10 @@ class UploadService
 						if (s == session)
 						{
 							// Unless the player left meanwhile, or another account logged in.
-							if (u.hiscore && keys.hiscore(u.profileKey) && u.profileKey.equals(keys.profileKey()))
+							boolean league = LeagueInfo.isLeague(u.snap);
+							if ((u.hiscore || league) && config.hiscore() && settings.autoUpload() && Objects.equals(u.profileKey, keys.profileKey()))
 							{
-								panel.setHiscore(true, HiscoreText.line(reply));
+								panel.setHiscore(true, league ? HiscoreText.LEAGUE : HiscoreText.line(reply));
 							}
 							clientThread.invokeLater(UploadService.this::fetchPicks);
 						}
