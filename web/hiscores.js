@@ -5,11 +5,11 @@ import { HISCORES_URL, LOCAL, REPORT_URL, SYNC_API, WEBSITE_URL } from "./config
 const $ = (id) => document.getElementById(id);
 let by = "pts", page = 1, asked = 0;
 
-const WITH_TASKMASTER = "Points for tasks TaskMaster suggested, or you set as goals, and you then finished in game.";
+// What each tab counts.
 const ABOUT = {
-  pts: WITH_TASKMASTER,
-  tasks: WITH_TASKMASTER,
-  alltime: "Points for every quest, achievement diary tier, combat achievement and collection log rank a player has done, whenever that was, not just with TaskMaster.",
+  pts: "Points for tasks finished with TaskMaster since joining: its suggestions, and goals you set.",
+  tasks: "How many tasks were finished with TaskMaster since joining: its suggestions, and goals you set.",
+  alltime: "The full total: quests, diaries, combat achievements and collection log ranks from any time, plus everything finished with TaskMaster. Each task counts once.",
 };
 
 function row(p) {

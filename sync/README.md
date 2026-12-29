@@ -54,12 +54,13 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   the reply for the panel. `GET /v1/hiscores` lists names, points and task counts only, never an id
   or a time; only names with a public profile link to one. The name follows the public-name rule
   above (one account per name, across both).
-  The **All-time** tab (`by=alltime`) is a separate score: every finished quest and miniquest, diary
-  tier, combat task, combat reward tier and collection log rank in the uploaded profile, whenever it
-  was done, at the same points (`src/alltime.js`). Recipe for Disaster counts once; levels, XP and
-  single log items, pets or pages don't count. Each joined upload works it out again, so it can also
-  go down, and it is only written when it changed (one row per player, `hiscore_alltime`). It
-  never adds to the other two totals. League accounts can't join. Leaving takes the name off
+  The **All-time** tab (`by=alltime`) is the full total (`src/alltime.js`): every finished quest and
+  miniquest, diary tier, combat task, combat reward tier and collection log rank in the uploaded
+  profile, whenever it was done, plus every task that paid points above. A task in both counts once,
+  at the higher points, so All-time is never below Points. From the profile, Recipe for Disaster
+  counts once and levels, XP and single log items, pets or pages don't count. Each joined upload
+  works it out again, after its own new points, and writes it only when it changed (one row per
+  player, `hiscore_alltime`). The other two tabs count only TaskMaster's tasks. League accounts can't join. Leaving takes the name off
   with the next upload and keeps the points; *Delete my uploaded data* removes them. Like profiles,
   **hiscores aren't verified**: someone who writes their own uploads can claim any progress.
 - **Delete my uploaded data** in the plugin deletes the row, switches uploads off and retires

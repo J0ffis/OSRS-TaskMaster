@@ -163,9 +163,10 @@ with 10K. Goals you tick off by hand, supply goals, and level or XP goals that a
 milestone nor suggested are worth nothing, so they can't be used to collect points.
 On a pinned route, quest and diary steps count too.
 
-The hiscores' **All-time** tab is a separate score at the same values: quests, diary tiers, combat
-achievements, their reward tiers and collection log ranks, whenever you did them and whether or not
-TaskMaster suggested them. Levels, XP and single log items, pets or logs aren't part of it.
+The hiscores' **All-time** tab is the full total at the same values: every quest, diary tier, combat
+achievement, combat reward tier and collection log rank you've done, whenever that was, plus every
+task on the **Points** tab. A task in both counts once. Levels, XP and single log items, pets or logs
+count only when you finished them with TaskMaster after joining.
 
 ## Within reach
 

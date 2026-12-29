@@ -5,11 +5,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { POINTS, taskPoints } from "../../web/points.js";
-import { allTime } from "../src/alltime.js";
+import { allTime as total, finishedEver } from "../src/alltime.js";
+import { finishedTasks, listedTasks } from "../src/tasks.js";
 import { OUT, questLengthsModule } from "../scripts/build-quest-lengths.mjs";
 
 const json = (f) => JSON.parse(readFileSync(new URL(`../../web/${f}`, import.meta.url), "utf8"));
 const reqs = json("data/quest-reqs.json").quests;
+const allTime = (profile, paid) => total(finishedEver(profile), paid);
 const done = (...names) => ({ quests: names.map((name) => ({ name, state: "FINISHED" })) });
 
 test("all-time: the service's quest lengths match web/data/quest-reqs.json", () => {
@@ -44,7 +46,7 @@ test("all-time: diary tiers, combat tasks, combat reward tiers and collection lo
   assert.deepEqual(allTime({ collectionLog: { obtained: 500 } }), { pts: 25 + 50 + 75, tasks: 3 });
 });
 
-test("all-time: levels, XP and single log items, pets and pages don't count", () => {
+test("all-time: levels, XP and single log items, pets and pages from before joining don't count", () => {
   const items = [{ id: 1, name: "Pet snakeling", quantity: 1 }];
   assert.deepEqual(allTime({ skills: { Attack: { level: 99, xp: 200e6 } }, collectionLog: { items: { 1: 1 }, pages: { Zulrah: { items } } } }), { pts: 0, tasks: 0 });
 });
@@ -54,6 +56,41 @@ test("all-time: a missing or odd section counts as 0 and leaves the rest", () =>
   for (const odd of [undefined, null, 5, "x", {}, [null, 3], { tasks: 5, thresholds: null }]) {
     assert.deepEqual(allTime({ ...good, quests: odd, diaries: odd, combatAchievements: odd }), { pts: 25, tasks: 1 }, JSON.stringify(odd));
     assert.deepEqual(allTime({ ...done("Dragon Slayer II"), collectionLog: odd }).tasks, 1);
+  }
+});
+
+test("all-time: TaskMaster's tasks are added, and one in both counts once at the higher points", () => {
+  const p = { ...done("Dragon Slayer I"), diaries: { Desert: { easy: true } }, combatAchievements: { points: 41, thresholds: { Easy: 41 }, tasks: [{ id: 7, tier: "Easy", done: true }] }, collectionLog: { obtained: 100 } };
+  const alone = allTime(p);
+  assert.equal(alone.tasks, 5);
+  const overlap = [...finishedEver(p)];
+  assert.deepEqual(overlap.map((t) => t[0]), ["quest:Dragon Slayer I", "diary:Desert:easy", "ca:7", "catier:Easy", "clogrank:Bronze"], "the keys tasks.js uses");
+  assert.deepEqual(allTime(p, overlap), alone, "all five in both: nothing added");
+  const others = [["lvl:slayer:85", 40], ["xp:slayer:50000000", 150], ["clog:5", 25], ["clogpage:Zulrah", 30], ["cabundle:Zulrah|Easy", 5]];
+  assert.deepEqual(allTime(p, [...overlap, ...others]), { pts: alone.pts + 250, tasks: 10 });
+  assert.deepEqual(allTime(p, [["ca:7", 1], ["diary:Desert:easy", 60]]), { pts: alone.pts + 50, tasks: 5 }, "the higher of the two, either way");
+  assert.deepEqual(allTime(p, [["quest:X", 0], ["ca:7", 0]]), alone, "noted without points: not TaskMaster's");
+  // Paid once, no longer shown by the profile (a threshold moved, say): still counted.
+  assert.deepEqual(allTime({}, [["catier:Easy", 25], ["quest:Recipe for Disaster - Evil Dave", 25]]), { pts: 50, tasks: 2 });
+});
+
+test("all-time: the keys are the ones TaskMaster's tasks are noted under", () => {
+  for (const { id } of json("samples/index.json").accounts) {
+    const p = json(`samples/${id}.json`);
+    const ever = finishedEver(p);
+    const picks = { tiers: { Mix: [...ever].map(([key, pts]) => ({ id: key, pts })) } };
+    assert.deepEqual(finishedTasks(listedTasks(picks, []), p), ever, id);
+  }
+});
+
+test("all-time: never below Points, whatever was paid", () => {
+  const p = json("samples/main.json");
+  const ever = [...finishedEver(p)];
+  for (let n = 1; n < 40; n++) {
+    const paid = [...ever.filter((_, i) => (i * n) % 7 < 3).map(([k, v]) => [k, v + ((n * 13) % 50) - 20]), ["lvl:slayer:85", n]].filter((t) => t[1] > 0);
+    const all = allTime(p, paid);
+    assert.ok(all.pts >= paid.reduce((a, t) => a + t[1], 0) && all.tasks >= paid.length);
+    assert.ok(all.pts >= allTime(p).pts);
   }
 });
 

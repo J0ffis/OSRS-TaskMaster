@@ -39,7 +39,7 @@
 // CPU than the free Workers plan allows per request. The owner's browser saves its picks, and
 // the plugin shows them.
 
-import { allTime } from "./alltime.js";
+import { allTime, finishedEver } from "./alltime.js";
 import { cleanTaskPoints, finishedTasks, listedTasks } from "./tasks.js";
 
 const MAX_PROFILE_BYTES = 1_500_000;
@@ -185,7 +185,7 @@ async function upload(request, env) {
     }
   }
   // Before the write below replaces the last profile: which tasks this upload finishes.
-  const finished = joined ? await newlyFinished(env, id, profile, !!existing) : [];
+  const { finished, paid } = joined ? await newlyFinished(env, id, profile, !!existing) : {};
 
   // The gap is checked again inside the write (the WHERE below), so two uploads that both passed
   // the read above can't both go through: the second changes no row and is refused like the first.
@@ -199,7 +199,7 @@ async function upload(request, env) {
   ).bind(id, editHash, accountTag, name, nameKey, isPublic ? 1 : 0, profileJson, now, now, now - MIN_UPLOAD_GAP_MS).run();
   if ((written.meta?.changes ?? 0) === 0) return tooSoon(Math.ceil(MIN_UPLOAD_GAP_MS / 1000));
 
-  const hiscore = await saveHiscore(env, { id, nameKey, joined, listed: joined && !nameTaken, finished, ever: joined ? allTime(profile) : null });
+  const hiscore = await saveHiscore(env, { id, nameKey, joined, listed: joined && !nameTaken, finished, ever: joined ? allTime(finishedEver(profile), [...paid, ...finished]) : null });
   return json({ ok: true, id, public: isPublic, note: publicNote, hiscore }, 200);
 }
 
@@ -232,23 +232,25 @@ async function claimName(env, { id, nameKey, accountTag, now }) {
  * [[task, points]]. One counts only if the last upload showed it unfinished while the player had
  * joined; otherwise it's noted with 0 points, so old progress (or a goal set for something already
  * done) never counts. The last profile is only read when there is something to check against it.
+ * `finished`: those tasks; `paid`: the ones noted before, with their points. Both [[task, points]].
  */
 async function newlyFinished(env, id, profile, uploadedBefore) {
-  if (!uploadedBefore) return [];
+  if (!uploadedBefore) return { finished: [], paid: [] };
   const [saved, noted, row] = await env.DB.batch([
     env.DB.prepare("SELECT picks, goals FROM profiles WHERE id = ?").bind(id),
-    env.DB.prepare("SELECT task FROM hiscore_tasks WHERE id = ?").bind(id),
+    env.DB.prepare("SELECT task, pts FROM hiscore_tasks WHERE id = ?").bind(id),
     env.DB.prepare("SELECT joined FROM hiscores WHERE id = ?").bind(id),
   ]);
-  if (!saved.results[0]?.picks) return [];
+  const paid = noted.results.map((r) => [r.task, r.pts]);
+  if (!saved.results[0]?.picks) return { finished: [], paid };
   const listed = listedTasks(JSON.parse(saved.results[0].picks), JSON.parse(saved.results[0].goals || "[]"));
   const done = finishedTasks(listed, profile);
   for (const r of noted.results) done.delete(r.task);
-  if (!done.size) return [];
-  if (row.results[0]?.joined !== 1) return [...done.keys()].map((task) => [task, 0]);
+  if (!done.size) return { finished: [], paid };
+  if (row.results[0]?.joined !== 1) return { finished: [...done.keys()].map((task) => [task, 0]), paid };
   const last = await env.DB.prepare("SELECT profile FROM profiles WHERE id = ?").bind(id).first();
   const before = finishedTasks(listed, JSON.parse(last.profile));
-  return [...done].map(([task, pts]) => [task, before.has(task) ? 0 : pts]);
+  return { finished: [...done].map(([task, pts]) => [task, before.has(task) ? 0 : pts]), paid };
 }
 
 /** Note the finished tasks and the totals, and the All-time ones (`ever`); the reply's `hiscore` part (null when not joined). */

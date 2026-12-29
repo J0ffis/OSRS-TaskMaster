@@ -592,7 +592,7 @@ test("hiscores: tasks finished after joining count once, old progress never, and
   assert.equal(await find(), undefined, "Delete my uploaded data removes the entry");
 });
 
-test("hiscores: All-time counts what was done before joining, from the first upload, apart from the other totals", scratch, async () => {
+test("hiscores: All-time is the full total, from before joining and since, each task once", scratch, async () => {
   let key = newKey();
   const name = uniq();
   const put = async (done, hiscore, extra = {}) => {
@@ -622,6 +622,21 @@ test("hiscores: All-time counts what was done before joining, from the first upl
   assert.equal(await ever(), undefined, "leaving takes the name off");
   await put(["A", "B", "C"], true);
   assert.deepEqual(await ever(), [75, 3], "up to date on joining again");
+
+  // Tasks finished with TaskMaster count from the same upload: D is a quest (also in the profile),
+  // paid at 60; the level isn't something the profile side counts.
+  const { id, edit } = await ids(key);
+  await api("PUT", `/v1/picks/${id}`, { headers: { "X-Edit-Token": edit }, body: { tiers: { Medium: [quest("D", 60), { id: "lvl:attack:50", title: "Attack", category: "skills", pts: 10 }] } } });
+  const low = { skills: { attack: { level: 40, xp: 1 } } };
+  await put(["A", "B", "C"], true, low);
+  const both = await put(["A", "B", "C", "D"], true);
+  assert.deepEqual([both.pts, both.tasks], [70, 2]);
+  assert.deepEqual(await ever(), [75 + 60 + 10, 5]);
+  assert.deepEqual([(await find("pts")).pts, (await find("tasks")).tasks], [70, 2], "Points and Tasks done: TaskMaster only");
+  await put([], false);
+  await put(["A"], true);
+  assert.deepEqual(await ever(), [25 + 60 + 10, 3], "points kept from an earlier join count again, even when the profile no longer shows them");
+  assert.equal((await find("pts")).pts, 70);
 
   // Hidden by hand: off this tab too. Deleting removes the row, not only the listing.
   const count = () => {

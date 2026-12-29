@@ -13,31 +13,67 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { MILESTONES } from "../../web/knowledge-base.js";
+import { POINTS, taskPoints } from "../../web/points.js";
+import { allTime, finishedEver } from "../src/alltime.js";
 
 const sync = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const PREFIX = "sample-hiscore-"; // + 7 digits: as long as a real id (22)
 const COUNT = 60;
 
-/** The made-up players: { id, name, pts, tasks, ever, open }. `ever`: the
- * All-time { pts, tasks }. `open`: has a public profile to click. */
+const account = () => JSON.parse(readFileSync(join(sync, "..", "web", "samples", "main.json"), "utf8"));
+
+/** Every task there is to finish: [[key, points]]. `game`: what All-time reads from a profile. `rest`: only TaskMaster gives it. */
+function everyTask() {
+  const p = account();
+  for (const x of p.quests) x.state = "FINISHED";
+  for (const region of Object.values(p.diaries)) for (const tier of Object.keys(region)) region[tier] = true;
+  for (const t of p.combatAchievements.tasks) t.done = true;
+  p.combatAchievements.points = p.combatAchievements.thresholds.Grandmaster;
+  p.collectionLog.obtained = 5_000;
+  const rest = new Map();
+  const add = (key, about) => rest.set(key, taskPoints(key, about));
+  for (const skill of Object.keys(p.skills).filter((x) => x !== "overall")) {
+    for (const level of MILESTONES) add(`lvl:${skill}:${level}`);
+    for (const xp of Object.keys(POINTS.xp)) add(`xp:${skill}:${xp}`);
+  }
+  for (const [page, { items }] of Object.entries(p.collectionLog.pages)) {
+    add(`clogpage:${page}`, { slots: items.length });
+    // Real ones go by the drop rate; here, by the item's number.
+    for (const { id } of items) add(`clog:${id}`, { effort: ["Quick", "Medium", "Long"][id % 3] });
+  }
+  return { game: [...finishedEver(p)], rest: [...rest] };
+}
+
+/**
+ * The made-up players: { id, name, paid, pts, tasks, ever, open }. Each has finished some of the
+ * tasks above, some of them with TaskMaster (`paid`: [[key, points]]), and the totals follow from
+ * that by the service's own rules. `ever`: the All-time { pts, tasks }. `open`: has a public profile.
+ */
 export function players() {
+  const { game, rest } = everyTask();
   const list = [];
-  // Never fewer tasks than they did with TaskMaster, and an order of its own.
-  const ever = (n) => { const tasks = 130 + ((n * 53) % 700); return { tasks, pts: tasks * 20 + ((n * 97) % 1_000) }; };
+  // The same picks every run: does player n have task i, for a share of the tasks in 1000?
+  const has = (n, i, salt, share) => ((n * 7919 + i * 104_729 + salt * 15_485_863) % 100_003) % 1_000 < share;
   for (let n = 1; n <= COUNT; n++) {
+    const done = game.filter((_, i) => has(n, i, 1, 80 + ((n * 137) % 800)));
     // Many small tasks or a few big ones, so Points and Tasks done rank them differently.
-    const tasks = 3 + ((n * 37) % 118);
-    list.push({ n, name: `Sample ${String(n).padStart(2, "0")}`, tasks, pts: tasks * (5 + ((n * 23) % 71)), ever: ever(n), open: n % 3 === 0 });
+    const small = n % 2 === 0;
+    const paid = [...done.filter((_, i) => has(n, i, 2, 20 + ((n * 61) % 90))),
+      ...rest.filter(([, pts], i) => (small ? pts <= 25 : pts >= 40) && has(n, i, 3, 4 + ((n * 29) % 50)))];
+    list.push({ n, name: `Sample ${String(n).padStart(2, "0")}`, done, paid, open: n % 3 === 0 });
   }
   const set = (n, values) => Object.assign(list[n - 1], values);
-  set(1, { pts: 184_250, tasks: 1_460, ever: { pts: 38_605, tasks: 1_462 } });           // a very large total
-  set(2, { name: "Sample WWWWW", open: true });      // 12 wide letters, the longest a name can be
-  set(10, { pts: 2_400, tasks: 48 });                // two the same in both
-  set(11, { pts: 2_400, tasks: 48 });
-  set(20, { pts: 1_500, tasks: 30 });                // the same points, not the same tasks
-  set(21, { pts: 1_500, tasks: 75 });
-  set(60, { pts: 0, tasks: 0 });                     // joined, nothing finished yet: only on All-time
-  return list.map(({ n, ...p }) => ({ id: PREFIX + String(n).padStart(7, "0"), ...p }));
+  const worth = (pts, count) => rest.filter((t) => t[1] === pts).slice(0, count);
+  set(1, { done: game, paid: [...game, ...rest] });       // the most there is: all of it, with TaskMaster
+  set(2, { name: "Sample WWWWW", open: true });            // 12 wide letters, the longest a name can be
+  set(11, { done: list[9].done, paid: list[9].paid });     // the same as 10 on every tab
+  set(20, { paid: worth(75, 20) });                        // the same points, not the same tasks
+  set(21, { paid: worth(25, 60) });
+  set(60, { paid: [] });                                   // joined, nothing finished since: only on All-time
+  return list.map(({ n, done, ...p }) => ({
+    id: PREFIX + String(n).padStart(7, "0"), ...p, pts: p.paid.reduce((sum, t) => sum + t[1], 0), tasks: p.paid.length, ever: allTime(new Map(done), p.paid),
+  }));
 }
 
 const q = (s) => `'${String(s).replaceAll("'", "''")}'`;
@@ -49,17 +85,16 @@ export function clearSql() {
 
 export function fillSql(now = Date.now()) {
   // Public ones open the website's own made-up account under their name; nobody can open the rest.
-  const sample = JSON.stringify(JSON.parse(readFileSync(join(sync, "..", "web", "samples", "main.json"), "utf8")));
+  const sample = JSON.stringify(account());
   const profile = (p) => (p.open ? "" : JSON.stringify({ schema: 1, player: { name: p.name }, skills: {} }));
   const sql = [clearSql()];
   for (const p of players()) {
     sql.push(`INSERT INTO profiles (id, edit_hash, name, name_key, public, profile, created_at, updated_at) VALUES (${q(p.id)}, 'sample', ${q(p.name)}, ${q(p.name.toLowerCase())}, ${p.open ? 1 : 0}, ${q(profile(p))}, ${now}, ${now});`);
     sql.push(`INSERT INTO hiscores (id, name_key, joined, listed) VALUES (${q(p.id)}, ${q(p.name.toLowerCase())}, 1, 1);`);
     sql.push(`INSERT INTO hiscore_alltime (id, pts, tasks) VALUES (${q(p.id)}, ${p.ever.pts}, ${p.ever.tasks});`);
-    if (p.tasks) {
-      // One row per task, adding up to the total.
-      const each = Math.floor(p.pts / p.tasks), over = p.pts % p.tasks;
-      sql.push(`WITH RECURSIVE t(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM t WHERE n < ${p.tasks}) INSERT INTO hiscore_tasks (id, task, pts) SELECT ${q(p.id)}, 'sample:' || n, ${each} + (n <= ${over}) FROM t;`);
+    // Also in pieces, for the same limit as the account below.
+    for (let i = 0; i < p.paid.length; i += 1_000) {
+      sql.push(`INSERT INTO hiscore_tasks (id, task, pts) SELECT ${q(p.id)}, json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(${q(JSON.stringify(p.paid.slice(i, i + 1_000)))});`);
     }
   }
   // The account goes in by pieces, because D1 takes at most 100 KB per statement.

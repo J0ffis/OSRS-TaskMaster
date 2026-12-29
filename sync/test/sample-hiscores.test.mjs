@@ -37,6 +37,11 @@ test("sample hiscores: every change is limited to its own rows", () => {
   assert.ok(fillSql().split("\n").every((l) => Buffer.byteLength(l) < 100_000), "D1's limit for one statement");
   const order = (score) => [...list].sort((a, b) => score(b) - score(a)).map((p) => p.name).slice(0, 25).join();
   assert.equal(new Set([order((p) => p.pts), order((p) => p.tasks), order((p) => p.ever.pts)]).size, 3, "the three tabs differ");
-  assert.ok(list.every((p) => p.ever.tasks >= p.tasks), "All-time covers at least as much");
+  assert.ok(list.every((p) => p.ever.pts >= p.pts && p.ever.tasks >= p.tasks), "All-time is the full total");
+  assert.ok(list.every((p) => p.paid.every(([key, pts]) => pts > 0 && key.includes(":")) && new Set(p.paid.map((t) => t[0])).size === p.tasks), "real tasks, each once");
+  assert.ok(list.filter((p) => p.ever.tasks > p.tasks).length > 50, "most had done something before joining");
+  const same = (a, b, score) => assert.equal(score(list[a - 1]), score(list[b - 1]));
+  same(10, 11, (p) => p.ever.pts);
+  same(20, 21, (p) => p.pts);
   assert.equal(list.filter((p) => !p.tasks && p.ever.pts).length, 1, "one with nothing finished with TaskMaster");
 });
