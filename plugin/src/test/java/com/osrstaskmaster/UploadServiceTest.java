@@ -104,6 +104,220 @@ public class UploadServiceTest
 		assertTrue(r.view.last().endsWith("(public)."));
 	}
 
+	private static final Reply SCORED = new Reply(200,
+		"{\"ok\":true,\"public\":false,\"hiscore\":{\"listed\":true,\"pts\":1250,\"tasks\":34,\"rank\":12,\"note\":null}}", null);
+	private static final String SCORE = "true/1,250 pts · 34 tasks · rank 12";
+
+	private static Rig scoring()
+	{
+		Rig r = new Rig();
+		r.server.answer = req -> req.method().equals("PUT") ? SCORED : NO_PICKS;
+		return r;
+	}
+
+	/** The body of the nth profile upload (from 0). */
+	private static String put(Rig r, int n)
+	{
+		synchronized (r.server.requests)
+		{
+			for (int i = 0; i < r.server.requests.size(); i++)
+			{
+				if (r.server.requests.get(i).method().equals("PUT") && n-- == 0)
+				{
+					return r.server.bodies.get(i);
+				}
+			}
+		}
+		throw new AssertionError("no such upload");
+	}
+
+	private static String lastHiscore(Rig r)
+	{
+		return r.view.hiscores.get(r.view.hiscores.size() - 1);
+	}
+
+	@Test
+	public void theHiscoresAreOffByDefault()
+	{
+		TaskMasterConfig defaults = new TaskMasterConfig()
+		{
+		};
+		assertFalse(defaults.hiscore());
+		assertFalse(defaults.autoUpload());
+
+		Rig r = scoring();
+		r.upload.sync(false);
+		await(() -> r.view.said("Uploaded at"));
+		assertFalse(put(r, 0).contains("hiscore"));
+		assertFalse(put(r, 0).contains("\"account\""));
+		assertTrue("no score shown", r.view.hiscores.isEmpty());
+	}
+
+	@Test
+	public void switchingTheHiscoresOnOrOffUploadsStraightAway()
+	{
+		Rig r = scoring();
+		r.minMinutes[0] = 5;
+		r.setHiscore(true);
+		assertEquals("no score yet", "true/null", lastHiscore(r));
+		r.clientThread.runAll();
+		await(() -> r.view.hiscores.contains(SCORE));
+		assertTrue(put(r, 0), put(r, 0).contains("\"hiscore\":true"));
+		assertTrue(put(r, 0).contains("\"public\":false"));
+		assertTrue(put(r, 0).contains(UploadKeys.accountTag(UploadFakes.ACCOUNT)));
+
+		await(() -> !r.upload.busy());
+		r.setHiscore(false);
+		assertEquals("the line goes at once", "false/null", lastHiscore(r));
+		r.clientThread.runAll();
+		await(() -> puts(r) == 2);
+		await(() -> !r.upload.busy());
+		assertFalse(put(r, 1), put(r, 1).contains("hiscore"));
+		assertFalse("nor the account tag", put(r, 1).contains("\"account\""));
+		assertEquals("a reply doesn't bring it back", "false/null", lastHiscore(r));
+	}
+
+	@Test
+	public void aHiscoresChangeAtTheLoginScreenGoesOutOnceTheLoginSettles()
+	{
+		for (boolean join : new boolean[]{true, false})
+		{
+			Rig r = scoring();
+			r.minMinutes[0] = 60;     // neither the wait between updates
+			r.autoSync[0] = false;    // nor automatic updates being off holds it back
+			r.hiscore[0] = !join;
+			r.upload.sync(true);
+			await(() -> puts(r) == 1);
+			await(() -> !r.upload.busy());
+			r.clientThread.runAll();
+
+			// Logged out: there is no profile to take, and no account to ask about.
+			java.util.Map<String, Object> snap = r.reader.snap;
+			r.reader.settle.gameState(GameState.LOGIN_SCREEN);
+			r.reader.snap = null;
+			r.keys.profileKey = null;
+			r.setHiscore(join);
+			r.clientThread.runAll();
+			assertEquals("nothing can go yet", 1, puts(r));
+			assertFalse("and it isn't refused", r.view.said("log in first"));
+
+			// The same account logs in again.
+			r.keys.profileKey = UploadFakes.PROFILE_KEY;
+			r.reader.snap = snap;
+			r.reader.settle();
+			r.upload.onSettled();
+			r.upload.tick();
+			await(() -> puts(r) == 2);
+			assertEquals(join, put(r, 1).contains("\"hiscore\":true"));
+			await(() -> !r.upload.busy());
+			r.upload.tick();
+			assertEquals("only once", 2, puts(r));
+		}
+	}
+
+	@Test
+	public void aHiscoresChangeDuringAnotherUploadGoesRightAfterIt()
+	{
+		Rig r = scoring();
+		r.minMinutes[0] = 60;
+		r.server.gate = new CountDownLatch(1);
+		r.hiscore[0] = true;
+		r.upload.sync(true);
+		await(() -> r.server.count() == 1);
+		r.setHiscore(false);
+		r.clientThread.runAll();
+		r.upload.tick();
+		assertEquals(1, puts(r));
+		r.server.gate.countDown();
+		await(() -> !r.upload.busy());
+		r.upload.tick();
+		await(() -> puts(r) == 2);
+		assertFalse(put(r, 1).contains("hiscore"));
+		assertFalse("the first reply's score isn't shown after leaving", r.view.hiscores.contains(SCORE));
+	}
+
+	@Test
+	public void theScoreIsShownEvenWhenTheSuggestionsAreUnchanged()
+	{
+		Rig r = rig();
+		r.hiscore[0] = true;
+		String picks = "\"picksAt\":123";
+		r.server.answer = req -> new Reply(200, req.method().equals("PUT")
+			? SCORED.body.replace("\"ok\":true", "\"ok\":true," + picks) : "{" + picks + ",\"uploadedAt\":5,\"goals\":[]}", null);
+		r.upload.fetchPicks();
+		await(() -> !r.view.picksAt.isEmpty());
+		r.clientThread.runAll();
+		r.upload.sync(false); // an automatic update: the list hasn't changed, so it isn't asked for
+		await(() -> r.view.hiscores.contains(SCORE));
+		await(() -> !r.upload.busy());
+		r.clientThread.runAll();
+		assertEquals("the first list and the upload", 2, r.server.count());
+	}
+
+	@Test
+	public void leavingTheHiscoresWhileTheServiceIsDownGoesOutWhenTheBackoffEnds()
+	{
+		Rig r = scoring();
+		r.minMinutes[0] = 60;     // it doesn't wait for the next update
+		r.autoSync[0] = false;    // nor need automatic updates
+		r.hiscore[0] = true;
+		r.server.answer = req -> req.method().equals("PUT") ? new Reply(503, "oops", null) : NO_PICKS;
+		r.setHiscore(false);
+		r.clientThread.runAll();
+		await(() -> r.view.said("Upload failed: server error 503"));
+		await(() -> !r.clientThread.queue.isEmpty());
+		r.clientThread.runAll();
+		r.upload.tick();
+		assertEquals("not while the service is backed off", 1, puts(r));
+
+		r.server.answer = req -> req.method().equals("PUT") ? SCORED : NO_PICKS;
+		r.upload.backoff.succeeded(); // the wait is over
+		r.upload.tick();
+		await(() -> puts(r) == 2);
+		assertFalse(put(r, 1), put(r, 1).contains("hiscore"));
+		await(() -> !r.upload.busy());
+		r.clientThread.runAll();
+		r.upload.tick();
+		assertEquals("only once", 2, puts(r));
+	}
+
+	@Test
+	public void oneAccountsScoreIsNeverShownForAnother() throws Exception
+	{
+		Rig r = scoring();
+		r.hiscore[0] = true;
+		r.server.gate = new CountDownLatch(1);
+		r.upload.sync(true);
+		await(() -> r.server.count() == 1);
+		r.keys.profileKey = "rsprofile.other";
+		r.actions.showUploadMode(); // what the plugin does when RuneLite's account profile changes
+		r.server.gate.countDown();
+		await(() -> r.view.said("Uploaded at"));
+		Thread.sleep(200); // there is nothing to wait on when it is ignored
+		assertEquals("true/null", lastHiscore(r));
+	}
+
+	@Test
+	public void theHiscoresLineNeedsAutomaticUploadToo()
+	{
+		Rig r = scoring();
+		r.settings.auto = false;
+		r.setHiscore(true);
+		r.clientThread.runAll();
+		assertEquals("false/null", lastHiscore(r));
+		assertEquals(0, r.server.count());
+	}
+
+	@Test
+	public void theHiscoreLineCoversEachReply()
+	{
+		com.google.gson.Gson g = new com.google.gson.Gson();
+		assertTrue("a server from before the hiscores", HiscoreText.line(new java.util.HashMap<>()).contains("no hiscores yet"));
+		assertTrue(HiscoreText.line(g.fromJson("{\"hiscore\":{\"pts\":0,\"tasks\":0}}", java.util.Map.class)).startsWith("You're in."));
+		assertEquals("5 pts · 1 task Name taken.",
+			HiscoreText.line(g.fromJson("{\"hiscore\":{\"pts\":5,\"tasks\":1,\"rank\":null,\"note\":\"Name taken.\"}}", java.util.Map.class)));
+	}
+
 	@Test
 	public void aNoteFromTheServerIsShownInPlaceOfTheUsualMessage()
 	{

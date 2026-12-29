@@ -8,7 +8,7 @@
 // one-way tag, never the RuneLite account hash itself, and only for a public profile).
 // It never stores the upload key, and it doesn't log IP addresses.
 //
-//   PUT    /v1/profile            Authorization: Bearer <key>   upload { profile, public, account }
+//   PUT    /v1/profile            Authorization: Bearer <key>   upload { profile, public, hiscore, account }
 //                                                               (429 + Retry-After within 30 s of the last)
 //   DELETE /v1/profile            Authorization: Bearer <key>   delete everything for this key (*)
 //   POST   /v1/profile/rotate     Authorization: Bearer <old key>  { newKey }: move the profile,
@@ -16,6 +16,9 @@
 //                                                               every old link stops working (*)
 //   GET    /v1/profile/:id                                      profile + goals (anyone with the id)
 //   GET    /v1/public/:name                                     same, for profiles marked public (*)
+//   GET    /v1/hiscores           ?by=pts|tasks|alltime&page=1  the opt-in hiscores: names, points, tasks (*)
+//   GET    /v1/hiscores/:id       X-Edit-Token: <token>          the owner's own ranks on all three lists, for
+//                                                               the showcase's hiscores badge picker
 //   GET    /v1/admin/stats        Authorization: Bearer <ADMIN_TOKEN>  the owner's small, anonymous counts
 //                                                               (no names, ids or profiles; 404 until the
 //                                                               ADMIN_TOKEN secret is set)
@@ -37,6 +40,9 @@
 // Suggestions are worked out by the website (web/recommender.js), not here: the engine needs more
 // CPU than the free Workers plan allows per request. The owner's browser saves its picks, and
 // the plugin shows them.
+
+import { allTime, finishedEver } from "./alltime.js";
+import { cleanTaskPoints, finishedTasks, listedTasks } from "./tasks.js";
 
 const MAX_PROFILE_BYTES = 1_500_000;
 const MAX_GOALS_BYTES = 64_000;
@@ -86,6 +92,7 @@ async function route(request, env) {
   const limited = m === "GET" && path.startsWith("/v1/public/") ? "lookup"
     : path === "/v1/profile" && m === "DELETE" ? "delete"
     : path === "/v1/profile/rotate" && m === "POST" ? "rotate"
+    : path === "/v1/hiscores" && m === "GET" ? "hiscores"
     : path === "/v1/admin/stats" && m === "GET" ? "admin" : null;
   if (limited && await tooMany(request, env, limited)) {
     return json({ error: "Too many requests from here. Try again in a minute." }, 429, { "Retry-After": "60" });
@@ -93,7 +100,7 @@ async function route(request, env) {
 
   if (path === "/v1/profile" && m === "PUT") {
     // Before the body is read or the database touched: a script making up upload keys costs
-    // almost nothing to refuse, and a real player (one upload every few minutes) never gets here.
+    // almost nothing to refuse, and a real player (one upload every 10 minutes or more) never gets here.
     if (await tooMany(request, env, "upload", env.UPLOAD_LIMITS)) {
       return json({ error: "Too many uploads from here. Try again in a minute." }, 429, { "Retry-After": "60" });
     }
@@ -108,6 +115,8 @@ async function route(request, env) {
   if ((p = path.match(/^\/v1\/goals\/([^/]+)$/)) && m === "POST") return addGoal(request, env, p[1]);
   if ((p = path.match(/^\/v1\/picks\/([^/]+)$/)) && m === "PUT") return savePicks(request, env, p[1]);
   if ((p = path.match(/^\/v1\/picks\/([^/]+)$/)) && m === "GET") return readPicks(env, p[1]);
+  if (path === "/v1/hiscores" && m === "GET") return readHiscores(env, url.searchParams);
+  if ((p = path.match(/^\/v1\/hiscores\/([^/]+)$/)) && m === "GET") return readOwnRanks(request, env, p[1]);
   if (path === "/v1/admin/stats" && m === "GET") return adminStats(request, env);
   if (path === "" || path === "/v1") return json({ service: "osrs-taskmaster-sync", ok: true });
   throw new HttpError(404, "Not found");
@@ -118,8 +127,8 @@ async function route(request, env) {
  * otherwise list every public player), and deletes and link resets (refused without the right
  * key, but each still costs database reads). Counted per kind and per IP address by Cloudflare's
  * rate limiting binding (LIMITS in wrangler.toml). The address is only the counter's key inside
- * Cloudflare's limiter: this service doesn't store or log it. Uploads have their own 30 s gap per
- * key, and every other call needs an id or token nobody can guess. Without the binding (a plan
+ * Cloudflare's limiter: this service doesn't store or log it. Uploads have their own limiter
+ * (UPLOAD_LIMITS, 60 a minute) as well as the 30 s gap per key, and every other call needs an id or token nobody can guess. Without the binding (a plan
  * that doesn't offer it) nothing is limited, and a limiter that fails lets the request through.
  */
 async function tooMany(request, env, kind, limiter = env.LIMITS) {
@@ -149,6 +158,11 @@ async function upload(request, env) {
   // Older plugin versions also sent the world the player was on. Nothing uses it, and it would show
   // where they are to anyone with their link, so it is never stored.
   if (profile.player && typeof profile.player === "object") delete profile.player.world;
+  // A league account (its own RuneLite profile, so its own key): only a name and an XP multiplier are kept.
+  const league = cleanLeague(profile.player?.league);
+  if (league) profile.player.league = league; else if (profile.player) delete profile.player.league;
+  const trophies = league ? null : cleanLeagueTrophies(profile.leagueTrophies);
+  if (trophies) profile.leagueTrophies = trophies; else delete profile.leagueTrophies;
   // Supply counts (opt-in bank data): only a small { asOf, counts } of plain item counts is kept.
   if ("supplies" in profile) {
     const s = cleanSupplies(profile.supplies);
@@ -172,24 +186,21 @@ async function upload(request, env) {
 
   // Public names: one account per name. Another account can take a name only once the
   // current holder hasn't uploaded for NAME_HOLD_MS (e.g. after a name change).
-  let isPublic = body.public === true;
+  // A league account has its main account's name, which keeps the public name: leagues stay link-only.
+  let isPublic = body.public === true && !league;
   let publicNote = null;
-  if (isPublic) {
-    const holders = await env.DB.prepare(
-      "SELECT id, account_tag, updated_at FROM profiles WHERE name_key = ? AND public = 1 AND id != ?",
-    ).bind(nameKey, id).all();
-    const stmts = [];
-    for (const h of holders.results ?? []) {
-      const sameAccount = accountTag && h.account_tag === accountTag;
-      if (sameAccount || now - h.updated_at > NAME_HOLD_MS) {
-        stmts.push(env.DB.prepare("UPDATE profiles SET public = 0 WHERE id = ?").bind(h.id));
-      } else {
-        isPublic = false;
-        publicNote = "Another account is already showing this name publicly, so your profile stays private for now.";
-      }
+  // The hiscores show the name too, so they follow the same rule, and one covers the other.
+  const joined = body.hiscore === true && !league;
+  let nameTaken = false;
+  if (isPublic || joined) {
+    nameTaken = !(await claimName(env, { id, nameKey, accountTag, now }));
+    if (isPublic && nameTaken) {
+      isPublic = false;
+      publicNote = "Another account is already showing this name publicly, so your profile stays private for now.";
     }
-    if (isPublic && stmts.length) await env.DB.batch(stmts);
   }
+  // Before the write below replaces the last profile: which tasks this upload finishes.
+  const { finished, paid } = joined ? await newlyFinished(env, id, profile, !!existing) : {};
 
   // The gap is checked again inside the write (the WHERE below), so two uploads that both passed
   // the read above can't both go through: the second changes no row and is refused like the first.
@@ -203,9 +214,193 @@ async function upload(request, env) {
   ).bind(id, editHash, accountTag, name, nameKey, isPublic ? 1 : 0, profileJson, now, now, now - MIN_UPLOAD_GAP_MS).run();
   if ((written.meta?.changes ?? 0) === 0) return tooSoon(Math.ceil(MIN_UPLOAD_GAP_MS / 1000));
 
+  const hiscore = await saveHiscore(env, { id, nameKey, joined, listed: joined && !nameTaken, finished, ever: joined ? allTime(finishedEver(profile), [...paid, ...finished]) : null });
   // picksAt: when the website last saved its suggestions, so the plugin asks for them only if that
   // changed (one request fewer per upload).
-  return json({ ok: true, id, public: isPublic, note: publicNote, picksAt: existing?.picks_at ?? 0 }, 200);
+  return json({ ok: true, id, public: isPublic, note: publicNote, hiscore, picksAt: existing?.picks_at ?? 0 }, 200);
+}
+
+/**
+ * Whether this profile may show its name (public profile or hiscores). If another account shows
+ * it, no. Older profiles of the same account, and names held by one that hasn't uploaded for
+ * NAME_HOLD_MS, give it up.
+ */
+async function claimName(env, { id, nameKey, accountTag, now }) {
+  const holders = (await env.DB.prepare(
+    `SELECT id, account_tag, updated_at FROM profiles WHERE name_key = ?1 AND public = 1 AND id != ?2
+     UNION SELECT p.id, p.account_tag, p.updated_at FROM hiscores h JOIN profiles p ON p.id = h.id
+       WHERE h.name_key = ?1 AND h.listed = 1 AND h.id != ?2`,
+  ).bind(nameKey, id).all()).results ?? [];
+  const keeps = (h) => !(accountTag && h.account_tag === accountTag) && now - h.updated_at <= NAME_HOLD_MS;
+  if (holders.some(keeps)) return false;
+  if (holders.length) {
+    await env.DB.batch(holders.flatMap((h) => [
+      env.DB.prepare("UPDATE profiles SET public = 0 WHERE id = ?").bind(h.id),
+      env.DB.prepare("UPDATE hiscores SET listed = 0 WHERE id = ?").bind(h.id),
+    ]));
+  }
+  return true;
+}
+
+// ---- Hiscores (opt in) ------------------------------------------------------------------------
+
+/**
+ * Tasks TaskMaster listed for this player that the new profile shows finished, not yet noted:
+ * [[task, points]]. One counts only if the last upload showed it unfinished while the player had
+ * joined; otherwise it's noted with 0 points, so old progress (or a goal set for something already
+ * done) never counts. The last profile is only read when there is something to check against it.
+ * `finished`: those tasks; `paid`: the ones noted before, with their points. Both [[task, points]].
+ */
+async function newlyFinished(env, id, profile, uploadedBefore) {
+  if (!uploadedBefore) return { finished: [], paid: [] };
+  const [saved, noted, row] = await env.DB.batch([
+    env.DB.prepare("SELECT picks, goals FROM profiles WHERE id = ?").bind(id),
+    env.DB.prepare("SELECT task, pts FROM hiscore_tasks WHERE id = ?").bind(id),
+    env.DB.prepare("SELECT joined FROM hiscores WHERE id = ?").bind(id),
+  ]);
+  const paid = noted.results.map((r) => [r.task, r.pts]);
+  if (!saved.results[0]?.picks) return { finished: [], paid };
+  const listed = listedTasks(JSON.parse(saved.results[0].picks), JSON.parse(saved.results[0].goals || "[]"));
+  const done = finishedTasks(listed, profile);
+  for (const r of noted.results) done.delete(r.task);
+  if (!done.size) return { finished: [], paid };
+  if (row.results[0]?.joined !== 1) return { finished: [...done.keys()].map((task) => [task, 0]), paid };
+  const last = await env.DB.prepare("SELECT profile FROM profiles WHERE id = ?").bind(id).first();
+  const before = finishedTasks(listed, JSON.parse(last.profile));
+  return { finished: [...done].map(([task, pts]) => [task, before.has(task) ? 0 : pts]), paid };
+}
+
+/** Note the finished tasks and the totals, and the All-time ones (`ever`); the reply's `hiscore` part (null when not joined). */
+async function saveHiscore(env, { id, nameKey, joined, listed, finished, ever }) {
+  if (!joined) {
+    // Points already earned are kept for if they join again; Delete my uploaded data removes them.
+    await env.DB.prepare("UPDATE hiscores SET joined = 0, listed = 0 WHERE id = ? AND joined = 1").bind(id).run();
+    return null;
+  }
+  const stmts = [];
+  if (finished.length) {
+    stmts.push(env.DB.prepare(
+      `INSERT OR IGNORE INTO hiscore_tasks (id, task, pts)
+       SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?)`,
+    ).bind(id, JSON.stringify(finished)));
+  }
+  stmts.push(env.DB.prepare(
+    `INSERT INTO hiscores (id, name_key, joined, listed) VALUES (?, ?, 1, ?)
+     ON CONFLICT(id) DO UPDATE SET name_key = excluded.name_key, joined = 1, listed = excluded.listed`,
+  ).bind(id, nameKey, listed ? 1 : 0));
+  if (finished.length) {
+    stmts.push(env.DB.prepare(
+      `UPDATE hiscores SET (pts, tasks) = (SELECT COALESCE(SUM(pts), 0), COUNT(*) FROM hiscore_tasks WHERE id = ?1 AND pts > 0) WHERE id = ?1`,
+    ).bind(id));
+  }
+  // The All-time tab: only written when it changed.
+  stmts.push(env.DB.prepare(
+    `INSERT INTO hiscore_alltime (id, pts, tasks) VALUES (?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET pts = excluded.pts, tasks = excluded.tasks
+       WHERE hiscore_alltime.pts != excluded.pts OR hiscore_alltime.tasks != excluded.tasks`,
+  ).bind(id, ever.pts, ever.tasks));
+  await env.DB.batch(stmts);
+  const me = await env.DB.prepare(
+    `SELECT pts, tasks, (SELECT COUNT(*) + 1 FROM hiscores o WHERE o.listed = 1 AND o.pts > h.pts) AS rank FROM hiscores h WHERE id = ?`,
+  ).bind(id).first();
+  return {
+    listed, pts: me.pts, tasks: me.tasks, rank: listed && me.tasks > 0 ? me.rank : null,
+    note: listed ? null : "Another account is already showing this name, so you aren't on the hiscores. Your points still count.",
+  };
+}
+
+/** The hiscores lists, which are also what a showcase badge can show (HISCORE_BADGES in web/recommender.js). */
+const HISCORE_LISTS = ["alltime", "pts", "tasks"];
+
+/**
+ * Where a profile is on the hiscores: { state, ranks }. `state`: "listed", "taken" (joined, but
+ * another account shows the name) or "out". `ranks`: { list: { rank, pts, tasks } } for each of
+ * `lists` it's on, the same as readHiscores shows. Finding a rank reads a row for each player above,
+ * so only the lists asked for are looked at.
+ */
+async function hiscoreRanks(env, id, lists) {
+  const me = await env.DB.prepare(
+    "SELECT h.joined, h.listed, h.pts, h.tasks, t.pts AS allPts, t.tasks AS allTasks FROM hiscores h LEFT JOIN hiscore_alltime t ON t.id = h.id WHERE h.id = ?",
+  ).bind(id).first();
+  if (!me?.joined) return { state: "out", ranks: {} };
+  if (!me.listed) return { state: "taken", ranks: {} };
+  const mine = { alltime: { pts: me.allPts, tasks: me.allTasks }, pts: { pts: me.pts, tasks: me.tasks }, tasks: { pts: me.pts, tasks: me.tasks } };
+  const on = lists.filter((l) => mine[l].tasks > 0);
+  if (!on.length) return { state: "listed", ranks: {} };
+  const above = {
+    alltime: "SELECT COUNT(*) + 1 AS rank FROM hiscore_alltime t JOIN hiscores h ON h.id = t.id WHERE t.pts > ? AND h.listed = 1",
+    pts: "SELECT COUNT(*) + 1 AS rank FROM hiscores WHERE listed = 1 AND pts > ?",
+    tasks: "SELECT COUNT(*) + 1 AS rank FROM hiscores WHERE listed = 1 AND tasks > ?",
+  };
+  const found = await env.DB.batch(on.map((l) => env.DB.prepare(above[l]).bind(l === "tasks" ? mine[l].tasks : mine[l].pts)));
+  return { state: "listed", ranks: Object.fromEntries(on.map((l, i) => [l, { rank: found[i].results[0].rank, ...mine[l] }])) };
+}
+
+/** The owner's ranks on every list, asked for when they open the badge picker. */
+async function readOwnRanks(request, env, id) {
+  await requireEditToken(request, env, id);
+  return json(await hiscoreRanks(env, id, HISCORE_LISTS));
+}
+
+/**
+ * The `hiscore` part of a profile: the rank on the list the owner's badge shows (row.badge, from
+ * their saved showcase). The owner also gets `state`, so the page can say how to join. Visitors get
+ * it only while there is a badge to show, and never why there isn't one.
+ */
+async function badgeRank(env, row, owner) {
+  const lists = HISCORE_LISTS.filter((l) => l === row.badge);
+  if (!owner && !lists.length) return null;
+  const h = await hiscoreRanks(env, row.id, lists);
+  return owner ? h : Object.keys(h.ranks).length ? { ranks: h.ranks } : null;
+}
+
+const HISCORE_PAGE = 25;
+/**
+ * A page of the hiscores: names and totals only, never a profile id. `public`: the name can be
+ * looked up. With `player` it is the page that player is on, found now because a rank seen earlier
+ * may be out of date and tied players share one. `player` in the reply is their name as listed, or
+ * null when they aren't on this list, which is all it says about anyone who isn't (and it's page 1).
+ */
+async function readHiscores(env, params) {
+  const by = ["tasks", "alltime"].includes(params.get("by")) ? params.get("by") : "pts";
+  // h says who is listed; t is where this tab's totals are (h too, except for All-time).
+  const [from, t, sort] = by === "alltime" ? ["hiscore_alltime t JOIN hiscores h ON h.id = t.id", "t", "pts"] : ["hiscores h", "h", by];
+  const shown = `h.listed = 1 AND ${t}.tasks > 0`;
+  let page = Math.max(1, Math.min(1_000, Math.floor(Number(params.get("page"))) || 1));
+  const wanted = params.get("player");
+  let player = null;
+  if (wanted !== null) {
+    const me = NAME_RE.test(wanted) ? await env.DB.prepare(
+      `SELECT p.name, h.name_key, ${t}.pts, ${t}.tasks FROM ${from} JOIN profiles p ON p.id = h.id WHERE h.name_key = ? AND ${shown}`,
+    ).bind(normName(wanted)).first() : null;
+    player = me?.name ?? null;
+    page = me ? Math.floor((await rowsAbove(env, { from, t, sort, shown }, me)) / HISCORE_PAGE) + 1 : 1;
+  }
+  const [rows, count] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT RANK() OVER (ORDER BY ${t}.${sort} DESC) AS rank, p.name, ${t}.pts, ${t}.tasks, p.public
+       FROM ${from} JOIN profiles p ON p.id = h.id WHERE ${shown}
+       ORDER BY ${t}.${sort} DESC, ${t}.pts DESC, ${t}.tasks DESC, h.name_key LIMIT ? OFFSET ?`,
+    ).bind(HISCORE_PAGE, (page - 1) * HISCORE_PAGE),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM ${from} WHERE ${shown}`),
+  ]);
+  const total = count.results[0].n;
+  return json({
+    by, page, pages: Math.max(1, Math.ceil(total / HISCORE_PAGE)), total,
+    ...(wanted !== null ? { player } : {}),
+    players: rows.results.map((r) => ({ rank: r.rank, name: r.name, pts: r.pts, tasks: r.tasks, public: r.public === 1 })),
+  });
+}
+
+/** How many rows the list puts before this one: the same order as readHiscores, ties included. */
+async function rowsAbove(env, { from, t, sort, shown }, me) {
+  const order = `(${t}.${sort}, ${t}.pts, ${t}.tasks)`;
+  const mine = [me[sort], me.pts, me.tasks];
+  const r = await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM ${from} WHERE ${shown} AND ${t}.${sort} >= ?
+     AND (${order} > (?, ?, ?) OR (${order} = (?, ?, ?) AND h.name_key < ?))`,
+  ).bind(me[sort], ...mine, ...mine, me.name_key).first();
+  return r.n;
 }
 
 function tooSoon(wait) {
@@ -214,7 +409,7 @@ function tooSoon(wait) {
 
 async function remove(request, env) {
   const { id } = await deriveIds(bearer(request));
-  const r = await env.DB.prepare("DELETE FROM profiles WHERE id = ?").bind(id).run();
+  const [r] = await env.DB.batch(["profiles", "hiscores", "hiscore_tasks", "hiscore_alltime"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE id = ?`).bind(id)));
   return json({ ok: true, deleted: (r.meta?.changes ?? 0) > 0 }, 200);
 }
 
@@ -237,28 +432,33 @@ async function rotate(request, env) {
   if (!row) throw new HttpError(404, "Nothing uploaded with this key");
   const taken = await env.DB.prepare("SELECT id FROM profiles WHERE id = ?").bind(to.id).first();
   if (taken) throw new HttpError(409, "That new key is already in use");
-  await env.DB.prepare("UPDATE profiles SET id = ?, edit_hash = ? WHERE id = ?").bind(to.id, to.editHash, from.id).run();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE profiles SET id = ?, edit_hash = ? WHERE id = ?").bind(to.id, to.editHash, from.id),
+    env.DB.prepare("UPDATE hiscores SET id = ? WHERE id = ?").bind(to.id, from.id),
+    env.DB.prepare("UPDATE hiscore_tasks SET id = ? WHERE id = ?").bind(to.id, from.id),
+    env.DB.prepare("UPDATE hiscore_alltime SET id = ? WHERE id = ?").bind(to.id, from.id),
+  ]);
   return json({ ok: true, id: to.id }, 200);
 }
 
 async function readById(request, env, id) {
   if (!ID_RE.test(id)) throw new HttpError(404, "No profile here");
-  const row = await env.DB.prepare("SELECT id, public, updated_at, profile, goals, picks_at, edit_hash FROM profiles WHERE id = ?").bind(id).first();
+  const row = await env.DB.prepare("SELECT id, public, updated_at, profile, goals, picks_at, edit_hash, json_extract(picks, '$.view.showcase.hiscore') AS badge FROM profiles WHERE id = ?").bind(id).first();
   if (!row) throw new HttpError(404, "No profile here");
   // The owner's own page sends the edit token and gets everything. Anyone else (a share link, a
   // public profile) gets the profile without the times of each finished Slayer task, which would
   // show when the player is online.
   const token = request.headers.get("X-Edit-Token") ?? "";
   const owner = !!token && await timingSafeEqualHex(await sha256Hex(token), row.edit_hash);
-  return profileResponse(row, owner);
+  return profileResponse(row, await badgeRank(env, row, owner), owner);
 }
 
 async function readPublic(env, name) {
-  if (!/^[A-Za-z0-9 _-]{1,12}$/.test(name)) throw new HttpError(404, "No public profile with that name");
-  const row = await env.DB.prepare("SELECT id, public, updated_at, profile, goals, picks_at FROM profiles WHERE name_key = ? AND public = 1 ORDER BY updated_at DESC LIMIT 1")
+  if (!NAME_RE.test(name)) throw new HttpError(404, "No public profile with that name");
+  const row = await env.DB.prepare("SELECT id, public, updated_at, profile, goals, picks_at, json_extract(picks, '$.view.showcase.hiscore') AS badge FROM profiles WHERE name_key = ? AND public = 1 ORDER BY updated_at DESC LIMIT 1")
     .bind(normName(name)).first();
   if (!row) throw new HttpError(404, "No public profile with that name");
-  return profileResponse(row);
+  return profileResponse(row, await badgeRank(env, row, false));
 }
 
 /** Only the owner's link (with the edit token) may change goals or picks. */
@@ -312,7 +512,7 @@ async function addGoal(request, env, id) {
   const row = await env.DB.prepare("SELECT goals, picks FROM profiles WHERE id = ?").bind(id).first();
   const picks = row?.picks ? JSON.parse(row.picks) : null;
   const pick = Object.values(withChallenge(picks?.tiers) ?? {}).flat().find((p) => p?.id === body.pick);
-  if (!pick) throw new HttpError(404, "That suggestion isn't in your list any more. Click Sync and try again.");
+  if (!pick) throw new HttpError(404, "That suggestion isn't in your list any more. The list in the panel updates by itself; try again in a few minutes.");
   if (!pick.goal) throw new HttpError(400, "That suggestion can't be made into a goal.");
   const goals = JSON.parse(row.goals || "[]");
   const same = (g) => JSON.stringify({ ...g, id: undefined }) === JSON.stringify({ ...pick.goal, id: undefined });
@@ -340,7 +540,7 @@ async function savePicks(request, env, id) {
   }
   const now = Date.now();
   await env.DB.prepare("UPDATE profiles SET picks = ?, picks_at = ? WHERE id = ?")
-    .bind(JSON.stringify({ tiers: clean, filters: cleanText(body.filters, 200), view: cleanView(body.view), route: cleanRoute(body.route) }), now, id).run();
+    .bind(JSON.stringify({ tiers: clean, filters: cleanText(body.filters, 200), view: cleanView(body.view), route: cleanRoute(body.route), goalPts: cleanGoalPoints(body.goalPts) }), now, id).run();
   return json({ ok: true, picksAt: now }, 200);
 }
 
@@ -351,7 +551,8 @@ const VIEW_STYLES = ["quick", "balanced", "long", "mix"];
 const VIEW_CONTENT = ["minigames", "wilderness", "clues"];
 // The owner's showcase: a favourite item or pet, boss, quest and skill, as plain names. Visitors'
 // pages look them up in the same profile, so nothing else is stored. (Same length as
-// SHOWCASE_NAME_MAX in web/recommender.js.)
+// SHOWCASE_NAME_MAX in web/recommender.js.) And which hiscores list their badge shows: only which,
+// because the figures always come from the service.
 const SHOWCASE_SLOTS = ["item", "boss", "quest", "skill"];
 const SHOWCASE_NAME_MAX = 80;
 function cleanView(v) {
@@ -361,22 +562,27 @@ function cleanView(v) {
   if (v.content && typeof v.content === "object") for (const k of VIEW_CONTENT) if (v.content[k] === true) content[k] = true;
   const hidden = Array.isArray(v.hidden) ? v.hidden.filter((h) => typeof h === "string" && h.length <= 120).slice(0, 300) : [];
   // The pinned route, as goal ids (visitors plan it from the owner's goals) and the step keys it
-  // had when pinned (for "4 of 19 steps done").
+  // had when pinned (for "4 of 19 steps done"), and the order the owner dragged it into (if any).
   const route = v.route && typeof v.route === "object" && Array.isArray(v.route.goals)
-    ? { goals: strings(v.route.goals, 50, 60), keys: strings(v.route.keys, 300, 160) } : null;
+    ? { goals: strings(v.route.goals, 50, 60), keys: strings(v.route.keys, 300, 160), ...(Array.isArray(v.route.order) && v.route.order.length ? { order: strings(v.route.order, 300, 160) } : {}) } : null;
   const showcase = {};
   if (v.showcase && typeof v.showcase === "object" && !Array.isArray(v.showcase)) {
     for (const slot of SHOWCASE_SLOTS) {
       const name = cleanText(v.showcase[slot], SHOWCASE_NAME_MAX).trim();
       if (name) showcase[slot] = name;
     }
+    if (HISCORE_LISTS.includes(v.showcase.hiscore)) showcase.hiscore = v.showcase.hiscore;
   }
+  // League trophy badges the owner chose to show: league names only, matched to the profile's own trophies.
+  const leagueBadges = Array.isArray(v.leagueBadges)
+    ? [...new Set(v.leagueBadges.map((n) => cleanText(n, 40).replace(/[^A-Za-z0-9 '_-]/g, "").trim()).filter(Boolean))].slice(0, 20) : [];
   return {
     style: VIEW_STYLES.includes(v.style) ? v.style : "balanced", off, content, hidden,
     // "Fastest logs first": log and pet suggestions in time order, quickest first.
     ...(v.fastest === true ? { fastest: true } : {}),
     ...(route?.goals.length ? { route } : {}),
     ...(Object.keys(showcase).length ? { showcase } : {}),
+    ...(leagueBadges.length ? { leagueBadges } : {}),
   };
 }
 
@@ -394,8 +600,16 @@ function cleanRoute(r) {
     .map((s) => ({
       key: cleanText(s.key, 160), title: cleanText(s.title, 160), hours: cleanText(s.hours, 40) || null,
       for: strings(s.for, 6, 120), goal: s.goal === true, note: cleanText(s.note, 300) || null,
+      pts: cleanTaskPoints(s.pts),
     }));
   return { goals: strings(r.goals, 20, 120), done: count(r.done), total: count(r.total), left: count(r.left), time: cleanText(r.time, 200), steps };
+}
+
+/** What each goal is worth: { goal id: points }, for the hiscores. */
+function cleanGoalPoints(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  return Object.fromEntries(Object.entries(v).slice(0, MAX_GOALS)
+    .map(([id, n]) => [id, cleanTaskPoints(n)]).filter(([id, n]) => id.length <= 40 && n > 0));
 }
 
 const strings = (a, n, max) => (Array.isArray(a) ? a.filter((s) => typeof s === "string").slice(0, n).map((s) => s.slice(0, max)) : []);
@@ -422,6 +636,8 @@ function cleanPick(p, tier) {
     goal: cleanGoal(p.goal),
     // Rough time for a log or pet row under "Fastest logs first" ("~12 h", "20+ h"), or null.
     est: cleanText(p.est, 20) || null,
+    // What it's worth on the hiscores (web/points.js).
+    pts: cleanTaskPoints(p.pts),
   };
 }
 
@@ -453,6 +669,39 @@ async function readPicks(env, id) {
  * dropped; null when nothing usable is left.
  */
 const MAX_SUPPLY_ITEMS = 400;
+/** `{ name, xpMultiplier }` for a league profile (name <= 40 characters, multiplier a whole number 1 to 100), else null. */
+function cleanLeague(l) {
+  if (!l || typeof l !== "object" || Array.isArray(l)) return null;
+  const name = typeof l.name === "string" ? l.name.replace(/[^A-Za-z0-9 '_-]/g, "").trim().slice(0, 40) : "";
+  const m = Math.floor(Number(l.xpMultiplier));
+  return { name: name || "League", xpMultiplier: m >= 1 && m <= 100 ? m : 1, points: cleanPoints(l.points) };
+}
+
+/** League points as a whole number 0 to 10 million (what the plugin read from the game). */
+function cleanPoints(p) {
+  const n = Math.floor(Number(p));
+  return n >= 0 && n <= 10_000_000 ? n : 0;
+}
+
+const LEAGUE_TIERS = ["bronze", "iron", "steel", "mithril", "adamant", "rune", "dragon"];
+
+/**
+ * A main profile's league trophies, as the plugin read them from the game's League Trophies screen:
+ * up to 20 `{ league, tier }` rows, one per league (the highest tier if repeated), tier one of LEAGUE_TIERS.
+ */
+function cleanLeagueTrophies(rows) {
+  if (!Array.isArray(rows)) return null;
+  const best = new Map();
+  for (const r of rows.slice(0, 40)) {
+    const league = typeof r?.league === "string" ? r.league.replace(/[^A-Za-z0-9 '_-]/g, "").trim().slice(0, 40) : "";
+    const tier = LEAGUE_TIERS.indexOf(r?.tier);
+    if (!league || tier < 0) continue;
+    best.set(league, Math.max(best.get(league) ?? -1, tier));
+  }
+  const out = [...best].slice(0, 20).map(([league, tier]) => ({ league, tier: LEAGUE_TIERS[tier] }));
+  return out.length ? out : null;
+}
+
 function cleanSupplies(s) {
   if (!s || typeof s !== "object" || Array.isArray(s) || !s.counts || typeof s.counts !== "object" || Array.isArray(s.counts)) return null;
   const counts = {};
@@ -472,7 +721,7 @@ function forVisitors(profileJson) {
   return JSON.stringify(profile);
 }
 
-function profileResponse(row, owner = false) {
+function profileResponse(row, hiscore, owner = false) {
   const rest = JSON.stringify({
     id: row.id,
     public: row.public === 1,
@@ -481,6 +730,7 @@ function profileResponse(row, owner = false) {
     // When the website last saved picks for this profile (null: none yet, e.g. after Delete my
     // uploaded data or on a fresh database), so a browser that sent the same list before sends it again.
     picksAt: row.picks_at ?? null,
+    ...(hiscore ? { hiscore } : {}),
   });
   // The stored profile is already JSON (up to 1.5 MB): for the owner it goes into the reply as it
   // is, not parsed and written out again, which would cost CPU on every read.
@@ -577,6 +827,7 @@ export async function deriveIds(key) {
   return { id, editToken, editHash: await sha256Hex(editToken) };
 }
 
+const NAME_RE = /^[A-Za-z0-9 _-]{1,12}$/;
 const normName = (n) => n.trim().toLowerCase().replace(/[\s_-]+/g, " ");
 
 /** A name from the address; a broken %-escape ("%E0%A4%A") is no name at all (404, not a 500). */

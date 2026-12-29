@@ -7,6 +7,7 @@
 
 let sprites = {};
 let items = new Set();
+let trophies = {}; // { "Demonic Pacts": { bronze: 33357, ... dragon: 33345 } }, found by name in the game cache
 
 /**
  * Read icons/game/index.json once at startup. Never throws: no index just means no icons.
@@ -20,6 +21,7 @@ export async function loadGameIcons() {
     const index = await r.json();
     sprites = index.sprites ?? {};
     items = new Set(index.items ?? []);
+    trophies = index.leagueTrophies ?? {};
   } catch { /* the page falls back to text */ }
 }
 
@@ -29,6 +31,9 @@ const attr = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", 
 export const spriteUrl = (name) => (sprites[name] ? `icons/game/${sprites[name]}` : null);
 /** URL of a collection log item's icon, or null. */
 export const itemUrl = (id) => (items.has(Number(id)) ? `icons/game/items/${Number(id)}.png` : null);
+
+/** URL of a league trophy's icon ("Demonic Pacts", "dragon"), or null when it wasn't exported. */
+export const leagueTrophyUrl = (league, tier) => itemUrl(trophies[league]?.[tier]);
 
 /** An <img> for a URL; decorative unless `alt` is given. */
 export function iconImg(url, { alt = "", cls = "gicon", title = "" } = {}) {

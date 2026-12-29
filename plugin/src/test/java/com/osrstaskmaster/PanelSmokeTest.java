@@ -110,6 +110,54 @@ public class PanelSmokeTest
 	}
 
 	@Test
+	public void theHiscoresLineIsOnlyTextAndShowsOnlyWhileJoined() throws Exception
+	{
+		TaskMasterPanel panel = panel();
+		panel.setUploadEnabled(true, true);
+		flush();
+		assertEquals("joining is a plugin setting, not a panel control", null, find(panel, javax.swing.JCheckBox.class, null));
+		assertEquals("nothing until joined", null, hiscoreLine(panel));
+		panel.setHiscore(true, null);
+		flush();
+		assertTrue(hiscoreLine(panel).contains(HiscoreText.WAITING));
+		panel.setHiscore(true, "5 pts · 1 task · rank 2");
+		flush();
+		assertTrue(hiscoreLine(panel).contains("Hiscores: 5 pts · 1 task · rank 2"));
+		panel.setHiscore(false, null);
+		flush();
+		assertEquals(null, hiscoreLine(panel));
+	}
+
+	/** The visible hiscores line's text, or null. */
+	private static String hiscoreLine(Component c)
+	{
+		if (c instanceof javax.swing.JLabel && c.isVisible() && String.valueOf(((javax.swing.JLabel) c).getText()).contains("Hiscores: "))
+		{
+			return ((javax.swing.JLabel) c).getText();
+		}
+		if (c instanceof Container)
+		{
+			for (Component k : ((Container) c).getComponents())
+			{
+				String found = hiscoreLine(k);
+				if (found != null)
+				{
+					return found;
+				}
+			}
+		}
+		return null;
+	}
+
+	@Test
+	public void rowsSayWhatTheyAreWorth()
+	{
+		Picks.Pick p = new Gson().fromJson("{\"id\":\"a\",\"title\":\"t\",\"pts\":25}", Picks.Pick.class);
+		assertEquals(" · 25 pts", PicksSection.pointsLabel(p));
+		assertEquals("", PicksSection.pointsLabel(new Gson().fromJson("{\"id\":\"a\"}", Picks.Pick.class)));
+	}
+
+	@Test
 	public void buttonsCallBack() throws Exception
 	{
 		TaskMasterPanel panel = panel();

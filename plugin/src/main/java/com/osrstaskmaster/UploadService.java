@@ -7,6 +7,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import javax.inject.Inject;
@@ -64,6 +65,13 @@ class UploadService
 	/** Routine changes wait this many times the normal gap, but never more than an hour. */
 	private static final int ROUTINE_GAP_FACTOR = 3;
 	private static final long ROUTINE_GAP_MAX_MS = 60 * 60_000L;
+	/**
+	 * An upload setting changed: send a profile as soon as one can go (logged in, settled, nothing
+	 * on its way), without the usual wait between updates. Client thread.
+	 */
+	private boolean settingsDue;
+	/** The last upload carried such a change: if it fails, the change is due again as soon as the backoff allows. Client thread. */
+	private boolean settingsSent;
 	/** A new account's first profile goes out as soon as its login has settled. */
 	private boolean firstSyncPending;
 	/**
@@ -132,6 +140,18 @@ class UploadService
 		return forImportant ? gap : Math.max(gap, Math.min(gap * ROUTINE_GAP_FACTOR, ROUTINE_GAP_MAX_MS));
 	}
 
+	/**
+	 * A setting the server acts on changed (public, hiscores, bank counts...): upload now. Switched
+	 * at the login screen, while a login loads or during another upload, it goes from the first
+	 * {@link #tick} that can send it, so the change is never lost. Client thread.
+	 */
+	void settingsChanged()
+	{
+		dirty = true;
+		settingsDue = true;
+		sync(true);
+	}
+
 	/** A different account logged in: nothing kept for the last one is sent, and its first profile is due. */
 	void newAccount()
 	{
@@ -149,6 +169,8 @@ class UploadService
 		retryScheduled = false;
 		dirty = false;
 		important = false;
+		settingsDue = false;
+		settingsSent = false;
 		backoff.succeeded();
 		outageNotified = false;
 		// inFlight stays: a request still on its way clears it when its reply comes, and until
@@ -178,7 +200,11 @@ class UploadService
 		long now = clock.getAsLong();
 		// While the service is failing, nothing automatic goes to it (the progress stays due).
 		boolean waiting = backoff.blocked(now);
-		if (dirty && config.autoSync() && now - lastSyncAt >= gapMs(important) && !waiting)
+		if (settingsDue && !inFlight && !waiting && settings.autoUpload())
+		{
+			sync(true);
+		}
+		else if (dirty && config.autoSync() && now - lastSyncAt >= gapMs(important) && !waiting)
 		{
 			sync(false);
 		}
@@ -228,7 +254,7 @@ class UploadService
 	 */
 	private void publish(Map<String, Object> snap, Upload u, boolean manual, boolean apply)
 	{
-		String name = ProfileFiles.nameOf(snap);
+		String name = ProfileFiles.fileLabelOf(snap);
 		int s = session;
 		if (u != null)
 		{
@@ -292,6 +318,12 @@ class UploadService
 		{
 			panel.setStatus("Profile up to date (" + UploadService.now() + "). Click Copy my profile to use it on the website.", true);
 		}
+		else if (LeagueInfo.sharesMainProfile(client))
+		{
+			// RuneLite files this league under the main account, so its key is the main account's: not uploaded.
+			settingsDue = false;
+			panel.setStatus("This league isn't known to your RuneLite version yet, so it isn't uploaded (it would replace your main profile). Update RuneLite.", false);
+		}
 		else if (inFlight || (!manual && backoff.blocked(clock.getAsLong())))
 		{
 			dirty = true; // goes with the next one (or when the service is back)
@@ -299,7 +331,9 @@ class UploadService
 		}
 		else
 		{
-			u = new Upload(keys.get(true), keys.profileKey(), client.getAccountHash(), config.publicProfile(), snap);
+			settingsSent = settingsDue;
+			settingsDue = false;
+			u = new Upload(keys.get(true), keys.profileKey(), client.getAccountHash(), config.publicProfile(), config.hiscore(), snap);
 		}
 		// The panel drops suggestions this profile shows finished, without waiting for the website.
 		publish(snap, u, manual, true);
@@ -315,7 +349,7 @@ class UploadService
 		}
 		pendingAt = clock.getAsLong();
 		// The key is read now: once logged out, the account's own settings may not be readable.
-		pending = new Pending(snap, settings.autoUpload() ? keys.get(true) : null, keys.profileKey(), client.getAccountHash());
+		pending = new Pending(snap, settings.autoUpload() && !LeagueInfo.sharesMainProfile(client) ? keys.get(true) : null, keys.profileKey(), client.getAccountHash());
 	}
 
 	/**
@@ -345,7 +379,8 @@ class UploadService
 			}
 			else
 			{
-				u = new Upload(p.key, p.profileKey, p.account, config.publicProfile(), p.snap);
+				settingsSent = false; // a change still due stays due in settingsDue
+				u = new Upload(p.key, p.profileKey, p.account, config.publicProfile(), config.hiscore(), p.snap);
 			}
 		}
 		// Not judged for alerts: the player has just left the world.
@@ -365,6 +400,13 @@ class UploadService
 			dirty = true;
 			important = true; // it failed: it goes out as soon as the backoff allows, not after the routine gap
 			backoff.failed(clock.getAsLong(), Math.random(), serverWaitMs);
+			if (announce && settingsSent)
+			{
+				// It carried a settings change (leaving the hiscores, going private): that doesn't
+				// wait for the gap between updates either.
+				settingsSent = false;
+				settingsDue = true;
+			}
 			if (announce && !outageNotified)
 			{
 				outageNotified = true;
@@ -538,9 +580,18 @@ class UploadService
 						// again only if that changed (the panel's Sync button always asks).
 						Object at = reply.get("picksAt");
 						boolean picksChanged = manual || !(at instanceof Number) || ((Number) at).longValue() != knownPicksAt;
-						if (s == session && picksChanged)
+						if (s == session)
 						{
-							clientThread.invokeLater(UploadService.this::fetchPicks);
+							// Unless the player left meanwhile, or another account logged in.
+							boolean league = LeagueInfo.isLeague(u.snap);
+							if ((u.hiscore || league) && config.hiscore() && settings.autoUpload() && Objects.equals(u.profileKey, keys.profileKey()))
+							{
+								panel.setHiscore(true, league ? HiscoreText.LEAGUE : HiscoreText.line(reply));
+							}
+							if (picksChanged)
+							{
+								clientThread.invokeLater(UploadService.this::fetchPicks);
+							}
 						}
 					}
 					else

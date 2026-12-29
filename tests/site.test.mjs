@@ -134,6 +134,116 @@ test("site: the owner's usage page has the same Content-Security-Policy as the m
   assert.doesNotMatch(read("admin.js"), /innerHTML|localStorage/, "the token stays in this tab, and nothing from the service is markup");
 });
 
+test("site: the hiscores page has the same Content-Security-Policy as the main page (minus the visit counter) and draws names as text", () => {
+  const page = read("hiscores.html");
+  const policy = (h) => h.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)?.[1].replace(/form-action [^;]+/, "").replace(/ https:\/\/(static\.)?cloudflareinsights\.com/g, "");
+  assert.equal(policy(page), policy(html));
+  assert.doesNotMatch(page, /<script(?![^>]*\bsrc=)[^>]*>/i, "hiscores.html has an inline script");
+  assert.doesNotMatch(read("hiscores.js"), /innerHTML/, "nothing from the service is markup");
+  const ids = new Set([...page.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+  for (const m of read("hiscores.js").matchAll(/\$\("(\w+)"\)/g)) assert.ok(ids.has(m[1]), `hiscores.js uses #${m[1]}`);
+});
+
+test("site: every hiscores tab says what it counts, and is one the service knows", () => {
+  const tabs = [...read("hiscores.html").matchAll(/data-by="(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(tabs, ["pts", "tasks", "alltime"]);
+  const about = read("hiscores.js").match(/const ABOUT = \{([\s\S]*?)\n\};/)?.[1] ?? "";
+  assert.deepEqual([...about.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]), tabs);
+});
+
+test("site: the hiscores and the main website link to each other, live and on this PC", async () => {
+  const java = readFileSync(new URL("../plugin/src/main/java/com/osrstaskmaster/TaskMasterConfig.java", import.meta.url), "utf8");
+  const live = await import("../web/config.js");
+  assert.equal(live.HISCORES_URL, "https://hiscores.taskmasterhq.app/");
+  assert.equal(live.WEBSITE_URL, java.match(/DEFAULT_WEBSITE = "([^"]+)"/)?.[1], "the plugin opens the same website");
+  const before = globalThis.location;
+  try {
+    globalThis.location = { hostname: "127.0.0.1" };
+    const local = await import("../web/config.js?links");
+    assert.equal(new URL(local.HISCORES_URL, "http://127.0.0.1:8790/").href, "http://127.0.0.1:8790/hiscores.html");
+    assert.equal(new URL(local.WEBSITE_URL, "http://127.0.0.1:8790/hiscores.html").href, "http://127.0.0.1:8790/");
+  } finally {
+    if (before === undefined) delete globalThis.location; else globalThis.location = before;
+  }
+  const page = read("hiscores.html"), js = read("hiscores.js");
+  assert.ok(html.includes(`id="hiscoreslink" href="${live.HISCORES_URL}"`), "the main page's link");
+  assert.match(read("app.js"), /\$\("#hiscoreslink"\)\.href = HISCORES_URL/, "which a local run points at the local page");
+  assert.ok(page.includes(`id="home" href="${live.WEBSITE_URL}"`), "the hiscores' logo");
+  assert.ok(page.includes(`rel="canonical" href="${live.HISCORES_URL}"`));
+  assert.match(js, /\$\("home"\)\.href = WEBSITE_URL/);
+  assert.ok(js.includes("`${WEBSITE_URL}#${encodeURIComponent(p.name)}`"), "public names open on the main website");
+  assert.match(js, /else location\.replace\(HISCORES_URL\)/, "opened on the main website, it forwards");
+});
+
+test("site: the hiscores badge is a link only on read-only pages; the owner's opens the picker", () => {
+  const js = read("ui/showcase.js");
+  assert.match(js, /if \(!preview && k === "hiscore" && isReadOnly\(\)\) \{\s*return `<a class=/);
+  assert.match(js, /<button type="button" class="\$\{cls\}" data-showcase-open="\$\{k\}"/);
+});
+
+/** web/hiscores.js run on a stand-in page: `reply(params)` is the service. */
+async function hiscoresPage(search, reply) {
+  const made = [];
+  const el = (tag = "div") => {
+    const attrs = {}, kids = [], on = {};
+    const e = { tag, attrs, kids, on, dataset: {}, hidden: false, textContent: "", setAttribute: (k, v) => { attrs[k] = v; }, append: (...c) => kids.push(...c),
+      replaceChildren: (...c) => { kids.splice(0, kids.length, ...c); }, addEventListener: (k, f) => { on[k] = f; }, scrollIntoView: () => { e.scrolled = true; },
+      querySelector: () => kids.find((k) => "aria-current" in k.attrs) ?? null };
+    made.push(e);
+    return e;
+  };
+  const byId = {}, tabs = ["pts", "tasks", "alltime"].map((by) => Object.assign(el("button"), { dataset: { by } }));
+  const asked = [], saved = { document: globalThis.document, location: globalThis.location, fetch: globalThis.fetch };
+  Object.assign(globalThis, {
+    document: { getElementById: (id) => (byId[id] ??= el()), createElement: el, querySelectorAll: () => tabs },
+    location: { hostname: "hiscores.taskmasterhq.app", origin: "https://hiscores.taskmasterhq.app", search, replace: () => {} },
+    fetch: async (url) => { const q = new URL(url).searchParams; asked.push(Object.fromEntries(q)); return { ok: true, status: 200, json: async () => reply(q) }; },
+  });
+  const settle = () => new Promise((r) => setTimeout(r, 5));
+  await import(`../web/hiscores.js?${Math.random()}`);
+  await settle();
+  return {
+    asked, tabs, byId, click: async (e) => { e.on.click(); await settle(); },
+    marked: () => byId.rows.kids.filter((r) => r.attrs["aria-current"] === "true"),
+    done: () => { for (const [k, v] of Object.entries(saved)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; },
+  };
+}
+const hsRow = (name, rank = 1) => ({ rank, name, pts: 10, tasks: 1, public: false });
+
+test("site: a badge's link opens the hiscores at that player, on that tab", async () => {
+  const p = await hiscoresPage("?by=alltime&player=sample_03", (q) => (q.has("player")
+    ? { by: q.get("by"), page: q.get("by") === "tasks" ? 1 : 2, pages: 3, total: 60, player: q.get("by") === "tasks" ? null : "Sample 03", players: q.get("by") === "tasks" ? [hsRow("Other")] : [hsRow("Other", 25), hsRow("Sample 03", 26)] }
+    : { by: q.get("by"), page: Number(q.get("page")), pages: 3, total: 60, players: [hsRow("Someone")] }));
+  try {
+    assert.deepEqual(p.asked, [{ by: "alltime", page: "1", player: "sample_03" }]);
+    assert.deepEqual(p.tabs.map((t) => t.attrs["aria-checked"]), ["false", "false", "true"]);
+    assert.equal(p.marked().length, 1);
+    assert.equal(p.marked()[0].kids[1].textContent, "Sample 03");
+    assert.ok(p.marked()[0].scrolled);
+    assert.equal(p.byId.page.textContent, "Page 2 of 3");
+    await p.click(p.byId.next);
+    assert.deepEqual(p.asked.at(-1), { by: "alltime", page: "3" }, "paging goes on from their page");
+    assert.equal(p.marked().length, 0);
+    await p.click(p.tabs[1]);
+    assert.equal(p.marked().length, 0);
+    assert.equal(p.byId.status.textContent, "60 players. sample_03 isn't on this list now.");
+    await p.click(p.tabs[0]);
+    assert.equal(p.marked().length, 1, "and back on a tab they are on");
+    assert.equal(p.byId.status.textContent, "60 players");
+  } finally { p.done(); }
+});
+
+test("site: the hiscores page copes with an older service, no player and odd addresses", async () => {
+  const older = (q) => ({ by: q.get("by"), page: 1, pages: 1, total: 1, players: [hsRow("Someone")] });
+  const says = async (search, reply) => { const p = await hiscoresPage(search, reply); try { return [p.asked, p.byId.status.textContent, p.marked().length, p.byId.rows.kids.length]; } finally { p.done(); } };
+  assert.deepEqual(await says("?by=pts&player=Sample+03", older), [[{ by: "pts", page: "1", player: "Sample 03" }], "1 player", 0, 1], "page 1, with no claim about the player");
+  assert.deepEqual(await says("", older), [[{ by: "pts", page: "1" }], "1 player", 0, 1]);
+  const none = (q) => ({ ...older(q), player: null });
+  const [asked, status] = await says("?by=constructor&player=" + encodeURIComponent("<img src=x>&page=9"), none);
+  assert.deepEqual(asked, [{ by: "pts", page: "1", player: "<img src=x>&page=9" }]);
+  assert.equal(status, "1 player. That player isn't on this list now.", "an odd name isn't repeated");
+});
+
 test("analytics: the visit counter loads only with a token, on the live bare start page, with no Do Not Track", async () => {
   const { beaconFor, BEACON_SRC } = await import("../web/analytics.js");
   const ok = { token: "abc123", local: false, hash: "", dnt: false, gpc: false };

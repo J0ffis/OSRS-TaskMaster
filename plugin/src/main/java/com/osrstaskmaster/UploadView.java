@@ -16,4 +16,7 @@ interface UploadView
 	void goalAdded(String pickId);
 
 	void setUploadEnabled(boolean on, boolean hasKey);
+
+	/** The hiscores line: shown while joined, with your score (null: none has come back yet). */
+	void setHiscore(boolean joined, String line);
 }

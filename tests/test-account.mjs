@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { setDropRates, setQuestReqs } from "../web/recommender.js";
+import { setDropRates, setLeagueRegions, setQuestReqs } from "../web/recommender.js";
 import { CA_TIER_POINTS } from "../web/knowledge-base.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -17,6 +17,7 @@ const readJson = (...p) => JSON.parse(readFileSync(join(root, ...p), "utf8"));
 export function loadDropRates() {
   setDropRates(readJson("web", "data", "drop-rates.json"));
   setQuestReqs(readJson("web", "data", "quest-reqs.json"));
+  setLeagueRegions(readJson("web", "data", "league-regions.json"));
 }
 
 /** One of the website's sample profiles (web/samples/<id>.json), unchanged. "iron" is "Sample Iron". */

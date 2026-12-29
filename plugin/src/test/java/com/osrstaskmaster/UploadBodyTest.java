@@ -20,7 +20,7 @@ public class UploadBodyTest
 		Map<String, Object> profile = new LinkedHashMap<>();
 		profile.put("player", java.util.Collections.singletonMap("name", "Zezima \"Z\""));
 		profile.put("questPoints", 300);
-		String body = UploadWire.body(gson, gson.toJson(profile), true, -1234567890123L);
+		String body = UploadWire.body(gson, gson.toJson(profile), true, false, -1234567890123L);
 		// The same as building the whole body as one object.
 		Map<String, Object> whole = new LinkedHashMap<>();
 		whole.put("profile", profile);
@@ -31,9 +31,14 @@ public class UploadBodyTest
 		assertEquals("Zezima \"Z\"", parsed.getAsJsonObject("profile").getAsJsonObject("player").get("name").getAsString());
 		assertEquals("the account goes as a one-way tag", UploadKeys.accountTag(-1234567890123L), parsed.get("account").getAsString());
 		assertFalse("never the raw account hash", body.contains("1234567890123"));
-		JsonObject priv = new JsonParser().parse(UploadWire.body(gson, "{}", false, 1)).getAsJsonObject();
+		JsonObject priv = new JsonParser().parse(UploadWire.body(gson, "{}", false, false, 1)).getAsJsonObject();
 		assertFalse(priv.get("public").getAsBoolean());
 		assertFalse("a private upload carries no account at all", priv.has("account"));
+		assertFalse("nor anything about hiscores", priv.has("hiscore"));
+		JsonObject joined = new JsonParser().parse(UploadWire.body(gson, "{}", false, true, 42)).getAsJsonObject();
+		assertTrue(joined.get("hiscore").getAsBoolean());
+		assertFalse("the profile itself stays private", joined.get("public").getAsBoolean());
+		assertEquals("the hiscores show the name, so the tag goes too", UploadKeys.accountTag(42), joined.get("account").getAsString());
 	}
 
 	@Test

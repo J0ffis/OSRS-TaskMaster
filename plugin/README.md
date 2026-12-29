@@ -26,6 +26,8 @@ uploaded.
 | Combat achievements | Points, reward tiers and completed tasks |
 | Collection log | Totals, the page layout from the game cache, and obtained items when you click Search |
 | Pets | The collection log's "All Pets" page |
+| League trophies | The League Trophies screen in your player-owned house (the League Hall), read when you open it: the game only shows the trophies your account owns |
+| League details | On a league account only: the league's name and your league points from the game, and the **League XP multiplier** you set in the settings |
 | Kill counts | The game's kill-count chat messages (bosses, raids, Wintertodt and the like), and the kill count shown at the top of a boss's collection log page when you open it |
 
 **Never read:** your inventory, equipment or anything about your wealth. Your bank is read only if you
@@ -46,7 +48,8 @@ The latest profile is also saved on your PC in `.runelite/plugin-data/TaskMaster
 > [tester guide](https://github.com/J0ffis/OSRS-TaskMaster/blob/main/TESTER-GUIDE.md#4-local-testing-local-taskmaster-testingbat)).
 
 Rather not copy and paste? Switch on **Automatic upload** in the plugin's settings. Your profile
-then uploads on login, as you play, and once more when you log out or hop worlds, and
+then uploads on login, as you play (levels, quests and other milestones within about 10 minutes,
+kill counts and other routine progress within about 30), and once more when you log out or hop worlds, and
 **Open website** shows your latest suggestions on any
 browser, with your goals.
 
@@ -59,7 +62,7 @@ browser, with your goals.
   finished in game drops off straight away ("Get any missing …" rows once you log one of them).
   Bars and counts on log, combat achievement, level and goal rows follow your progress too.
   The list itself is made by the website, so opening the website gives you a fresh one; the
-  panel picks it up within 10 minutes.
+  panel picks it up within 5 minutes.
   With **Fastest logs first** switched on on the website, collection log and pet rows come
   quickest first and show a rough time ("Collection log · ~12 h", from the wiki's drop and kill
   rates, or "~12 h (guess)" where the wiki has no figure to work from); Refresh steps on to the next
@@ -76,11 +79,22 @@ browser, with your goals.
   *TaskMaster: Goal completed: 85 Slayer* (or *Suggestion completed*). Only things you finish
   while playing count, each once. A few goal kinds aren't checked in game (pets and items
   you named, "any missing piece", goals you tick by hand).
+- **Hiscores (optional, off by default).** Switch on **Join the hiscores** in the
+  plugin settings to get points for each suggestion or goal you finish, and to show your name,
+  points and number of tasks done on the website's [hiscores](https://hiscores.taskmasterhq.app/). Each row in the panel
+  says what it's worth. Only tasks finished after you join count, each once. The rest of your
+  profile stays as private as it was. Points are
+  counted when your progress uploads, so they can take up to about 30 minutes to show, or until
+  you log out. The panel shows your points, tasks and rank. It needs Automatic
+  upload, covers every account you play with it on, and leaves leagues out. Switch it off while
+  Automatic upload is on and your name comes off (each account's with its next upload; your points
+  are kept for if you come back). **Delete my uploaded data** removes the points too, and switches
+  it off.
 - **What is sent:** the profile above (including your character name, which the website shows),
   and a secret per-account upload key the plugin makes. If you switch on **Show my profile
-  publicly**, it also sends a one-way tag made from your RuneLite account hash, so the server can
+  publicly** or **Join the hiscores**, it also sends a one-way tag made from your RuneLite account hash, so the server can
   tell whether a name is yours; the account hash itself never leaves RuneLite, and nothing like
-  it is sent for a private profile. Your IP address is visible to the server, which doesn't log it.
+  it is sent otherwise. Your IP address is visible to the server, which doesn't log it.
 - **Supply counts (optional, off by default).** With **Include certain bank data within uploads** on (it needs Automatic upload) the plugin reads your bank when you open it and keeps only how many of a fixed list of named supply items you hold (food, potions, ammo, herbs, ores, bars, gems, planks, logs, potion secondaries and a few quest items; the list is `SupplyItems.java`, made from the website's `SUPPLY_ITEMS`). No other item, no totals, no value, and nothing from your inventory or equipment. The counts feed the website's supply goals, are shown only to you (never on a public profile or share link) and say "as of last bank visit". Switching either option off deletes them here and, if Automatic upload is on, from the server. Without it, supply goals on the website are ticked off by hand.
 - Your profile is **private** by default: only people with your link can see it.
   **Copy share link** (here or on the website) gives friends a view-only link: they see your
@@ -106,6 +120,12 @@ browser, with your goals.
   website, the server can see your IP address while uploading; if you'd rather it didn't, keep
   using copy and paste, which never sends anything.
 
+## Leagues
+
+A league is a separate account, and RuneLite keeps a separate profile for it, so a league uploads to **its own link** and never replaces your main profile. A league profile is never listed publicly (it would clash with your main account's name), and it is saved as `<name> league.json`. Set **League XP multiplier** in the settings to your league's multiplier (the game doesn't expose it) and the website shortens its training times to match.
+
+Trophies from past leagues appear on your **main** profile once you have opened the League Trophies screen in your house. They are never shown by default: on the website you switch on the badge for each league you want next to your name.
+
 ## Settings
 
 - **Keep profile up to date**: refresh your profile on login and when your progress changes.
@@ -114,8 +134,9 @@ browser, with your goals.
   your goals. Finishing a **Slayer task** works without it: "Abyssal demons task completed!"
   rises in red, and the chat box says *TaskMaster: Slayer task completed: 150 Abyssal demons
   (25 in a row)*. Wilderness tasks from Krystilia count too.
-- **Automatic upload**, **Include certain bank data within uploads**, **Show my profile publicly**:
-  see above. All off by default, in a section that stays closed until Automatic upload is live.
+- **League XP multiplier**: your league's XP multiplier, used on a league account only (see *Leagues*).
+- **Automatic upload**, **Include certain bank data within uploads**, **Show my profile publicly**,
+  **Join the hiscores**: see above. All off by default.
 
 ## Support
 

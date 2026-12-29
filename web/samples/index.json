@@ -106,6 +106,25 @@
           "page": "Chambers of Xeric"
         }
       ]
+    },
+    {
+      "id": "league",
+      "name": "Sample League",
+      "accountType": "Normal",
+      "goals": [
+        {
+          "id": "g1",
+          "type": "skill",
+          "skill": "cooking",
+          "level": 80
+        },
+        {
+          "id": "g2",
+          "type": "skill",
+          "skill": "woodcutting",
+          "level": 90
+        }
+      ]
     }
   ]
 }

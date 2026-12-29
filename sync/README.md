@@ -46,16 +46,40 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   public profiles, as it does `slayer.finished`. They go with the profile on delete, and the plugin
   uploads straight away when the option is switched off so the stored copy is replaced. Goals of type
   `supply` are saved like any other goal.
+- **Hiscores (opt in).** With *Join the hiscores* on in the plugin's settings, an upload carries
+  `hiscore: true`. The service then checks the tasks TaskMaster listed for that player (the saved
+  picks, route and goals, each with the points the website gave it) against the new profile
+  (`src/tasks.js`). One counts, once, if it's done now and the last upload showed it unfinished
+  while the player had joined, so progress from before joining never counts. The totals go back in
+  the reply for the panel. `GET /v1/hiscores` lists names, points and task counts only, never an id
+  or a time; only names with a public profile link to one. The name follows the public-name rule
+  above (one account per name, across both).
+  The **All-time** tab (`by=alltime`) is the full total (`src/alltime.js`): every finished quest and
+  miniquest, diary tier, combat task, combat reward tier and collection log rank in the uploaded
+  profile, whenever it was done, plus every task that paid points above. A task in both counts once,
+  at the higher points, so All-time is never below Points. Recipe for Disaster
+  counts once, as the whole quest, on every tab. From the profile, levels, XP and single log items, pets or pages don't count. Each joined upload
+  works it out again, after its own new points, and writes it only when it changed (one row per
+  player, `hiscore_alltime`). The other two tabs count only TaskMaster's tasks.
+  The **hiscores badge** in a player's showcase saves only which list it shows (`view.showcase.hiscore`:
+  `alltime`, `pts` or `tasks`). The rank and figures are added to the profile's reply (`hiscore`) while
+  the player is listed, so they can't be made up in the browser. Finding a rank reads a row for each
+  player above, so a profile comes with that one list only; the owner's picker asks for all three.
+  For visitors the badge links to the hiscores page at that player's row (`?by=alltime&player=Name`). League accounts can't join. Leaving takes the name off
+  with the next upload and keeps the points; *Delete my uploaded data* removes them. Like profiles,
+  **hiscores aren't verified**: someone who writes their own uploads can claim any progress.
 - **Delete my uploaded data** in the plugin deletes the row, switches uploads off and retires
   the key, so old links stop working.
 
 | Request | Who | What |
 |---|---|---|
-| `PUT /v1/profile` | plugin (`Authorization: Bearer <key>`) | upload `{ profile, public, account }` |
+| `PUT /v1/profile` | plugin (`Authorization: Bearer <key>`) | upload `{ profile, public, hiscore, account }` |
 | `DELETE /v1/profile` | plugin (`Authorization: Bearer <key>`) | delete everything for this key |
 | `POST /v1/profile/rotate` | plugin (`Authorization: Bearer <old key>`) | `{ newKey }`: move everything to the new key; old links stop working |
 | `GET /v1/profile/:id` | website | profile + goals |
 | `GET /v1/public/:name` | website | the same, for public profiles |
+| `GET /v1/hiscores?by=pts&page=1` | website | the hiscores, 25 a page; `by=tasks` ranks by tasks done, `by=alltime` by all-time points. `player=Name` gives the page that player is on (`player` in the reply: their name, or null and page 1 when they aren't on that list) |
+| `GET /v1/hiscores/:id` | website (`X-Edit-Token`) | the owner's own rank on each list, for the showcase's badge picker |
 | `PUT /v1/goals/:id` | website (`X-Edit-Token`) | replace the goals list; with `{ goals, known }`, goals added elsewhere since the page loaded are kept |
 | `POST /v1/goals/:id` | plugin (`X-Edit-Token`) | `{ pick }`: add the goal that saved pick carries (the panel's *Make it a goal*) |
 | `PUT /v1/picks/:id` | website (`X-Edit-Token`) | save its current top picks per tier, the pinned route and the owner's view |
@@ -79,7 +103,7 @@ also carry `route` (its next 30 steps with titles, times, which goals they're fo
 needs, plus steps done and total) for the panel, and `view.route` (the goal ids and step keys)
 so visitors of a share link see the same route, planned in their browser from the owner's goals.
 
-Limits: profiles up to 1.5 MB, 200 goals, 15 picks per tier (fields trimmed to what the panel shows, plus each pick's goal up to 1.5 KB), a route of up to 30 steps, picks 160 KB in all, uploads at most every 30 seconds per key (a sooner one gets `429` with `Retry-After`, and the plugin sends it again then), uploads at most 60 a minute per IP address, name lookups, deletes and link resets at most 20 a minute each per IP address (`429` with `Retry-After` after that; counted by Cloudflare's rate limiting binding, `[[ratelimits]]` in `wrangler.toml`, and the address isn't stored), browsers
+Limits: profiles up to 1.5 MB, 200 goals, 15 picks per tier (fields trimmed to what the panel shows, plus each pick's goal up to 1.5 KB), a route of up to 30 steps, picks 160 KB in all, uploads at most every 30 seconds per key (a sooner one gets `429` with `Retry-After`, and the plugin sends it again then), uploads at most 60 a minute per IP address, name lookups, hiscore pages, deletes and link resets at most 20 a minute each per IP address (`429` with `Retry-After` after that; counted by Cloudflare's rate limiting binding, `[[ratelimits]]` in `wrangler.toml`, and the address isn't stored), browsers
 only from the sites in `ALLOWED_ORIGINS`, and no wealth data. `wrangler.toml` lists only the live
 website, since that's what gets deployed. `npm run dev` and `Local-TaskMaster Testing.bat` add the local
 test sites with `--var` (`test/config.test.mjs` checks both).
@@ -106,6 +130,9 @@ there isn't one (into `%LOCALAPPDATA%\Programs\node`) and installs the service's
 
 - `Local-TaskMaster Testing.bat -Reset` starts with an empty local database.
 - `Local-TaskMaster Testing.bat -NoRuneLite` starts only the service and the website.
+- `npm run sample-hiscores` (in `sync/`) puts 60 made-up players on the local hiscores, and
+  `npm run sample-hiscores:clear` takes them off again. It works while the service runs, leaves your
+  own test uploads alone, and can only change the local database (`scripts/sample-hiscores.mjs`).
 
 The run-only settings are `-PuploadServer` and `-Pwebsite` on `gradlew run`, which the plugin
 reads as the `osrstaskmaster.uploadServer` and `osrstaskmaster.website` system properties. Saved
@@ -179,11 +206,11 @@ service, so they aren't counted.
 
 The service can't check that a profile belongs to the name on it (anyone can upload under any
 name), so every public page says it is unverified and links to **Report this profile**
-(`REPORT_URL` in `web/config.js`). When a report comes in, take the profile off by hand:
+(`REPORT_URL` in `web/config.js`), as does the hiscores page. When a report comes in, take the profile off by hand:
 
 ```powershell
 cd sync
-npm run remove-public -- "Zezima"            # off the public name lookup; the owner's private links keep working
+npm run remove-public -- "Zezima"            # off the public name lookup and the hiscores; the owner's private links keep working
 npm run remove-public -- "Zezima" --delete   # delete the profile, goals and picks as well
 ```
 
@@ -222,10 +249,23 @@ real owner can then claim the name by switching **Show my profile publicly** on.
 This was done on 2026-11-30: the service runs at `https://sync.taskmasterhq.app` and allows the
 websites in `ALLOWED_ORIGINS` in `wrangler.toml`.
 
-Redeploy with `npm run deploy` whenever `src/index.js` changes. Free-tier limits (requests and
+Redeploy with `npm run deploy` whenever anything in `src/` or the hiscores page changes. It first applies `schema.sql`, which
+only adds tables that aren't there yet, because the new code may need them, then deploys the service, then the hiscores page.
+
+**The hiscores page** has its own address, `https://hiscores.taskmasterhq.app`: a second Worker,
+`osrs-taskmaster-hiscores` (`hiscores.toml`), that only holds static files, which Cloudflare serves
+free of the request limit. Its source is `web/hiscores.html` and `web/hiscores.js`, so a local run
+shows the same page at http://127.0.0.1:8790/hiscores.html. `npm run deploy:hiscores` copies the
+page and what it loads into `build/hiscores` (`scripts/build-hiscores.mjs`) and deploys just that. A push to
+`main` doesn't update it: redeploy after changing the page, `web/config.js`, `web/styles.css` or
+`web/icon.svg`. The first deploy creates the DNS record and certificate; it is refused if
+`hiscores` already has a CNAME record in Cloudflare. Deploy before publishing a website that links to
+it. The website's own `/hiscores.html` forwards there.
+
+Free-tier limits (requests and
 database reads/writes per day) are visible in the Cloudflare dashboard.
 
-The service limits uploads (60 a minute per address), name lookups, deletes and link resets itself
+The service limits uploads (60 a minute per address), name lookups, hiscore pages, deletes and link resets itself
 (two `[[ratelimits]]` blocks in `wrangler.toml`). A database that refuses answers `503` with
 `Retry-After`; the plugin then waits with a growing delay and tells the player in the chat that
 the upload is queued. A dashboard rate-limiting rule (**Security → WAF**) can't help here: those

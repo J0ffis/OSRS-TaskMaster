@@ -3,7 +3,7 @@
 import { store } from "../storage.js";
 import { SYNC_API, UPLOAD_LIVE } from "../config.js";
 import { cleanServerText } from "../server-text.js";
-import { applyManual, showcaseToShare } from "../recommender.js";
+import { leagueBadgesToShare, showcaseToShare } from "../recommender.js";
 import { addressFor } from "../address.js";
 import { applyFocus, keepUpload, saveGoals, unchangedUpload, withoutWealth } from "./publish.js";
 import { SAMPLE, sampleAccount, state, storeName } from "./state.js";
@@ -11,7 +11,8 @@ import { showError, trackPrevious } from "./progress.js";
 import { loadMarks } from "./marks.js";
 import { loadHidden } from "./hidden.js";
 import { loadRoute } from "./route.js";
-import { loadShowcase, showcaseKey } from "./showcase.js";
+import { loadMissingRank, loadShowcase, showcaseKey } from "./showcase.js";
+import { leagueBadgeKey, loadLeagueBadges, loadLeagueChoices, rebuildSnap } from "./league.js";
 import { refreshKnown } from "./import.js";
 import { loadSharedView, renderAll } from "./summary.js";
 import { $ } from "./dom.js";
@@ -39,7 +40,7 @@ export const local = {
   },
   has: (name) => store.get(`tm.profile:${keyOf(name)}`) !== null,
   forget(name) {
-    for (const k of ["profile", "goals", "marks", "hidden", "history", "seen", "prev", "route", "showcase", "source"]) store.remove(`tm.${k}:${keyOf(name)}`);
+    for (const k of ["profile", "goals", "marks", "hidden", "history", "seen", "prev", "route", "showcase", "leagueBadges", "leagueXp", "leagueRegions", "source"]) store.remove(`tm.${k}:${keyOf(name)}`);
     store.set("tm.profileNames", JSON.stringify(local.names().filter((n) => keyOf(n) !== keyOf(name))));
   },
   goals: (name) => store.json(`tm.goals:${keyOf(name)}`, []),
@@ -114,7 +115,7 @@ export async function load(name, opts = {}) {
       state.snap = r.profile; state.goals = r.goals;
       // A share link (no edit token) opened in the owner's own browser still opens as the owner,
       // since this browser has their edit token; the page says so and offers the visitor view.
-      source = { kind: "sync", id: link.id, edit: link.edit ?? null, public: r.public, picksAt: r.picksAt ?? null, updatedAt: r.updatedAt ?? null, ownerViaShare: opts.ownerViaShare ?? !!(opts.id && !opts.edit && link.edit) };
+      source = { kind: "sync", id: link.id, edit: link.edit ?? null, public: r.public, picksAt: r.picksAt ?? null, updatedAt: r.updatedAt ?? null, hiscore: r.hiscore ?? null, ownerViaShare: opts.ownerViaShare ?? !!(opts.id && !opts.edit && link.edit) };
     } else if (local.has(name)) {
       state.snap = local.get(name);
       state.goals = local.goals(name);
@@ -125,7 +126,7 @@ export async function load(name, opts = {}) {
     } else {
       const r = await syncApi(`/v1/public/${encodeURIComponent(name)}`);
       state.snap = r.profile; state.goals = r.goals;
-      source = { kind: "sync", id: r.id, edit: links.byId(r.id)?.edit ?? null, public: true, picksAt: r.picksAt ?? null, updatedAt: r.updatedAt ?? null };
+      source = { kind: "sync", id: r.id, edit: links.byId(r.id)?.edit ?? null, public: true, picksAt: r.picksAt ?? null, updatedAt: r.updatedAt ?? null, hiscore: r.hiscore ?? null };
     }
     // Samples keep SAMPLE as their name (storeName, the sample drop-down and #sample= rely on it).
     if (name !== SAMPLE) name = state.snap.player?.name ?? name;
@@ -136,10 +137,12 @@ export async function load(name, opts = {}) {
     const key = storeName(name);
     state.prev = trackPrevious(key, state.raw, state.goals);
     state.marks = loadMarks(key, state.raw);
-    state.snap = applyManual(state.raw, state.marks);
+    loadLeagueChoices(key);
+    rebuildSnap();
     state.hidden = loadHidden(key);
     state.route = loadRoute(key);
     state.showcase = loadShowcase(key);
+    state.leagueBadges = loadLeagueBadges(key);
   } catch (e) {
     if (location.protocol === "file:") return showError("Open the site through a web server, not as a file: run .\\scripts\\Start-LocalServer.ps1, then open http://127.0.0.1:8787/.");
     // A name lookup that can't reach the upload service reads like "not found": pasting still works.
@@ -173,6 +176,14 @@ export async function load(name, opts = {}) {
       store.set(showcaseKey(storeName(name)), JSON.stringify(kept));
     }
   }
+  // Same for the league badges the owner chose.
+  if (source.kind === "sync" && source.edit && !state.leagueBadges.length) {
+    const kept = leagueBadgesToShare((await loadSharedView(source.id))?.leagueBadges);
+    if (kept.length) {
+      state.leagueBadges = kept;
+      store.set(leagueBadgeKey(storeName(name)), JSON.stringify(kept));
+    }
+  }
   // Visitors see the owner's pinned route (planned here from the owner's goals), never their own.
   if (source.kind === "sync" && !source.edit) state.route = state.sharedView?.route ?? null;
   state.name = name;
@@ -198,6 +209,7 @@ export async function load(name, opts = {}) {
   $("#intro").hidden = true;
   $("#app").hidden = false;
   renderAll();
+  loadMissingRank();
   if (opts.focus) applyFocus(opts.focus);
 }
 

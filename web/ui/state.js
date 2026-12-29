@@ -13,6 +13,7 @@ export const SAMPLE_ACCOUNTS = [
   { id: "uim", label: "Ultimate Ironman" },
   { id: "gim", label: "Group Ironman" },
   { id: "hcgim", label: "Hardcore Group Ironman" },
+  { id: "league", label: "League account" },
 ];
 export const sampleAccount = (id) => SAMPLE_ACCOUNTS.find((a) => a.id === id) ?? SAMPLE_ACCOUNTS[1];
 // "#sample=hcim" opens the sample as that account type, so testers can share a link to one.
@@ -57,6 +58,10 @@ export const state = {
   clogOpen: null, // the collection log page (or CA tier) open in the Account panel
   // Where the open profile came from: sample | local (pasted) | sync (uploaded)
   source: null,
-  showcase: {}, // what the player chose to show off: { item, boss, quest, skill } (each optional)
-  showcaseTab: "item", // the slot open in the showcase picker
+  showcase: {}, // what the player chose to show off: { item, boss, quest, skill, hiscore } (each optional)
+  showcaseTab: null, // the slot open in the showcase dialog, or null for the slot list
+  sampleLeague: store.get("tm.sampleLeague") || null, // the league rules the sample account plays under (null: its own league)
+  leagueRegions: null, // the league regions picked on this page for this profile (null: none picked yet, nothing restricted)
+  leagueXp: null, // the league XP multiplier picked on this page for this profile (null: the plugin's value)
+  leagueBadges: [], // league names whose trophy badge the player chose to show (none by default)
 };

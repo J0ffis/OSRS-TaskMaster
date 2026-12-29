@@ -120,6 +120,10 @@ public final class ExportGameIcons
 			ModelProvider models = modelProvider(store);
 
 			TreeSet<Integer> ids = collectionLogItemIds(itemsFile);
+			// League trophies (the League Hall's "<League> <tier> trophy" items): icons for the website's
+			// league badges, found by name so a new league comes with the next export.
+			Map<String, Map<String, Integer>> trophies = leagueTrophies(items);
+			trophies.values().forEach((tiers) -> ids.addAll(tiers.values()));
 			List<Integer> written = new ArrayList<>();
 			for (int id : ids)
 			{
@@ -147,6 +151,8 @@ public final class ExportGameIcons
 			Gson gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 			index.add("sprites", gson.toJsonTree(spriteIndex));
 			index.add("items", gson.toJsonTree(written));
+			// { "Demonic Pacts": { "bronze": 33357, ..., "dragon": 33345 }, ... }
+			index.add("leagueTrophies", gson.toJsonTree(trophies));
 			try (Writer w = Files.newBufferedWriter(new File(out, "index.json").toPath(), StandardCharsets.UTF_8))
 			{
 				// Item ids on one line: the list is long and only changes when the game adds items.
@@ -188,6 +194,42 @@ public final class ExportGameIcons
 			ModelDefinition model = loader.load(modelId, data);
 			return model;
 		};
+	}
+
+	private static final String[] TROPHY_TIERS = {"bronze", "iron", "steel", "mithril", "adamant", "rune", "dragon"};
+	private static final java.util.regex.Pattern TROPHY_NAME =
+		java.util.regex.Pattern.compile("^(.+) (" + String.join("|", TROPHY_TIERS) + ") trophy$");
+
+	/**
+	 * The league trophies in the cache: league name (as the plugin writes it, each word capitalised)
+	 * to tier to item id. Noted copies and placeholders don't count; the lowest id wins a repeat.
+	 */
+	private static Map<String, Map<String, Integer>> leagueTrophies(ItemManager items)
+	{
+		Map<String, Map<String, Integer>> out = new java.util.TreeMap<>();
+		for (net.runelite.cache.definitions.ItemDefinition d : items.getItems())
+		{
+			if (d == null || d.getName() == null || d.getNotedTemplate() != -1 || d.getPlaceholderTemplateId() != -1)
+			{
+				continue;
+			}
+			java.util.regex.Matcher m = TROPHY_NAME.matcher(d.getName().toLowerCase(java.util.Locale.ROOT));
+			if (!m.matches())
+			{
+				continue;
+			}
+			StringBuilder league = new StringBuilder();
+			for (String word : m.group(1).split(" "))
+			{
+				if (!word.isEmpty())
+				{
+					league.append(league.length() > 0 ? " " : "").append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+				}
+			}
+			out.computeIfAbsent(league.toString(), k -> new java.util.LinkedHashMap<>()).merge(m.group(2), d.getId(), Math::min);
+		}
+		System.out.println("League trophies found: " + out);
+		return out;
 	}
 
 	/** Every collection log item id in tests/fixtures/game-names.json. */

@@ -121,6 +121,14 @@ final class UploadFakes
 			uploadModes.add(on + "/" + hasKey);
 		}
 
+		final List<String> hiscores = Collections.synchronizedList(new ArrayList<>());
+
+		@Override
+		public void setHiscore(boolean joined, String line)
+		{
+			hiscores.add(joined + "/" + line);
+		}
+
 		String last()
 		{
 			synchronized (statuses)
@@ -263,14 +271,16 @@ final class UploadFakes
 	}
 
 	/** The plugin's settings: Automatic sync on, no wait between syncs, a private profile. */
-	static TaskMasterConfig config(boolean publicProfile, int[] minMinutes)
+	static TaskMasterConfig config(boolean publicProfile, int[] minMinutes, boolean[] autoSync, boolean[] hiscore)
 	{
 		return (TaskMasterConfig) Proxy.newProxyInstance(UploadFakes.class.getClassLoader(), new Class<?>[]{TaskMasterConfig.class}, (p, m, a) ->
 		{
 			switch (m.getName())
 			{
 				case "autoSync":
-					return true;
+					return autoSync[0];
+				case "hiscore":
+					return hiscore[0];
 				case "minMinutesBetweenSyncs":
 					return minMinutes[0];
 				case "publicProfile":
@@ -358,6 +368,13 @@ final class UploadFakes
 	/** Settings with Automatic upload as the test sets it. */
 	static final class Settings extends UploadSettings
 	{
+		final boolean[] hiscore;
+
+		Settings(boolean[] hiscore)
+		{
+			this.hiscore = hiscore;
+		}
+
 		volatile boolean auto = true;
 		/** Developer mode: the Sync button exists. */
 		volatile boolean manualSync = true;
@@ -401,6 +418,12 @@ final class UploadFakes
 		{
 			switchedOff = true;
 			auto = false;
+		}
+
+		@Override
+		void switchOffHiscore()
+		{
+			hiscore[0] = false;
 		}
 	}
 
@@ -550,8 +573,12 @@ final class UploadFakes
 		final List<Scheduled> scheduled = new ArrayList<>();
 		final GameState[] state = {GameState.LOGGED_IN};
 		final int[] minMinutes = {0};
+		final boolean[] autoSync = {true};
+		/** The Join the hiscores setting. */
+		final boolean[] hiscore = {false};
+		final TaskMasterConfig config;
 		final Server server = new Server();
-		final Settings settings = new Settings();
+		final Settings settings = new Settings(hiscore);
 		final Keys keys = new Keys(KEY);
 		final Reader reader = new Reader();
 		final Files files = new Files();
@@ -578,7 +605,8 @@ final class UploadFakes
 			inject(upload, "httpClient", server.client());
 			inject(upload, "gson", gson);
 			inject(upload, "executor", executor(scheduled));
-			inject(upload, "config", config(publicProfile, minMinutes));
+			config = config(publicProfile, minMinutes, autoSync, hiscore);
+			inject(upload, "config", config);
 			inject(upload, "settings", settings);
 			inject(upload, "keys", keys);
 			inject(upload, "api", api);
@@ -606,12 +634,41 @@ final class UploadFakes
 			};
 			inject(actions, "clientThread", clientThread);
 			inject(actions, "httpClient", server.client());
+			inject(actions, "config", config);
 			inject(actions, "settings", settings);
 			inject(actions, "keys", keys);
 			inject(actions, "api", api);
 			inject(actions, "upload", upload);
 			actions.bind(view);
 			reader.settle();
+		}
+
+		/** A setting changes, through the plugin's own handler, as RuneLite reports it. */
+		void configChanged(String key)
+		{
+			TaskMasterPlugin plugin = new TaskMasterPlugin();
+			inject(plugin, "clientThread", clientThread);
+			inject(plugin, "settings", settings);
+			inject(plugin, "upload", upload);
+			inject(plugin, "accountActions", actions);
+			inject(plugin, "supplies", new SupplyTracker()
+			{
+				@Override
+				boolean active()
+				{
+					return true;
+				}
+			});
+			net.runelite.client.events.ConfigChanged e = new net.runelite.client.events.ConfigChanged();
+			e.setGroup(TaskMasterConfig.GROUP);
+			e.setKey(key);
+			plugin.onConfigChanged(e);
+		}
+
+		void setHiscore(boolean on)
+		{
+			hiscore[0] = on;
+			configChanged("hiscore");
 		}
 	}
 }

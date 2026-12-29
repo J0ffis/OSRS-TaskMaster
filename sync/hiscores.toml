@@ -1,0 +1,19 @@
+# The hiscores page on its own address. It is only static files (no code runs, so there is no
+# "main"), kept apart from the upload service (wrangler.toml), which serves no pages.
+# `npm run deploy:hiscores` fills build/hiscores from web/ and deploys it.
+name = "osrs-taskmaster-hiscores"
+compatibility_date = "2026-11-01"
+
+# Cloudflare creates the DNS record and the certificate for it when this is deployed.
+routes = [{ pattern = "hiscores.taskmasterhq.app", custom_domain = true }]
+
+# Only that address: the page sends visitors of any other one there.
+workers_dev = false
+preview_urls = false
+
+[assets]
+directory = "./build/hiscores"
+
+# No logs, like the upload service.
+[observability]
+enabled = false

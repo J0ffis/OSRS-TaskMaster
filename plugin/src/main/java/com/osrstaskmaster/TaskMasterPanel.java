@@ -59,6 +59,8 @@ class TaskMasterPanel extends PluginPanel implements UploadView
 	private final JPanel uploadButtons = new JPanel(new GridLayout(0, 1, 0, 8));
 	private final JButton deleteButton = new JButton("Delete my uploaded data");
 	private final JButton resetButton = new JButton("Reset my links");
+	/** Your points and rank. Joining is a plugin setting, so this is only text. */
+	private final JLabel hiscoreNote = new JLabel();
 	private final IconSources icons = new IconSources();
 	private final PicksSection picksSection;
 
@@ -89,10 +91,13 @@ class TaskMasterPanel extends PluginPanel implements UploadView
 		share.addActionListener(e -> actions.copyShareLink());
 		uploadButtons.add(share);
 
-		for (JComponent c : new JComponent[]{site, copy, uploadButtons, status})
+		hiscoreNote.setForeground(Color.LIGHT_GRAY);
+		hiscoreNote.setVisible(false);
+
+		for (JComponent c : new JComponent[]{site, copy, uploadButtons, status, hiscoreNote})
 		{
 			c.setAlignmentX(LEFT_ALIGNMENT);
-			if (c != status)
+			if (c != status && c != hiscoreNote)
 			{
 				c.setMaximumSize(new Dimension(Integer.MAX_VALUE, c.getPreferredSize().height));
 			}
@@ -205,6 +210,18 @@ class TaskMasterPanel extends PluginPanel implements UploadView
 			{
 				picksSection.render();
 			}
+			revalidate();
+			repaint();
+		});
+	}
+
+	@Override
+	public void setHiscore(boolean joined, String line)
+	{
+		SwingUtilities.invokeLater(() ->
+		{
+			hiscoreNote.setText("<html><body style='width:145px'>Hiscores: " + esc(line == null ? HiscoreText.WAITING : line) + "</body></html>");
+			hiscoreNote.setVisible(joined);
 			revalidate();
 			repaint();
 		});

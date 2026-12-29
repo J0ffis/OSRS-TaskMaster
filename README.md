@@ -69,9 +69,8 @@ reads your client                          keeps your profile in this browser
    `%USERPROFILE%\.runelite\plugin-data\TaskMaster\<name>.json`.
 3. The website turns it into suggestions. It runs entirely in your browser; your profile and
    goals live in `localStorage`.
-4. With **Automatic upload** on (testing only for now: see [Testing it](#testing-it)), the
-   plugin also uploads the profile to the sync service
-   (`sync/`): the website then loads it from a link on any browser, goals are saved with it, and
+4. With **Automatic upload** on (optional, off by default), the plugin also uploads the
+   profile to the sync service (`sync/`): the website then loads it from a link on any browser, goals are saved with it, and
    the plugin's panel shows the website's latest picks. Profiles are private by default, with an
    optional public lookup by name. Details in [sync/README.md](sync/README.md).
 
@@ -85,6 +84,8 @@ full list of what the plugin reads is in [docs/data-sources.md](docs/data-source
   [README](plugin/README.md).
 - `web/` – the website, plain static files with no build step.
   - `recommender.js` – picks the suggestions: profile + goals in, ranked suggestions out.
+  - `points.js` – what each task is worth on the opt-in hiscores (`hiscores.html`, `hiscores.js`:
+    published on their own address, [hiscores.taskmasterhq.app](https://hiscores.taskmasterhq.app/)).
   - `knowledge-base.js` – hand-written game facts (quest requirements, diary rewards, effort
     estimates). Edit this to tune suggestions.
   - `app.js` – the page's entry point; the page itself lives in `ui/` (one module per part:
@@ -287,6 +288,7 @@ skill boost" page, all from the OSRS Wiki (the route planner and **Within reach*
 npm run quest-reqs                                  # only if the game has quests the file doesn't
 node scripts/update-quest-reqs.mjs --dry-run        # say whether it would ask; contacts nothing
 node scripts/update-quest-reqs.mjs --full           # ask anyway, e.g. after a quest's requirements changed
+node sync/scripts/build-quest-lengths.mjs           # then: the upload service's copy of the lengths
 ```
 
 It compares the quests in `tests/fixtures/game-names.json` with the file and sends three requests

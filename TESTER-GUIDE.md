@@ -67,10 +67,12 @@ there**; **Delete my uploaded data** in the RuneLite panel removes it again.
    right-hand sidebar (a small gold square with bars) and click **Open website**, which opens
    **https://tasks.taskmasterhq.app/**. There's nothing to set up in RuneLite's settings, and the
    browser doesn't open until you click it.
-4. Just play. Your progress uploads by itself, as it changes (milestones such as levels and quests within about 10 minutes, kill counts and similar within about 30) and once more
+4. Just play. Your progress uploads by itself as it changes: levels, quests and other milestones
+   within about 10 minutes, kill counts, Slayer progress and bank counts within about 30, and once more
    when you log out or hop worlds, and the website picks it up when you switch back to it.
    **Your next grinds** in the panel fills in once you've opened the website; click **Sync** there
-   to update it.
+   to update it straight away (at most every 30 seconds). If the service is busy, a chat line says
+   your upload is queued, and another says when it has gone through.
 
 **What it looks like:** the panel's note says *Automatic upload is on*, and it has a **Copy share
 link** button, plus **Your next grinds** (your suggestions, a tier at a time; **Sync** there
@@ -128,6 +130,41 @@ your progress on the real service, or to try a change safely.
 Your test uploads are kept between runs on your PC (in the `sync\.wrangler` folder). To start
 again with none, delete that folder, or start with `Local-TaskMaster Testing.bat -Reset`.
 
+## Leagues
+
+- **Playing a league?** Log in to a league world with the same RuneLite. A league gets its own profile
+  and its own link, so it never replaces your main one, and it's never listed publicly. If your
+  RuneLite doesn't know a new league yet, the panel says so and nothing is uploaded for it.
+- Set **League XP multiplier** in the plugin's settings to your league's multiplier (the game
+  doesn't tell the plugin), so the website's training times match.
+- **Trophies from past leagues:** on your main account, open the League Trophies screen in the League
+  Hall in your house once. The website then lets you pick which league badges show next to your
+  name, under **★ Showcase**; none show until you do.
+- **What's uploaded:** on a league account, the league's name, your league points and the multiplier
+  you set; on your main account, your highest trophy tier in each league.
+
+## Hiscores
+
+1. In the plugin's settings, under **Automatic upload**, switch on **Join the hiscores**. You can do it
+   before or after logging in. Once you're in the game and it has uploaded, the **OSRS TaskMaster**
+   panel says *Hiscores: You're in*.
+2. Open the website once, so your suggestions carry points (each card and panel row says how many).
+3. Finish a suggestion or goal, then click **Sync** (or wait: points are counted when your progress
+   uploads, about 10 minutes for most things, 30 for kill counts, or when you log out). Your points, tasks and rank show in the
+   panel, and your name is on **Hiscores** at the top of the website
+   ([hiscores.taskmasterhq.app](https://hiscores.taskmasterhq.app/); in local testing, a page on your PC).
+4. Open the **All-time** tab: your name is there from the first upload, with points for the quests,
+   diaries, combat achievements and collection log ranks you'd done before you joined. What you finish
+   with TaskMaster is added to it, so it's never lower than **Points**.
+5. On the website, open **★ Showcase** under your name, choose **Hiscores**, and pick All-time, Points
+   or Tasks done. A badge with your rank shows beside your other favourites, and visitors see it too:
+   clicking it takes them to your row on the hiscores. For you, clicking it changes the badge.
+   Points and Tasks done are there once you've finished something with TaskMaster.
+6. Switch it off again: your name comes off all three tabs, and the badge goes with it.
+
+To see the local page with players on it, run `npm run sample-hiscores` in the `sync` folder: it adds
+60 made-up ones on your PC only. `npm run sample-hiscores:clear` removes them. *Sample 03*, *06* and *09* have a hiscores badge.
+
 ## Getting a newer version
 
 When you're told there's a new version, download the ZIP again and extract it over the old
@@ -153,7 +190,7 @@ download, so they update when you download again.
   to add "Obtain <item>" to your goals (it ticks itself off once the log shows it). The button
   turns to **✓ Goal**; press it again to remove the goal. Your collection log rank shows at the top.
 - **★ Showcase** under your name lets you show off a favourite item or pet, boss, quest and
-  skill. Each is optional: only the ones you pick appear. You can also click **☆** next to
+  skill, and your hiscores rank. Each is optional: only the ones you pick appear. You can also click **☆** next to
   anything in the **Skills**, **Quests**, **Collection log** and **Pets** tabs (click **★** again
   to remove it). A boss shows its kill count once the plugin has one: open that boss's
   collection log page in game, or get a kill. Pages with several bosses, such as **Dagannoth
@@ -176,9 +213,9 @@ download, so they update when you download again.
 - **Clear all** next to **Goals** removes every goal at once (it asks first, and it can't be
   undone).
 - **Load sample data** on the start page shows a made-up account. Use **View the sample as** to
-  switch between six of them: a main, Ironman, Hardcore, Ultimate, Group and Hardcore Group
-  Ironman, each with its own levels and progress. A link like `.../#sample=hcim` opens a
-  particular one.
+  switch between seven of them: a main, Ironman, Hardcore, Ultimate, Group and Hardcore Group
+  Ironman, and a league account, each with its own levels and progress. A link like
+  `.../#sample=hcim` opens a particular one.
 
 ## About the Jagex login
 

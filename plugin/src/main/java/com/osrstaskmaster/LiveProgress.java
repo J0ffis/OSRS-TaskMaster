@@ -626,6 +626,7 @@ final class LiveProgress
 		c.icon = p.icon;
 		c.goal = p.goal;
 		c.est = p.est;
+		c.pts = p.pts;
 		return c;
 	}
 

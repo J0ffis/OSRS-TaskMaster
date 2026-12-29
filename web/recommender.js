@@ -25,6 +25,7 @@ import {
   QUEST_PREREQS, DIARY_REQS, IRON_PRIORITIES, GROUP_CONTENT_BOOST, TEAM_PAGES, XP_RATES,
   SKILL_UNLOCK_QUESTS, KC_PAGE_NAMES, KC_CA_NAMES, IRON_ITEMS, IRON_SUPPLIES, SUPPLY_ITEMS,
 } from "./knowledge-base.js";
+import { isMilestone, taskPoints } from "./points.js";
 
 // Item names are matched without caring about capitalisation.
 const ITEM_EFFORT_LC = Object.fromEntries(Object.entries(ITEM_EFFORT).map(([k, v]) => [k.toLowerCase(), v]));
@@ -46,6 +47,92 @@ export function setQuestReqs(data) {
   QUEST_REQS = data?.quests ?? {};
   BOOSTS = data?.boosts ?? {};
 }
+
+// ---- League regions ---------------------------------------------------------------------
+// Some leagues only open the regions you pick, which puts quests, bosses and log pages out of reach.
+// web/data/league-regions.json has each one's regions and each league's rules.
+let REGION_DATA = { regions: [], leagues: {}, quests: {}, content: {} };
+/** Load web/data/league-regions.json once at startup. */
+export function setLeagueRegions(data) {
+  REGION_DATA = { regions: data?.regions ?? [], leagues: data?.leagues ?? {}, quests: data?.quests ?? {}, content: data?.content ?? {} };
+}
+/** The regions a league has: that league's own list when the rules give one, else every region the page knows. */
+export function leagueRegionList(snap = null) {
+  return (snap ? leagueRules(snap).regions : null) ?? REGION_DATA.regions;
+}
+
+/** A league's region rules: { regions (null: all), always: [regions open from the start], limit: how many you pick (null: unknown), note }. */
+export function leagueRules(snap) {
+  const name = snap?.player?.league?.name;
+  const r = REGION_DATA.leagues[name] ?? REGION_DATA.leagues.default ?? {};
+  return { regions: r.regions ?? null, always: r.always ?? [], limit: r.limit ?? null, note: r.note ?? "" };
+}
+
+/** The leagues the page has region rules for (not the catch-all). */
+export const leagueRuleNames = () => Object.keys(REGION_DATA.leagues).filter((n) => n !== "default");
+
+/**
+ * A league profile played under another league's rules (a copy): for the sample account, so it can be tried
+ * under any league's rules or none ("Custom league": every region, no always-open ones, no limit).
+ */
+export function withLeagueRules(snap, name) {
+  const l = snap?.player?.league;
+  if (!l || typeof l !== "object" || !name) return snap;
+  return { ...snap, player: { ...snap.player, league: { ...l, name } } };
+}
+
+/**
+ * The profile with the regions picked on the page (a copy, like withLeagueMultiplier). `null` or a
+ * non-league profile: unchanged, and nothing is restricted.
+ */
+export function withLeagueRegions(snap, regions) {
+  const l = snap?.player?.league;
+  if (!l || typeof l !== "object" || !Array.isArray(regions)) return snap;
+  return { ...snap, player: { ...snap.player, league: { ...l, regions: regions.filter((r) => leagueRegionList(snap).includes(r)) } } };
+}
+
+/**
+ * The regions a league account can use: { open: Set (picked plus always-open), picked: [...] }, or
+ * null when nothing is restricted: not a league, or a league whose rules aren't known and no regions
+ * picked yet (nobody is told something is out of reach before they say what their league lets them use).
+ * A league whose rules name always-open regions is restricted to them from the start.
+ */
+export function leagueRegions(snap) {
+  const l = snap?.player?.league;
+  if (!l) return null;
+  const always = leagueRules(snap).always;
+  if (!Array.isArray(l.regions) && !always.length) return null;
+  const picked = l.regions ?? [];
+  return { open: new Set([...always, ...picked]), picked };
+}
+
+/**
+ * What a quest ({ quest }) or a boss / log page ({ page } or { monster }) needs from the regions, or null
+ * when the index doesn't say: { need: [every one of these], auto: [any one finishes a quest for you], any: [any one of these] }.
+ */
+export function regionsNeeded({ quest, page, monster } = {}) {
+  const e = quest ? REGION_DATA.quests[quest] : REGION_DATA.content[page ?? monster];
+  if (!e) return null;
+  if (Array.isArray(e)) return e.length ? { need: e } : null; // plain list: all of them
+  return e.need?.length || e.auto?.length || e.any?.length ? e : null;
+}
+
+/**
+ * What keeps this account out, or null when it can do it (or the index doesn't say, or nothing is picked):
+ * { missing: the regions it still needs, either: true when ANY one of them is enough }.
+ */
+export function regionLock(snap, what) {
+  const r = leagueRegions(snap);
+  const e = r && regionsNeeded(what);
+  if (!e) return null;
+  const has = (x) => r.open.has(x);
+  if (e.any?.length) return e.any.some(has) ? null : { missing: e.any, either: e.any.length > 1 };
+  if (e.auto?.some(has) || (e.need?.length && e.need.every(has))) return null;
+  return e.need?.length ? { missing: e.need.filter((x) => !has(x)), either: false } : { missing: e.auto, either: e.auto.length > 1 };
+}
+
+/** The regions this account still needs for it, [] when it can do it. */
+export const regionBlock = (snap, what) => regionLock(snap, what)?.missing ?? [];
 
 /**
  * A temporary boost the planner may point the player at for `skill`: { item, amount } (OSRS Wiki,
@@ -227,9 +314,11 @@ export const xpForLevel = (lvl) => XP[Math.max(1, Math.min(99, lvl))];
  * { low, high, methods } in hours (low = at the top of each band's range), or null when the skill
  * has no rates or `xp` is below its first band.
  */
-export function levelHours(skill, xp, targetXp) {
+export function levelHours(skill, xp, targetXp, multiplier = 1) {
   const bands = XP_RATES[skill];
   if (!bands || !(targetXp > xp) || xp < xpForLevel(bands[0][0])) return null;
+  // A league's XP multiplier (see leagueInfo) makes every XP drop that many times bigger.
+  const mult = multiplier > 1 ? multiplier : 1;
   let low = 0, high = 0;
   const methods = [];
   bands.forEach(([from, slow, fast, method], i) => {
@@ -237,8 +326,8 @@ export function levelHours(skill, xp, targetXp) {
     const end = i + 1 < bands.length ? xpForLevel(bands[i + 1][0]) : Infinity;
     const gained = Math.min(targetXp, end) - Math.max(xp, start);
     if (gained <= 0) return;
-    low += gained / fast;
-    high += gained / slow;
+    low += gained / fast / mult;
+    high += gained / slow / mult;
     if (!methods.includes(method)) methods.push(method);
   });
   return { low, high, methods };
@@ -253,13 +342,15 @@ export function hoursRangeText({ low, high }) {
 }
 
 /** What a level card adds from levelHours: { hours, detail, why }, or null. */
-function levelTime(skill, xp, targetXp) {
-  const t = levelHours(skill, xp, targetXp);
+function levelTime(skill, xp, targetXp, snap) {
+  const mult = leagueInfo(snap)?.xpMultiplier ?? 1;
+  const t = levelHours(skill, xp, targetXp, mult);
   if (!t) return null;
   return {
     hours: t,
     detail: ` ${cap(hoursRangeText(t))}.`,
-    why: `Time based on ${t.methods.join(", then ")}, at the OSRS Wiki training guide's rates`,
+    why: `Time based on ${t.methods.join(", then ")}, at the OSRS Wiki training guide's rates`
+      + (mult > 1 ? `, divided by your league's ${mult}x XP multiplier` : ""),
   };
 }
 
@@ -351,7 +442,7 @@ function levelCandidates(snap, a) {
       if (!target) continue;
       const prev = [...XP_MILESTONES].reverse().find((m) => m <= xp) ?? xpForLevel(99);
       const allMaxed = levels.every((l) => l >= 99);
-      const time = levelTime(skill, xp, target);
+      const time = levelTime(skill, xp, target, snap);
       out.push({
         id: `xp:${skill}:${target}`,
         category: "levels",
@@ -384,7 +475,7 @@ function levelCandidates(snap, a) {
     if (cur < avg - 10) why.push(`${cap(skill)} is well below your average level (${Math.round(avg)})`);
     if (target === 99) why.push("A skillcape is waiting at the end of this one");
     const base = 30 + (blocks.length ? 25 : 0) + Math.max(0, avg - cur) * 0.8 + (target === 99 && progress > 0.6 ? 20 : 0);
-    const time = levelTime(skill, xp, xpForLevel(target));
+    const time = levelTime(skill, xp, xpForLevel(target), snap);
     // The time sets the tier when the skill has rates (1M Prayer XP is quicker than 1M Agility XP);
     // otherwise the XP gap does.
     const effort = time ? hoursToEffort((time.hours.low + time.hours.high) / 2) : xpGapEffort(xpGap);
@@ -1300,13 +1391,75 @@ export function showcasePicks(snap, saved) {
   return out;
 }
 
+/** The hiscores lists a showcase badge can show (HISCORE_LISTS in sync/src/index.js), best known first. */
+export const HISCORE_BADGES = ["alltime", "pts", "tasks"];
+const HISCORE_BADGE = {
+  alltime: { name: "All-time", figure: (r) => `${r.pts.toLocaleString()} pts` },
+  pts: { name: "Points", figure: (r) => `${r.pts.toLocaleString()} pts` },
+  tasks: { name: "Tasks done", chip: "Tasks", figure: (r) => `${r.tasks.toLocaleString()} done` },
+};
+
+/**
+ * The hiscores badges a player could show, from the `ranks` the upload service worked out:
+ * [{ key, name, text, detail, sprite }]. Only lists they are on. Nothing here comes from the
+ * profile or this browser, so a rank can't be typed in.
+ */
+export function hiscoreBadges(ranks) {
+  const whole = (n) => Number.isInteger(n) && n > 0;
+  return HISCORE_BADGES.filter((k) => whole(ranks?.[k]?.rank) && whole(ranks[k].pts) && whole(ranks[k].tasks)).map((k) => {
+    const { name, chip = name, figure } = HISCORE_BADGE[k];
+    const detail = `#${ranks[k].rank.toLocaleString()} · ${figure(ranks[k])}`;
+    return { key: k, name, text: `${chip} ${detail}`, detail, sprite: "skill-total" };
+  });
+}
+
+/** The hiscores page on the tab a badge shows, opened at a player's row (web/hiscores.js reads both). */
+export const hiscoreRankUrl = (base, key, name) => `${base}?${new URLSearchParams({ by: key, player: name })}`;
+
+// ---- League trophy badges ------------------------------------------------------------------
+
+/** The trophy tiers a league gives, lowest first (the same names the game's trophies use). */
+export const LEAGUE_TIERS = ["bronze", "iron", "steel", "mithril", "adamant", "rune", "dragon"];
+
+/**
+ * The league trophies this profile has, as { league, tier, tierIndex } rows (the highest tier per
+ * league, in the order the plugin sent them). The plugin reads them from the game's League
+ * Trophies screen, which only shows the trophies the account owns, so none can be claimed by hand.
+ * Anything that isn't a league name and a known tier is dropped.
+ */
+export function leagueTrophies(snap) {
+  const rows = Array.isArray(snap?.leagueTrophies) ? snap.leagueTrophies : [];
+  const best = new Map();
+  for (const r of rows) {
+    const tierIndex = LEAGUE_TIERS.indexOf(r?.tier);
+    const league = typeof r?.league === "string" ? r.league.trim().slice(0, 40) : "";
+    if (league && tierIndex >= 0) best.set(league, Math.max(best.get(league) ?? -1, tierIndex));
+  }
+  return [...best].map(([league, tierIndex]) => ({ league, tier: LEAGUE_TIERS[tierIndex], tierIndex }));
+}
+
+/**
+ * The league badges the player chose to show, resolved against this profile: only leagues it has a
+ * trophy for. Nothing is shown unless chosen (unlike the combat and collection log tier badges).
+ */
+export function leagueBadgePicks(snap, chosen) {
+  const want = new Set(leagueBadgesToShare(chosen));
+  return leagueTrophies(snap).filter((t) => want.has(t.league));
+}
+
+/** The chosen league names as they are saved and shared: plain, unique, at most 20. */
+export function leagueBadgesToShare(chosen) {
+  if (!Array.isArray(chosen)) return [];
+  return [...new Set(chosen.filter((n) => typeof n === "string" && n.trim()).map((n) => n.trim().slice(0, 40)))].slice(0, 20);
+}
+
 /** The longest showcase name that is shared (sync/src/index.js cleans to the same length). */
 export const SHOWCASE_NAME_MAX = 80;
 
 /**
  * The saved showcase as it is shared with visitors of a share link or public profile: only the
  * four known slots, only plain names (a visitor's page looks them up in the same profile with
- * showcasePicks), empty slots left out.
+ * showcasePicks), empty slots left out. Plus which hiscores list the badge shows, never the figures.
  */
 export function showcaseToShare(saved) {
   const out = {};
@@ -1315,6 +1468,7 @@ export function showcaseToShare(saved) {
     const v = saved[kind];
     if (typeof v === "string" && v.trim()) out[kind] = v.trim().slice(0, SHOWCASE_NAME_MAX);
   }
+  if (HISCORE_BADGES.includes(saved.hiscore)) out.hiscore = saved.hiscore;
   return out;
 }
 
@@ -1569,6 +1723,46 @@ function goalEffort(g, snap, a, byId, byItem) {
   }
 }
 
+/** What a generated suggestion is worth (points.js). */
+function candidatePoints(c, snap) {
+  const m = c.meta ?? {};
+  return taskPoints(c.id, {
+    effort: c.effort, caTier: m.tier, questLength: m.quest ? questLength(m.quest) : null,
+    slots: snap.collectionLog?.pages?.[m.page]?.items?.length,
+  });
+}
+
+/**
+ * What a goal is worth: the same as the suggestion for the same thing. Goals only you can tick off,
+ * supply goals and levels or XP totals that aren't a milestone (nor suggested) are worth nothing.
+ * `byId` holds the generated suggestions, each with its points.
+ */
+function goalPoints(g, snap, effort, byId) {
+  const worth = (id, about) => byId.get(id)?.pts ?? taskPoints(id, about);
+  switch (g.type) {
+    case "skill": return isMilestone(g.level) ? worth(`lvl:${g.skill}:${g.level}`) : byId.get(`lvl:${g.skill}:${g.level}`)?.pts ?? 0;
+    case "xp": return worth(`xp:${g.skill}:${g.xp}`);
+    case "quest": return worth(`quest:${g.quest}`, { questLength: questLength(g.quest) });
+    case "diary": return worth(`diary:${g.region}:${g.tier}`);
+    case "ca": return worth(`catier:${g.tier}`);
+    case "catask": return worth(`ca:${g.task}`, { caTier: g.tier });
+    case "cabundle": return worth(`cabundle:${g.monster}|${g.tier}`);
+    case "clog": return worth(`clogpage:${g.page}`, { slots: snap.collectionLog?.pages?.[g.page]?.items?.length });
+    case "family": return worth(`clogfam:${g.page}:${g.family}`, { effort });
+    case "pet":
+    case "item": {
+      const it = itemIndex(snap).get(String(g.pet ?? g.item).toLowerCase());
+      if (!it) return 0;
+      return petInfo(snap).ids.has(it.id) ? worth(`pet:${it.id}`) : worth(`clog:${it.id}`, { effort });
+    }
+    default: return 0;
+  }
+}
+
+/** Points for a route step: quests and diary tiers. Levels on the way pay when they're suggested. */
+export const stepPoints = (key) => (/^quest:/.test(key) ? taskPoints(key, { questLength: questLength(key.slice(6)) })
+  : /^diary:/.test(key) ? taskPoints(key) : 0);
+
 function goalCandidates(snap, goals, others = []) {
   const out = [];
   const items = itemIndex(snap);
@@ -1602,6 +1796,7 @@ function goalCandidates(snap, goals, others = []) {
       id: `goal:${g.id}`, category: "goals", title: `Goal: ${goalTitle(g)}`,
       detail, why,
       progress: p.progress, effort, base: 45 + p.progress * 30,
+      pts: goalPoints(g, snap, effort, byId),
       meta: { goalId: g.id }, goal: g,
       // Goals are never hidden by the Wilderness toggle, but still carry the warning.
       wilderness: WILDERNESS_PAGES.has(g.page ?? items.get(String(g.item ?? "").toLowerCase())?.page)
@@ -1670,10 +1865,11 @@ export function caTierPlan(snap, tier, { maxTier = tier } = {}) {
     for (const t of tasks) byTier[t.tier] = (byTier[t.tier] ?? 0) + 1;
     const general = isGeneralCa(monster);
     const lock = general ? null : lockOf({ meta: { monster } }, a);
+    const rb = general ? null : regionLock(snap, { monster });
     bosses.push({
       monster, general, tasks, points, byTier, effort: caBossEffort(tasks),
       efficiency: points / (work + CA_BOSS_COST),
-      locked: lock ? { needs: lock.needs, goals: lock.goals } : null,
+      locked: lock ? { needs: lock.needs, goals: lock.goals } : rb ? { needs: [`the ${rb.missing.join(rb.either ? " or " : ", ")} region`], goals: [], region: true } : null,
       wilderness: WILDERNESS_MONSTERS.has(monster),
     });
   }
@@ -2039,6 +2235,11 @@ export function lockedContent(snap, opts = {}) {
   return evaluate(snap, [], opts).locked;
 }
 
+/** What a league account's unlocked regions leave out of the suggestions: [{ content, regions }] (the regions it still needs). */
+export function regionHiddenContent(snap, opts = {}) {
+  return evaluate(snap, [], opts).byRegion;
+}
+
 export function candidates(snap, goals = [], opts = {}) {
   return evaluate(snap, goals, opts).list;
 }
@@ -2063,7 +2264,7 @@ const generateAll = memoBySnap((snap) => {
  */
 const classifyAll = memoBySnap((snap) => {
   const a = analyse(snap);
-  return generateAll(snap).map((c) => ({ tag: contentTag(c, snap), lock: lockOf(c, a) }));
+  return generateAll(snap).map((c) => ({ tag: contentTag(c, snap), lock: lockOf(c, a), region: regionLock(snap, { quest: c.meta?.quest, page: c.meta?.page, monster: c.meta?.monster }) }));
 });
 
 function evaluate(snap, goals, opts) {
@@ -2075,11 +2276,17 @@ function evaluate(snap, goals, opts) {
   const effortBias = { Quick: 0, Medium: 0, Long: 0, [CHALLENGE]: 0 };
 
   const locks = new Map();
+  const regionHidden = new Map(); // content -> the regions it needs that aren't unlocked
   // Copies, because scoring below adds goal reasons to `why`.
-  const generated = generateAll(snap).map((c) => ({ ...c, why: [...c.why] }));
+  const generated = generateAll(snap).map((c) => ({ ...c, why: [...c.why], pts: candidatePoints(c, snap) }));
   const classes = classifyAll(snap);
   let list = generated.filter((c, i) => {
-    const { tag, lock } = classes[i];
+    const { tag, lock, region } = classes[i];
+    if (region) {
+      // Out of reach for a league account's regions: left out, and counted so the page can say so.
+      regionHidden.set(c.meta?.quest ?? c.meta?.page ?? c.meta?.monster, region);
+      return false;
+    }
     if (tag && !content[tag]) return false;
     // Flag Wilderness content so the card can warn about PvP risk.
     if (tag === "wilderness") c.wilderness = true;
@@ -2111,7 +2318,8 @@ function evaluate(snap, goals, opts) {
   if (enabled) list = list.filter((c) => enabled.has(c.category));
   if (style) list = list.filter((c) => c.effort === STYLE_EFFORT[style]);
   const locked = [...locks.values()].sort((x, y) => x.content.localeCompare(y.content));
-  return { list: list.sort((x, y) => y.score - x.score), locked };
+  const byRegion = [...regionHidden].map(([content, r]) => ({ content, regions: r.missing, either: r.either })).sort((x, y) => x.content.localeCompare(y.content));
+  return { list: list.sort((x, y) => y.score - x.score), locked, byRegion };
 }
 
 // ---- Sections missing from a profile -------------------------------------------------------
@@ -2184,6 +2392,33 @@ export function profileIssues(snap, now = Date.now()) {
   }
   if (snap.syncedAt > now + 864e5) out.push({ key: "syncedAt", text: "A sync time in the future (check this PC's clock)" });
   return out;
+}
+
+/**
+ * The league this profile was taken in, from the plugin ({ name, xpMultiplier }), or null for a
+ * normal account. xpMultiplier is what the player set in the plugin (a whole number 1 to 100; 1
+ * means none or not set): TaskMaster can't read it from the game, and it changes with relics.
+ */
+export function leagueInfo(snap) {
+  const l = snap?.player?.league;
+  if (!l || typeof l !== "object") return null;
+  const m = Math.floor(Number(l.xpMultiplier));
+  const pts = Math.floor(Number(l.points));
+  return { name: typeof l.name === "string" ? l.name : "League", xpMultiplier: m >= 1 && m <= 100 ? m : 1, points: pts > 0 ? pts : 0 };
+}
+
+/** The XP multipliers the page offers for a league account (the plugin's own value is added if it isn't one of them). */
+export const LEAGUE_XP_CHOICES = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 30, 50];
+
+/**
+ * The profile with a league XP multiplier picked on the page instead of the plugin's (a copy, so
+ * the per-profile caches start over); the same profile when it is no league account or nothing was picked.
+ */
+export function withLeagueMultiplier(snap, multiplier) {
+  const l = snap?.player?.league;
+  const m = Math.floor(Number(multiplier));
+  if (!l || typeof l !== "object" || !(m >= 1 && m <= 100)) return snap;
+  return { ...snap, player: { ...snap.player, league: { ...l, xpMultiplier: m } } };
 }
 
 /**
@@ -2433,15 +2668,17 @@ export function questRewards(q) {
 
 /** "Gives 18,650 Defence XP and 18,650 Strength XP. Lamps: 2 × 500 XP (any skill above 30)." */
 const exactXp = (n) => Math.round(n).toLocaleString("en-US");
-export function questRewardText(q) {
+// `mult` is a league's XP multiplier: quest XP is multiplied there too, so the amounts shown are what the player gets.
+export function questRewardText(q, mult = 1) {
   const r = questRewards(q);
   if (!r) return "";
-  const fixed = Object.entries(r.xp).map(([k, v]) => `${exactXp(v)} ${cap(k)} XP`);
-  const lamps = r.lamps.map((l) => `${l.times > 1 ? `${l.times} × ` : ""}${exactXp(l.xp)} XP${l.minLevel ? ` (any skill above ${l.minLevel})` : " (any skill)"}`);
+  const fixed = Object.entries(r.xp).map(([k, v]) => `${exactXp(v * mult)} ${cap(k)} XP`);
+  const lamps = r.lamps.map((l) => `${l.times > 1 ? `${l.times} × ` : ""}${exactXp(l.xp * mult)} XP${l.minLevel ? ` (any skill above ${l.minLevel})` : " (any skill)"}`);
   const parts = [];
   if (fixed.length) parts.push(`Gives ${fixed.length > 1 ? `${fixed.slice(0, -1).join(", ")} and ${fixed[fixed.length - 1]}` : fixed[0]}.`);
   if (lamps.length) parts.push(`Lamps (you choose the skill): ${lamps.join(" and ")}.`);
   if (r.varies) parts.push(`${r.varies.replace(/^./, (c) => c.toUpperCase())}.`);
+  if (mult > 1 && (fixed.length || lamps.length)) parts.push(`(${mult}x league XP multiplier included.)`);
   return parts.join(" ");
 }
 
@@ -2451,7 +2688,7 @@ export function questRewardText(q) {
  * (bosses and areas CONTENT_REQS gates behind it), unlocksSkills }. All from the OSRS Wiki snapshot
  * (web/data/quest-reqs.json) and the hand tables; null when there is nothing to show.
  */
-export function questDetails(name) {
+export function questDetails(name, snapForRewards = null) {
   const w = QUEST_REQS[name];
   const opensQuests = Object.entries(QUEST_REQS).filter(([n, r]) => n !== name && r.quests?.includes(name)).map(([n]) => n).sort();
   // CONTENT_REQS.match is a pattern like /^(Duke Sucellus|The Leviathan)$/: plain names only.
@@ -2461,14 +2698,14 @@ export function questDetails(name) {
   });
   const unlocksSkills = Object.entries(SKILL_UNLOCK_QUESTS).filter(([, q]) => q === name).map(([k]) => cap(k));
   const out = {
-    points: w?.points ?? null, length: w?.length ?? null, rewards: questRewardText(name),
+    points: w?.points ?? null, length: w?.length ?? null, rewards: questRewardText(name, leagueInfo(snapForRewards)?.xpMultiplier ?? 1),
     opensQuests, opensContent, unlocksSkills,
   };
   return out.points || out.length || out.rewards || opensQuests.length || opensContent.length || unlocksSkills.length ? out : null;
 }
 
 /**
- * planRoute(snap, goals) -> { steps, done, skipped, unknown, unchecked, unordered, total }
+ * planRoute(snap, goals, { order }) -> { steps, done, skipped, unknown, unchecked, unordered, total }
  *   steps:   [{ key, kind: "skill"|"quest"|"qp"|"combat"|"goal"|"iron", title, forGoals: [title],
  *              shared, completes: [title], neededBy: [name], hours: {low, high}|null, note, iron,
  *              items? }] in order
@@ -2478,6 +2715,10 @@ export function questDetails(name) {
  *            `iron:diary:<region>:<tier>`, just before the quest or diary tier)
  *            list the quest items to make or gather yourself (`items`, from ironSupplies); `iron`
  *            is true on them and on training steps that are only there for those items.
+ *            `needs` lists the keys of the steps it can't go before; `late` (custom orders only) names
+ *            quests whose XP this training no longer counts because they were moved after it.
+ *   custom:  true when `opts.order` (step keys, from drag and drop) changed the suggested order
+ *   suggestedOrder: the step keys in the order the planner would choose on its own
  *   done:    titles of goals already complete
  *   skipped: titles of goals the planner can't plan (custom goals)
  *   unknown: quests whose requirements aren't in our tables (check the wiki)
@@ -2486,7 +2727,8 @@ export function questDetails(name) {
  *            requirement tables); empty normally
  *   total:   { low, high, timed, untimed } summed over the steps
  */
-export function planRoute(snap, goals = []) {
+export function planRoute(snap, goals = [], opts = {}) {
+  const leagueMult = leagueInfo(snap)?.xpMultiplier ?? 1;
   const a = analyse(snap);
   const iron = accountKind(snap).iron;
   const nodes = new Map();
@@ -2719,7 +2961,8 @@ export function planRoute(snap, goals = []) {
       const earlier = i ? before(list[i - 1].key) : new Set();
       const gives = [...before(n.key)].filter((k) => !earlier.has(k)).map((k) => nodes.get(k))
         .filter((x) => x?.kind === "quest" && x.quest && questRewards(x.quest)?.xp[n.skill] > 0);
-      const bonus = gives.reduce((t, x) => t + questRewards(x.quest).xp[n.skill], 0);
+      // A league multiplies quest XP like any other, so a quest covers that much more of the training.
+      const bonus = gives.reduce((t, x) => t + questRewards(x.quest).xp[n.skill], 0) * leagueMult;
       const base = i ? list[i - 1].targetXp : xpOf(n.skill);
       const from = Math.min(n.targetXp, base + bonus);
       if (bonus) {
@@ -2728,7 +2971,7 @@ export function planRoute(snap, goals = []) {
           ? `Covered by the XP from ${names} earlier on this route.`
           : `${exactXp(bonus)} XP of this comes from ${names} earlier on this route.`;
       }
-      n.hours = levelHours(n.skill, from, n.targetXp);
+      n.hours = levelHours(n.skill, from, n.targetXp, leagueMult);
       n.cost = n.hours ? (n.hours.low + n.hours.high) / 2 : PLAN_ORDER_COST.levelUnknown * Math.max(1, levelOf(n.targetXp) - levelOf(from));
     });
   }
@@ -2746,39 +2989,118 @@ export function planRoute(snap, goals = []) {
   const goalSets = goalRoots.map((g) => ({ ...g, keys: closure(g.key, new Set(), g.goal.type === "ca" ? bossKeys : null) }));
   for (const n of nodes.values()) n.forGoals = goalSets.filter((g) => g.keys.has(n.key)).map((g) => g.title);
 
+  // League regions: a step in a region that isn't unlocked can't be done, so the goals that need it
+  // can't be finished. They stay on the route (so the plan shows everything) but are named in `blocked`.
+  const blockedAt = new Map(); // step key -> { missing, either }
+  for (const n of nodes.values()) {
+    const rb = n.quest ? regionLock(snap, { quest: n.quest }) : null;
+    if (rb) blockedAt.set(n.key, rb);
+  }
+  for (const g of goalRoots) {
+    const rb = regionLock(snap, { page: g.goal.page, monster: g.goal.monster });
+    if (rb) blockedAt.set(g.key, rb);
+  }
+  const blocked = goalSets.map((g) => {
+    const hits = [...g.keys].map((k) => blockedAt.get(k)).filter(Boolean);
+    return { title: g.title, regions: [...new Set(hits.flatMap((h) => h.missing))], either: hits.length === 1 && hits[0].either };
+  }).filter((b) => b.regions.length);
+
   // Order: of the steps that are ready, take the one on the way to the goal that's closest to
   // done (so goals finish early, one by one), preferring steps shared by more goals.
-  const left = new Set([...nodes.keys()].filter((k) => nodes.get(k).forGoals.length));
-  const steps = [];
-  let unordered = [];
-  const remaining = (g) => [...g.keys].reduce((s, k) => s + (left.has(k) ? nodes.get(k).cost : 0), 0);
-  while (left.size) {
-    const ready = [...left].map((k) => nodes.get(k)).filter((n) => [...n.deps, ...(n.after ?? [])].every((d) => !left.has(d)));
-    if (!ready.length) {
-      // A loop in the requirement tables: every step left waits for another one of them. They
-      // can't be put in order, so they're named for the page instead of silently left out.
-      unordered = [...left].map((k) => nodes.get(k).title).sort();
-      break;
+  const inPlan = [...nodes.keys()].filter((k) => nodes.get(k).forGoals.length);
+  const remaining = (g, left) => [...g.keys].reduce((s, k) => s + (left.has(k) ? nodes.get(k).cost : 0), 0);
+  // Put the steps in order. With no `rank` the planner chooses: of the steps that are ready, the one
+  // on the way to the goal that's closest to done (so goals finish early, one by one), preferring
+  // steps shared by more goals. With a `rank` (key -> position, from a custom order) the ready step
+  // with the lowest rank goes first, so a saved order can never break a requirement.
+  const orderSteps = (rank) => {
+    const left = new Set(inPlan);
+    const seq = [];
+    let stuck = [];
+    while (left.size) {
+      // `after` (a quest's XP counting towards training) is only a preference: the suggested order
+      // keeps it, but a custom order may break it (the step then says its XP isn't counted).
+      const ready = [...left].map((k) => nodes.get(k)).filter((n) => [...n.deps, ...(rank ? [] : n.after ?? [])].every((d) => !left.has(d)));
+      if (!ready.length) {
+        // A loop in the requirement tables: every step left waits for another one of them. They
+        // can't be put in order, so they're named for the page instead of silently left out.
+        stuck = [...left].map((k) => nodes.get(k).title).sort();
+        break;
+      }
+      if (rank) ready.sort((x, y) => rank.get(x.key) - rank.get(y.key));
+      else {
+        const goalCost = new Map(goalSets.map((g) => [g.title, remaining(g, left)]));
+        const score = (n) => Math.min(...n.forGoals.map((t) => goalCost.get(t)));
+        ready.sort((x, y) => score(x) - score(y) || y.forGoals.length - x.forGoals.length || x.cost - y.cost || x.key.localeCompare(y.key));
+      }
+      left.delete(ready[0].key);
+      seq.push(ready[0]);
     }
-    const goalCost = new Map(goalSets.map((g) => [g.title, remaining(g)]));
-    const score = (n) => Math.min(...n.forGoals.map((t) => goalCost.get(t)));
-    ready.sort((x, y) => score(x) - score(y) || y.forGoals.length - x.forGoals.length || x.cost - y.cost || x.key.localeCompare(y.key));
-    const n = ready[0];
-    left.delete(n.key);
+    return { seq, stuck };
+  };
+  const suggested = orderSteps(null);
+  let { seq } = suggested;
+  const unordered = suggested.stuck;
+  // A custom order (step keys the player dragged into place). Steps it doesn't know about (new
+  // requirements, a goal added since) keep their suggested spot: after whichever step came before
+  // them in the suggested order. Only `deps` and `after` limit it, so it can't break a requirement.
+  const planned = new Set(inPlan);
+  const wanted = (opts.order ?? []).filter((k, i, a) => planned.has(k) && a.indexOf(k) === i);
+  let custom = false;
+  if (wanted.length && !unordered.length) {
+    const merged = [...wanted];
+    let prev = null;
+    for (const n of suggested.seq) {
+      if (!merged.includes(n.key)) merged.splice(prev == null ? 0 : merged.indexOf(prev) + 1, 0, n.key);
+      prev = n.key;
+    }
+    seq = orderSteps(new Map(merged.map((k, i) => [k, i]))).seq;
+    custom = seq.some((n, i) => n.key !== suggested.seq[i].key);
+  }
+  const pos = new Map(seq.map((n, i) => [n.key, i]));
+  // Quests that give fixed XP count towards a skill's training when they come before it. With a
+  // custom order that depends on where the quest was put, so those training times are worked out
+  // again from the order (the suggested order puts such quests first whenever it can).
+  const late = new Map();
+  if (custom) {
+    const quests = seq.filter((q) => q.kind === "quest" && q.quest);
+    for (const list of Object.values(bySkill)) {
+      list.forEach((n, i) => {
+        const lo = i ? pos.get(list[i - 1].key) : -1, hi = pos.get(n.key);
+        const gives = quests.filter((q) => pos.get(q.key) > lo && pos.get(q.key) < hi && questRewards(q.quest)?.xp[n.skill] > 0);
+        const bonus = gives.reduce((t, x) => t + questRewards(x.quest).xp[n.skill], 0) * leagueMult;
+        const base = i ? list[i - 1].targetXp : xpOf(n.skill);
+        const from = Math.min(n.targetXp, base + bonus);
+        n.hours = levelHours(n.skill, from, n.targetXp, leagueMult);
+        const names = gives.map((x) => x.quest).join(", ");
+        n.xpNote = !bonus ? null : from >= n.targetXp
+          ? `Covered by the XP from ${names} earlier on this route.`
+          : `${exactXp(bonus)} XP of this comes from ${names} earlier on this route.`;
+        // Quests that would have given XP here but were moved after it.
+        const missed = [...(n.after ?? [])].map((k) => nodes.get(k)).filter((q) => pos.get(q.key) > hi);
+        if (missed.length) late.set(n.key, missed.map((q) => q.quest));
+      });
+    }
+  }
+  const steps = seq.map((n) => {
     // A training step only there for an Ironman's supplies is an Ironman step too, and says so
     // in its note (the RuneLite panel shows notes, not what needs a step).
     const ironOnly = !!n.ironFor && !n.completes.length && [...n.neededBy].every((x) => n.ironFor.includes(x));
     const ironNote = n.ironFor && `Ironman: to get your own ${n.ironFor.map((x) => x.replace(/^(\S)/, (c) => c.toLowerCase())).join(", ")}.`;
-    steps.push({
+    return {
       key: n.key, kind: n.kind, title: n.title, forGoals: n.forGoals, shared: n.forGoals.length > 1,
       completes: n.completes, neededBy: [...n.neededBy], hours: n.hours ?? null,
-      note: [n.note, ironNote, n.xpNote, n.boostNotes?.length ? `With a boost: ${n.boostNotes.join("; ")} (OSRS Wiki).` : "", n.quest ? questRewardText(n.quest) : ""].filter(Boolean).join(" ") || null,
+      // The steps this one can't go before (for drag and drop), and quests whose XP it no longer counts.
+      needs: [...n.deps].filter((d) => pos.has(d)),
+      ...(late.has(n.key) ? { late: late.get(n.key) } : {}),
+      note: [n.note, ironNote, n.xpNote, n.boostNotes?.length ? `With a boost: ${n.boostNotes.join("; ")} (OSRS Wiki).` : "", n.quest ? questRewardText(n.quest, leagueMult) : ""].filter(Boolean).join(" ") || null,
       iron: !!n.iron || ironOnly, ...(n.items ? { items: n.items } : {}),
-    });
-  }
+      ...(blockedAt.has(n.key) ? { blocked: blockedAt.get(n.key).missing, blockedEither: blockedAt.get(n.key).either } : {}),
+    };
+  });
   const timed = steps.filter((s) => s.hours);
   return {
-    steps, done, skipped, unknown: [...unknown], unchecked: [...unchecked].sort(), unordered,
+    steps, custom, suggestedOrder: suggested.seq.map((n) => n.key), done, skipped, blocked, unknown: [...unknown], unchecked: [...unchecked].sort(), unordered,
     total: { low: timed.reduce((t, s) => t + s.hours.low, 0), high: timed.reduce((t, s) => t + s.hours.high, 0), timed: timed.length, untimed: steps.length - timed.length },
   };
 }
@@ -2788,4 +3110,29 @@ function levelOf(xp) {
   let l = 1;
   while (l < 99 && xpForLevel(l + 1) <= xp) l++;
   return l;
+}
+
+/**
+ * Where step `i` of a route may be dragged to (drag and drop): the first and last positions it can
+ * take without going before something it needs or after something that needs it. Returns
+ * { lo, hi, after, before }: `after` is the step stopping it going earlier, `before` the one stopping
+ * it going later (titles, or null when nothing does).
+ */
+export function moveRange(steps, i) {
+  const key = steps[i].key;
+  let lo = 0, hi = steps.length - 1, after = null, before = null;
+  steps.forEach((s, j) => {
+    if (j < i && steps[i].needs?.includes(s.key) && j + 1 > lo) { lo = j + 1; after = s.title; }
+    if (j > i && s.needs?.includes(key) && j - 1 < hi) { hi = j - 1; before = s.title; }
+  });
+  return { lo, hi, after, before };
+}
+
+/** The step keys with step `from` moved to position `to` (kept to where it may go). */
+export function reorderKeys(steps, from, to) {
+  const { lo, hi } = moveRange(steps, from);
+  const keys = steps.map((s) => s.key);
+  const [k] = keys.splice(from, 1);
+  keys.splice(Math.max(lo, Math.min(hi, to)), 0, k);
+  return keys;
 }

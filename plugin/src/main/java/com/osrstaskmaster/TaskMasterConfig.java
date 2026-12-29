@@ -124,6 +124,22 @@ public interface TaskMasterConfig extends Config
 		return 3;
 	}
 
+	@Range(min = 1, max = 100)
+	@ConfigItem(
+		keyName = "leagueXpMultiplier",
+		name = "League XP multiplier",
+		description = "Only used on a league account. Your league's<br>"
+			+ "XP multiplier (e.g. 5 for 5x), so training times on<br>"
+			+ "the website are shortened to match. TaskMaster can't<br>"
+			+ "read it from the game: set it to the value shown in<br>"
+			+ "your league and update it as it changes. 1 = none.",
+		position = 9
+	)
+	default int leagueXpMultiplier()
+	{
+		return 1;
+	}
+
 	// Wording and closed-by-default follow UPLOAD_LIVE (constant expressions, so they work here).
 	@ConfigSection(
 		name = UPLOAD_LIVE ? "Automatic upload" : "Automatic upload (not live yet)",
@@ -139,11 +155,11 @@ public interface TaskMasterConfig extends Config
 		keyName = "autoUpload",
 		name = "Automatic upload",
 		description = "Uploads your levels, quests, diaries, combat<br>"
-			+ "tasks, collection log, kill counts, Slayer tasks<br>"
-			+ "and kill pace to the TaskMaster server so the<br>"
-			+ "website stays up to date. Never your gear. Bank<br>"
-			+ "only if you enable the option below. Off by<br>"
-			+ "default."
+			+ "tasks, collection log, kill counts, Slayer tasks,<br>"
+			+ "kill pace, league details and league trophies to<br>"
+			+ "the TaskMaster server so the website stays up to<br>"
+			+ "date. Never your gear. Bank only if you enable the<br>"
+			+ "option below. Off by default."
 			+ (UPLOAD_LIVE ? "" : "<br>Not live yet: use Local-TaskMaster Testing.bat."),
 		section = uploadSection,
 		position = 11
@@ -182,6 +198,24 @@ public interface TaskMasterConfig extends Config
 		position = 13
 	)
 	default boolean publicProfile()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "hiscore",
+		name = "Join the hiscores",
+		description = "Shows your name, points and tasks done to<br>"
+			+ "everyone on the website: tasks finished after<br>"
+			+ "you join, and an all-time total that adds the<br>"
+			+ "quests, diaries, combat tasks and collection log<br>"
+			+ "ranks from before. Needs Automatic upload:<br>"
+			+ "turn this off while that is on, and your name<br>"
+			+ "comes off.",
+		section = uploadSection,
+		position = 14
+	)
+	default boolean hiscore()
 	{
 		return false;
 	}

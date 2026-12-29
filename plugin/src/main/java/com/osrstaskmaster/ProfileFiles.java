@@ -43,6 +43,16 @@ class ProfileFiles
 		return name instanceof String ? (String) name : null;
 	}
 
+	/**
+	 * What the profile's file is named after: the player's name, plus " league" for a league
+	 * account, which shares its name with the main account and must not overwrite its file.
+	 */
+	static String fileLabelOf(Map<String, Object> snap)
+	{
+		String name = nameOf(snap);
+		return name != null && LeagueInfo.isLeague(snap) ? name + " league" : name;
+	}
+
 	/** The file name for a player's profile: letters, digits, space, _ and - only. */
 	static String fileNameFor(String name)
 	{

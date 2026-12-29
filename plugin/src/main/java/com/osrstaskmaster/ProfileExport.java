@@ -41,7 +41,7 @@ class ProfileExport
 			panel.setStatus(client.getGameState() == GameState.LOGGED_IN ? reader.notReadyText() : "Log in first, then copy your profile.", false);
 			return;
 		}
-		String name = ProfileFiles.nameOf(snap);
+		String name = ProfileFiles.fileLabelOf(snap);
 		executor.execute(() ->
 		{
 			String json = gson.toJson(snap);
@@ -75,7 +75,7 @@ class ProfileExport
 			panel.setStatus(client.getGameState() == GameState.LOGGED_IN ? reader.notReadyText() : "Log in first, then save your profile.", false);
 			return;
 		}
-		String name = ProfileFiles.nameOf(snap);
+		String name = ProfileFiles.fileLabelOf(snap);
 		executor.execute(() ->
 		{
 			byte[] data = gson.toJson(snap).getBytes(StandardCharsets.UTF_8);
