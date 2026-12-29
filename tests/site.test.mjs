@@ -144,6 +144,30 @@ test("site: the hiscores page has the same Content-Security-Policy as the main p
   for (const m of read("hiscores.js").matchAll(/\$\("(\w+)"\)/g)) assert.ok(ids.has(m[1]), `hiscores.js uses #${m[1]}`);
 });
 
+test("site: the hiscores and the main website link to each other, live and on this PC", async () => {
+  const java = readFileSync(new URL("../plugin/src/main/java/com/osrstaskmaster/TaskMasterConfig.java", import.meta.url), "utf8");
+  const live = await import("../web/config.js");
+  assert.equal(live.HISCORES_URL, "https://hiscores.taskmasterhq.app/");
+  assert.equal(live.WEBSITE_URL, java.match(/DEFAULT_WEBSITE = "([^"]+)"/)?.[1], "the plugin opens the same website");
+  const before = globalThis.location;
+  try {
+    globalThis.location = { hostname: "127.0.0.1" };
+    const local = await import("../web/config.js?links");
+    assert.equal(new URL(local.HISCORES_URL, "http://127.0.0.1:8790/").href, "http://127.0.0.1:8790/hiscores.html");
+    assert.equal(new URL(local.WEBSITE_URL, "http://127.0.0.1:8790/hiscores.html").href, "http://127.0.0.1:8790/");
+  } finally {
+    if (before === undefined) delete globalThis.location; else globalThis.location = before;
+  }
+  const page = read("hiscores.html"), js = read("hiscores.js");
+  assert.ok(html.includes(`id="hiscoreslink" href="${live.HISCORES_URL}"`), "the main page's link");
+  assert.match(read("app.js"), /\$\("#hiscoreslink"\)\.href = HISCORES_URL/, "which a local run points at the local page");
+  assert.ok(page.includes(`id="home" href="${live.WEBSITE_URL}"`), "the hiscores' logo");
+  assert.ok(page.includes(`rel="canonical" href="${live.HISCORES_URL}"`));
+  assert.match(js, /\$\("home"\)\.href = WEBSITE_URL/);
+  assert.ok(js.includes("`${WEBSITE_URL}#${encodeURIComponent(p.name)}`"), "public names open on the main website");
+  assert.match(js, /else location\.replace\(HISCORES_URL\)/, "opened on the main website, it forwards");
+});
+
 test("analytics: the visit counter loads only with a token, on the live bare start page, with no Do Not Track", async () => {
   const { beaconFor, BEACON_SRC } = await import("../web/analytics.js");
   const ok = { token: "abc123", local: false, hash: "", dnt: false, gpc: false };

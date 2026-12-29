@@ -80,7 +80,7 @@ browser, with your goals.
   you named, "any missing piece", goals you tick by hand).
 - **Hiscores (optional, off by default).** Switch on **Join the hiscores** in the
   plugin settings to get points for each suggestion or goal you finish, and to show your name,
-  points and number of tasks done on the website's [hiscores](https://tasks.taskmasterhq.app/hiscores.html). Each row in the panel
+  points and number of tasks done on the website's [hiscores](https://hiscores.taskmasterhq.app/). Each row in the panel
   says what it's worth. Only tasks finished after you join count, each once. The rest of your
   profile stays as private as it was. The panel shows your points, tasks and rank. It needs Automatic
   upload, covers every account you play with it on, and leaves leagues out. Switch it off while

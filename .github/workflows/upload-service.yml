@@ -5,14 +5,15 @@
 #
 # scripts/Start-LocalTaskMaster.ps1 is in the paths because sync/test/config.test.mjs reads it.
 # web/knowledge-base.js is too: sync/src/tasks.js takes the collection log ranks from it.
+# So are the hiscores page's files: sync/test/hiscores-site.test.mjs builds the page from them.
 # Actions are pinned to a commit; the comment says which release that is.
 name: Upload service
 
 on:
   push:
-    paths: ["sync/**", "web/knowledge-base.js", "scripts/Start-LocalTaskMaster.ps1", ".github/workflows/upload-service.yml"]
+    paths: ["sync/**", "web/knowledge-base.js", "web/hiscores.*", "web/config.js", "web/styles.css", "web/icon.svg", "scripts/Start-LocalTaskMaster.ps1", ".github/workflows/upload-service.yml"]
   pull_request:
-    paths: ["sync/**", "web/knowledge-base.js", "scripts/Start-LocalTaskMaster.ps1", ".github/workflows/upload-service.yml"]
+    paths: ["sync/**", "web/knowledge-base.js", "web/hiscores.*", "web/config.js", "web/styles.css", "web/icon.svg", "scripts/Start-LocalTaskMaster.ps1", ".github/workflows/upload-service.yml"]
   workflow_dispatch:
 
 permissions:

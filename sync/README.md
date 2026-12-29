@@ -233,8 +233,20 @@ real owner can then claim the name by switching **Show my profile publicly** on.
 This was done on 2026-11-30: the service runs at `https://sync.taskmasterhq.app` and allows the
 websites in `ALLOWED_ORIGINS` in `wrangler.toml`.
 
-Redeploy with `npm run deploy` whenever anything in `src/` changes. It first applies `schema.sql`, which
-only adds tables that aren't there yet, because the new code may need them. Free-tier limits (requests and
+Redeploy with `npm run deploy` whenever anything in `src/` or the hiscores page changes. It first applies `schema.sql`, which
+only adds tables that aren't there yet, because the new code may need them, then deploys the service, then the hiscores page.
+
+**The hiscores page** has its own address, `https://hiscores.taskmasterhq.app`: a second Worker,
+`osrs-taskmaster-hiscores` (`hiscores.toml`), that only holds static files, which Cloudflare serves
+free of the request limit. Its source is `web/hiscores.html` and `web/hiscores.js`, so a local run
+shows the same page at http://127.0.0.1:8790/hiscores.html. `npm run deploy:hiscores` copies the
+page and what it loads into `build/hiscores` (`scripts/build-hiscores.mjs`) and deploys just that. A push to
+`main` doesn't update it: redeploy after changing the page, `web/config.js`, `web/styles.css` or
+`web/icon.svg`. The first deploy creates the DNS record and certificate; it is refused if
+`hiscores` already has a CNAME record in Cloudflare. Deploy before publishing a website that links to
+it. The website's own `/hiscores.html` forwards there.
+
+Free-tier limits (requests and
 database reads/writes per day) are visible in the Cloudflare dashboard.
 
 The service limits name lookups, deletes and link resets itself (`[[ratelimits]]` in

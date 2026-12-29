@@ -18,6 +18,8 @@ tools/game-icons/.gradle/
 # Sync service: installed packages and wrangler's local dev database and secrets
 sync/node_modules/
 sync/.dev.vars
+# The hiscores page as deployed, copied from web/ (sync/scripts/build-hiscores.mjs)
+sync/build/
 # Wrangler writes a .wrangler folder wherever it runs; its cache holds location details from
 # your connection (city, postcode, coordinates, ISP), so never commit one anywhere.
 .wrangler/

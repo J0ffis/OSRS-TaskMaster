@@ -6,6 +6,11 @@ export const LOCAL = ["127.0.0.1", "localhost"].includes(globalThis.location?.ho
 
 export const SYNC_API = LOCAL ? "http://127.0.0.1:8789" : "https://sync.taskmasterhq.app";
 
+// The website, and the hiscores on their own address (the same page, hiscores.html, published by
+// sync/hiscores.toml). On this PC both are in the one local website, whichever port it's on.
+export const WEBSITE_URL = LOCAL ? "./" : "https://tasks.taskmasterhq.app/";
+export const HISCORES_URL = LOCAL ? "./hiscores.html" : "https://hiscores.taskmasterhq.app/";
+
 // Where a visitor reports a public profile that isn't theirs (the service can't check that a
 // profile belongs to the name on it, so a report is how one is removed: see sync/README.md,
 // "Removing a public profile"). Change it here when there is a domain and a contact address.

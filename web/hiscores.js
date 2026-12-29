@@ -1,6 +1,6 @@
 // The hiscores page: names, points and tasks of players who joined them in the RuneLite plugin
-// (GET /v1/hiscores). Everything is drawn with textContent, so nothing from the service can be markup.
-import { REPORT_URL, SYNC_API } from "./config.js";
+// (GET /v1/hiscores). Published on its own address, HISCORES_URL (sync/hiscores.toml). Everything is drawn with textContent, so nothing from the service can be markup.
+import { HISCORES_URL, LOCAL, REPORT_URL, SYNC_API, WEBSITE_URL } from "./config.js";
 
 const $ = (id) => document.getElementById(id);
 let by = "pts", page = 1, asked = 0;
@@ -13,7 +13,7 @@ function row(p) {
   if (p.public) {
     // A public profile can be opened by name.
     const a = document.createElement("a");
-    a.href = `./#${encodeURIComponent(p.name)}`;
+    a.href = `${WEBSITE_URL}#${encodeURIComponent(p.name)}`;
     a.textContent = p.name;
     name.append(a);
   }
@@ -53,4 +53,7 @@ for (const b of document.querySelectorAll("[data-by]")) {
 $("prev").addEventListener("click", () => { page--; show(); });
 $("next").addEventListener("click", () => { page++; show(); });
 $("report").href = REPORT_URL;
-show();
+$("home").href = WEBSITE_URL;
+// This page is also part of the main website: opened there, it sends you to its own address.
+if (LOCAL || location.origin === new URL(HISCORES_URL).origin) show();
+else location.replace(HISCORES_URL);
