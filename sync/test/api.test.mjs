@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { players as samplePlayers } from "../scripts/sample-hiscores.mjs";
+import { clearOf } from "./helpers.mjs";
 
 const BASE = process.env.SYNC_URL ?? "http://127.0.0.1:8789";
 const SITE = "https://j0ffis.github.io";
@@ -851,6 +852,7 @@ test("admin stats: needs the admin token, and returns counts only", async () => 
 // against the same `npm run dev` used to fail the lookup tests within that minute; `npm run test:local`
 // starts a new service each time.)
 test("rate limit: name lookups past 20 a minute get 429 with Retry-After; calls with an id don't count", async () => {
+  await clearOf(60_000, 10_000);
   let r;
   const headers = { "CF-Connecting-IP": "192.0.2.20" };
   for (let i = 0; i < 25 && r?.status !== 429; i++) r = await api("GET", `/v1/public/${uniq()}`, { headers });
@@ -861,6 +863,7 @@ test("rate limit: name lookups past 20 a minute get 429 with Retry-After; calls 
 });
 
 test("rate limit: uploads past 60 a minute from one address get 429 with Retry-After, before any key is checked", async () => {
+  await clearOf(60_000, 10_000);
   let r;
   const headers = { "CF-Connecting-IP": "192.0.2.21" };
   for (let i = 0; i < 65 && r?.status !== 429; i++) r = await api("PUT", "/v1/profile", { headers, body: { profile: profile("x") } });

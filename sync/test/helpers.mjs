@@ -47,3 +47,12 @@ export async function cron() {
   assert.equal(r.status, 200, await r.text());
 }
 export const DAY = 24 * 3600_000;
+export const HOUR = 3600_000;
+/**
+ * The limits start counting again on every clock minute (new profiles: every hour), so requests that run
+ * across one are split over two counts. Waits for the next one if less than `need` ms of this one is left.
+ */
+export async function clearOf(period, need) {
+  const left = period - (Date.now() % period);
+  if (left < need) await new Promise((r) => setTimeout(r, left + 100));
+}

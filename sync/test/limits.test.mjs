@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { network } from "../src/limits.js";
-import { api, cron, player, scratch, sql, uniq, upload } from "./helpers.mjs";
+import { HOUR, api, clearOf, cron, player, scratch, sql, uniq, upload } from "./helpers.mjs";
 
 test("limits: IPv6 callers count by their /64 network, IPv4 by address", () => {
   const one = network("2001:db8:12:34:aaaa:bbbb:cccc:dddd");
@@ -19,6 +19,7 @@ test("limits: IPv6 callers count by their /64 network, IPv4 by address", () => {
 });
 
 test("limits: five new profiles an hour per network; players already known aren't counted", scratch, async () => {
+  await clearOf(HOUR, 40_000);
   const net = `2001:db8:${Math.floor(Math.random() * 65535).toString(16)}:7`;
   const from = (n) => `${net}::${n.toString(16)}`; // another address of the same network each time
   const first = await player();
@@ -57,6 +58,7 @@ test("limits: five new profiles an hour per network; players already known aren'
 test("limits: calls with an id get 120 a minute per network, reading and saving apart", async () => {
   const p = await player(uniq());
   await upload(p);
+  await clearOf(60_000, 10_000);
   const ip = "2001:db8:aaaa:1::5";
   const burst = async (method, path, body) => (await Promise.all(Array.from({ length: 130 }, () => api(method, path, { ip, body })))).map((r) => r.status);
   const reads = await burst("GET", `/v1/profile/${p.id}`);
