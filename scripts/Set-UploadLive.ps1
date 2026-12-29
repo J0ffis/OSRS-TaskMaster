@@ -73,7 +73,7 @@ Write-Host ""
 Write-Host "Set both to $want." -ForegroundColor Green
 
 # The docs describe the current state in words; list what to reread.
-$docs = @("README.md", "TESTER-GUIDE.md", "plugin\README.md", "sync\README.md", "docs\plugin-hub.md")
+$docs = @("README.md", "TESTER-GUIDE.md", "plugin\README.md", "sync\README.md", "docs\plugin-hub.md", "docs\development.md")
 $hits = foreach ($d in $docs) {
   Select-String -Path (Join-Path $Root $d) -Pattern "not live|isn't live|isn't running for everyone|just yet" |
     ForEach-Object { "  {0}:{1}: {2}" -f $d, $_.LineNumber, $_.Line.Trim() }
