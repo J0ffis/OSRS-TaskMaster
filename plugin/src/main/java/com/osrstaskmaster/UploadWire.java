@@ -13,12 +13,13 @@ final class UploadWire
 	 * {"profile": ..., "public": ..., "account": "..."} around profile JSON already made, so the
 	 * profile isn't turned into JSON twice. The account tag ({@link UploadKeys#accountTag}) lets the
 	 * server keep a public name with the account that owns it. It is only sent for a public
-	 * profile (the only case that needs it): a private upload carries no "account" at all.
+	 * profile or a player on the hiscores (the only cases that show the name): any other upload
+	 * carries no "account" at all. "hiscore" is only there, as true, for a player who joined.
 	 */
-	static String body(Gson gson, String profileJson, boolean isPublic, long account)
+	static String body(Gson gson, String profileJson, boolean isPublic, boolean hiscore, long account)
 	{
-		String tag = isPublic ? ",\"account\":" + gson.toJson(UploadKeys.accountTag(account)) : "";
-		return "{\"profile\":" + profileJson + ",\"public\":" + isPublic + tag + "}";
+		String tag = isPublic || hiscore ? ",\"account\":" + gson.toJson(UploadKeys.accountTag(account)) : "";
+		return "{\"profile\":" + profileJson + ",\"public\":" + isPublic + (hiscore ? ",\"hiscore\":true" : "") + tag + "}";
 	}
 
 	/** Seconds to wait from a reply's Retry-After header: 1 to 120, 30 when it's missing or odd. */

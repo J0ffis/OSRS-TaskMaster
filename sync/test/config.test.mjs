@@ -32,9 +32,9 @@ test("config: npm run dev and Local-TaskMaster Testing.bat allow the same local 
   assert.ok(list(dev).includes("https://j0ffis.github.io"), "the end-to-end tests send this Origin");
 });
 
-test("config: the deployed service allows the website's own address and the older GitHub Pages one", () => {
+test("config: the deployed service allows the website, the hiscores page and the older GitHub Pages address", () => {
   const value = read("wrangler.toml").match(/^ALLOWED_ORIGINS = "([^"]*)"/m)?.[1];
-  assert.deepEqual(list(value), ["https://tasks.taskmasterhq.app", "https://j0ffis.github.io"]);
+  assert.deepEqual(list(value), ["https://tasks.taskmasterhq.app", "https://hiscores.taskmasterhq.app", "https://j0ffis.github.io"]);
   const dev = JSON.parse(read("package.json")).scripts.dev.match(/--var ALLOWED_ORIGINS:(\S+)/)?.[1];
   assert.ok(list(dev).includes("https://tasks.taskmasterhq.app"), "local runs allow the live address too");
 });

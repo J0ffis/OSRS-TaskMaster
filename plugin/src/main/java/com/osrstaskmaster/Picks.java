@@ -53,6 +53,8 @@ class Picks
 		String est;
 		/** The pick's own tier ("Quick", "Medium", "Long"); set on Mixed and Collection log rows. */
 		String effort;
+		/** What finishing it is worth on the hiscores; 0 from a list saved before there were points. */
+		int pts;
 	}
 
 	static class Icon

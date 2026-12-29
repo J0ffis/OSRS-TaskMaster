@@ -461,7 +461,7 @@ public class TaskMasterPlugin extends Plugin
 			return;
 		}
 		if ("autoUpload".equals(e.getKey()) || "publicProfile".equals(e.getKey()) || "includeBankData".equals(e.getKey())
-			|| "leagueXpMultiplier".equals(e.getKey()))
+			|| "leagueXpMultiplier".equals(e.getKey()) || "hiscore".equals(e.getKey()))
 		{
 			if ("autoUpload".equals(e.getKey()))
 			{
@@ -474,10 +474,10 @@ public class TaskMasterPlugin extends Plugin
 			{
 				supplies.clear();
 			}
-			// Upload straight away so the website reflects the change.
+			// Upload straight away (or once logged in) so the website reflects the change.
 			if (settings.autoUpload())
 			{
-				clientThread.invokeLater(() -> upload.sync(true));
+				clientThread.invokeLater(upload::settingsChanged);
 			}
 			else if ("autoUpload".equals(e.getKey()))
 			{

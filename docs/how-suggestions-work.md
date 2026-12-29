@@ -140,6 +140,34 @@ of that range instead of the XP gap. Skills whose guides gave no usable figure (
 Hitpoints, Magic, Slayer, Hunter, Construction, Farming, Fletching), and levels below a skill's
 first band, keep the XP-gap tier and show no time.
 
+## Points
+
+Every suggestion and goal is worth a fixed number of points, shown on its card and in the RuneLite
+panel, and counted on the opt-in [hiscores](../sync/README.md#how-it-works). The numbers are
+`POINTS` in [`web/points.js`](../web/points.js):
+
+| Task | Points |
+|---|---|
+| Level | 5 below 50, 10 from 50, 20 from 70, 40 from 80, 75 from 90, 150 for 99 |
+| XP past 99 | 100 (25M), 150 (50M), 250 (100M), 400 (200M) |
+| Quest | 10 to 100 by the wiki's length; Recipe for Disaster as a whole, nothing for its ten parts |
+| Diary tier | 10, 25, 60, 120 |
+| Combat achievement | 5, 10, 20, 40, 75, 120 by tier; every task of a tier at a boss is worth one more |
+| Combat achievement reward tier (goal) | 25, 50, 100, 200, 350, 500 |
+| Collection log item | 10, 25 or 75 by its effort tier; a pet is 100 |
+| Completed log | 3 per slot on the page, from 15 to 200 |
+| Collection log rank | 25 for Bronze, 25 more for each rank after it |
+
+Points depend on the task, not on how close you are: a level is worth the same with 1M XP to go as
+with 10K. Goals you tick off by hand, supply goals, and level or XP goals that are neither a
+milestone nor suggested are worth nothing, so they can't be used to collect points.
+On a pinned route, quest and diary steps count too.
+
+The hiscores' **All-time** tab is the full total at the same values: every quest, diary tier, combat
+achievement, combat reward tier and collection log rank you've done, whenever that was, plus every
+task on the **Points** tab. A task in both counts once. Levels, XP and single log items, pets or logs
+count only when you finished them with TaskMaster after joining.
+
 ## Within reach
 
 The row under the summary lists notable quests and the next tier of each achievement diary that

@@ -56,6 +56,7 @@ async function publishPicks() {
       goal: goal.type ? goal : null,
       // Under "Fastest logs first", the rough time the panel shows on log and pet rows ("~12 h").
       est: estText(c),
+      pts: c.pts ?? 0,
     };
   };
   const tiers = {};
@@ -84,13 +85,15 @@ async function publishPicks() {
   // the owner's goals themselves).
   if (state.route) view.route = { goals: state.route.goals, keys: state.route.keys ?? [], ...(state.route.order?.length ? { order: state.route.order } : {}) };
   // The showcase (favourite item or pet, boss, quest, skill) is names only: visitors look them up
-  // in the same profile.
+  // in the same profile. For the hiscores badge, only which list: the service adds the rank.
   const showcase = showcaseToShare(state.showcase);
   if (Object.keys(showcase).length) view.showcase = showcase;
   // League trophy badges the player chose to show: league names only (visitors look the tier up in the same profile).
   const leagueBadges = leagueBadgesToShare(state.leagueBadges);
   if (leagueBadges.length) view.leagueBadges = leagueBadges;
-  const body = JSON.stringify({ tiers, filters, view, route: routeForPanel() });
+  // What each open goal is worth, for the hiscores: a goal can be finished without being on a list.
+  const goalPts = Object.fromEntries(listCache.all.filter((c) => c.category === "goals" && c.pts > 0).map((c) => [c.goal.id, c.pts]));
+  const body = JSON.stringify({ tiers, filters, view, route: routeForPanel(), goalPts });
   // Skip if nothing changed since the last save from this browser, and that save is still the
   // one the service holds. (It may hold none: Delete my uploaded data, or a fresh database, keeps
   // the same id but drops the picks; another browser may have saved since.)

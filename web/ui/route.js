@@ -3,7 +3,7 @@
 import { regionChipsHTML, regionLimitText, toggleRegion } from "./league.js";
 import {
   goalProgress, hoursRangeText, accountKind, goalTitle, planRoute, isGeneralCa, shopNote, leagueInfo, leagueRegionList,
-  moveRange, reorderKeys,
+  moveRange, reorderKeys, stepPoints,
 } from "../recommender.js";
 import { store } from "../storage.js";
 import { SAMPLE, state, storeName } from "./state.js";
@@ -212,6 +212,7 @@ export function routeForPanel() {
     steps: p.plan.steps.slice(0, 30).map((s) => ({
       key: s.key, title: s.title, hours: s.hours ? hoursRangeText(s.hours) : null,
       for: s.forGoals, goal: s.completes.length > 0, note: s.note,
+      pts: stepPoints(s.key),
     })),
   };
 }

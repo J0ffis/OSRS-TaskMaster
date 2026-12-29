@@ -25,6 +25,7 @@ import {
   QUEST_PREREQS, DIARY_REQS, IRON_PRIORITIES, GROUP_CONTENT_BOOST, TEAM_PAGES, XP_RATES,
   SKILL_UNLOCK_QUESTS, KC_PAGE_NAMES, KC_CA_NAMES, IRON_ITEMS, IRON_SUPPLIES, SUPPLY_ITEMS,
 } from "./knowledge-base.js";
+import { isMilestone, taskPoints } from "./points.js";
 
 // Item names are matched without caring about capitalisation.
 const ITEM_EFFORT_LC = Object.fromEntries(Object.entries(ITEM_EFFORT).map(([k, v]) => [k.toLowerCase(), v]));
@@ -1390,6 +1391,31 @@ export function showcasePicks(snap, saved) {
   return out;
 }
 
+/** The hiscores lists a showcase badge can show (HISCORE_LISTS in sync/src/index.js), best known first. */
+export const HISCORE_BADGES = ["alltime", "pts", "tasks"];
+const HISCORE_BADGE = {
+  alltime: { name: "All-time", figure: (r) => `${r.pts.toLocaleString()} pts` },
+  pts: { name: "Points", figure: (r) => `${r.pts.toLocaleString()} pts` },
+  tasks: { name: "Tasks done", chip: "Tasks", figure: (r) => `${r.tasks.toLocaleString()} done` },
+};
+
+/**
+ * The hiscores badges a player could show, from the `ranks` the upload service worked out:
+ * [{ key, name, text, detail, sprite }]. Only lists they are on. Nothing here comes from the
+ * profile or this browser, so a rank can't be typed in.
+ */
+export function hiscoreBadges(ranks) {
+  const whole = (n) => Number.isInteger(n) && n > 0;
+  return HISCORE_BADGES.filter((k) => whole(ranks?.[k]?.rank) && whole(ranks[k].pts) && whole(ranks[k].tasks)).map((k) => {
+    const { name, chip = name, figure } = HISCORE_BADGE[k];
+    const detail = `#${ranks[k].rank.toLocaleString()} · ${figure(ranks[k])}`;
+    return { key: k, name, text: `${chip} ${detail}`, detail, sprite: "skill-total" };
+  });
+}
+
+/** The hiscores page on the tab a badge shows, opened at a player's row (web/hiscores.js reads both). */
+export const hiscoreRankUrl = (base, key, name) => `${base}?${new URLSearchParams({ by: key, player: name })}`;
+
 // ---- League trophy badges ------------------------------------------------------------------
 
 /** The trophy tiers a league gives, lowest first (the same names the game's trophies use). */
@@ -1433,7 +1459,7 @@ export const SHOWCASE_NAME_MAX = 80;
 /**
  * The saved showcase as it is shared with visitors of a share link or public profile: only the
  * four known slots, only plain names (a visitor's page looks them up in the same profile with
- * showcasePicks), empty slots left out.
+ * showcasePicks), empty slots left out. Plus which hiscores list the badge shows, never the figures.
  */
 export function showcaseToShare(saved) {
   const out = {};
@@ -1442,6 +1468,7 @@ export function showcaseToShare(saved) {
     const v = saved[kind];
     if (typeof v === "string" && v.trim()) out[kind] = v.trim().slice(0, SHOWCASE_NAME_MAX);
   }
+  if (HISCORE_BADGES.includes(saved.hiscore)) out.hiscore = saved.hiscore;
   return out;
 }
 
@@ -1696,6 +1723,46 @@ function goalEffort(g, snap, a, byId, byItem) {
   }
 }
 
+/** What a generated suggestion is worth (points.js). */
+function candidatePoints(c, snap) {
+  const m = c.meta ?? {};
+  return taskPoints(c.id, {
+    effort: c.effort, caTier: m.tier, questLength: m.quest ? questLength(m.quest) : null,
+    slots: snap.collectionLog?.pages?.[m.page]?.items?.length,
+  });
+}
+
+/**
+ * What a goal is worth: the same as the suggestion for the same thing. Goals only you can tick off,
+ * supply goals and levels or XP totals that aren't a milestone (nor suggested) are worth nothing.
+ * `byId` holds the generated suggestions, each with its points.
+ */
+function goalPoints(g, snap, effort, byId) {
+  const worth = (id, about) => byId.get(id)?.pts ?? taskPoints(id, about);
+  switch (g.type) {
+    case "skill": return isMilestone(g.level) ? worth(`lvl:${g.skill}:${g.level}`) : byId.get(`lvl:${g.skill}:${g.level}`)?.pts ?? 0;
+    case "xp": return worth(`xp:${g.skill}:${g.xp}`);
+    case "quest": return worth(`quest:${g.quest}`, { questLength: questLength(g.quest) });
+    case "diary": return worth(`diary:${g.region}:${g.tier}`);
+    case "ca": return worth(`catier:${g.tier}`);
+    case "catask": return worth(`ca:${g.task}`, { caTier: g.tier });
+    case "cabundle": return worth(`cabundle:${g.monster}|${g.tier}`);
+    case "clog": return worth(`clogpage:${g.page}`, { slots: snap.collectionLog?.pages?.[g.page]?.items?.length });
+    case "family": return worth(`clogfam:${g.page}:${g.family}`, { effort });
+    case "pet":
+    case "item": {
+      const it = itemIndex(snap).get(String(g.pet ?? g.item).toLowerCase());
+      if (!it) return 0;
+      return petInfo(snap).ids.has(it.id) ? worth(`pet:${it.id}`) : worth(`clog:${it.id}`, { effort });
+    }
+    default: return 0;
+  }
+}
+
+/** Points for a route step: quests and diary tiers. Levels on the way pay when they're suggested. */
+export const stepPoints = (key) => (/^quest:/.test(key) ? taskPoints(key, { questLength: questLength(key.slice(6)) })
+  : /^diary:/.test(key) ? taskPoints(key) : 0);
+
 function goalCandidates(snap, goals, others = []) {
   const out = [];
   const items = itemIndex(snap);
@@ -1729,6 +1796,7 @@ function goalCandidates(snap, goals, others = []) {
       id: `goal:${g.id}`, category: "goals", title: `Goal: ${goalTitle(g)}`,
       detail, why,
       progress: p.progress, effort, base: 45 + p.progress * 30,
+      pts: goalPoints(g, snap, effort, byId),
       meta: { goalId: g.id }, goal: g,
       // Goals are never hidden by the Wilderness toggle, but still carry the warning.
       wilderness: WILDERNESS_PAGES.has(g.page ?? items.get(String(g.item ?? "").toLowerCase())?.page)
@@ -2210,7 +2278,7 @@ function evaluate(snap, goals, opts) {
   const locks = new Map();
   const regionHidden = new Map(); // content -> the regions it needs that aren't unlocked
   // Copies, because scoring below adds goal reasons to `why`.
-  const generated = generateAll(snap).map((c) => ({ ...c, why: [...c.why] }));
+  const generated = generateAll(snap).map((c) => ({ ...c, why: [...c.why], pts: candidatePoints(c, snap) }));
   const classes = classifyAll(snap);
   let list = generated.filter((c, i) => {
     const { tag, lock, region } = classes[i];

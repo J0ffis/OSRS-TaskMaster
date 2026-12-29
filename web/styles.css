@@ -48,6 +48,8 @@ code { background: var(--panel-2); padding: 1px 6px; border-radius: 5px; font-si
 .brand { display: flex; align-items: center; gap: 10px; font: 600 19px var(--serif); letter-spacing: .3px;
   color: inherit; text-decoration: none; }
 .brand:hover span { color: var(--gold); }
+.navlink { color: var(--gold); text-decoration: none; font-weight: 600; margin-right: auto; }
+.navlink:hover { text-decoration: underline; }
 .mark { width: 26px; height: 26px; display: block; }
 .lookup { display: flex; gap: 8px; }
 input, select {
@@ -143,6 +145,7 @@ button.leaguetrophy.more { cursor: pointer; }
 .favs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; }
 .favchip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 6px; border-radius: 999px; cursor: pointer;
   background: var(--panel-2); border: 1px solid var(--line); color: var(--text); font: 500 13px var(--sans); }
+a.favchip { text-decoration: none; }
 .favchip:hover, .favchip:focus-visible { border-color: var(--gold-dim); }
 .favchip .gicon { max-height: 18px; width: auto; image-rendering: pixelated; }
 .favchip.max span { color: var(--gold); }
@@ -184,6 +187,18 @@ button.leaguetrophy.more { cursor: pointer; }
 .seg button { background: var(--panel); color: var(--muted); border: 0; padding: 7px 12px; font: inherit; cursor: pointer; }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button[aria-checked="true"] { background: var(--panel-2); color: var(--text); box-shadow: inset 0 -2px 0 var(--gold); }
+/* Phones: a showcase slot's buttons go under what it shows. */
+@media (max-width: 560px) {
+  .slotlist { grid-template-columns: minmax(0, 1fr); }
+  .slotrow { flex-wrap: wrap; }
+  .slotrow .slotval { flex: 1 1 calc(100% - 118px); white-space: normal; }
+}
+/* Phones: Shuffle drops below the grind styles instead of pushing the page wider than the screen. */
+@media (max-width: 560px) {
+  .controls { flex-wrap: wrap; }
+  .controls .seg button { padding: 7px 9px; font-size: 13px; white-space: nowrap; }
+}
+@media (max-width: 340px) { .controls .seg button { padding: 7px 6px; } }
 
 .tierhint { margin: -4px 0 10px; }
 .foot { text-align: center; padding: 0 16px 28px; }
@@ -323,9 +338,13 @@ button.leaguetrophy.more { cursor: pointer; }
 .card { --c: var(--gold); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px;
   display: flex; flex-direction: column; gap: 10px; position: relative; overflow: hidden; animation: rise .3s ease-out; }
 .card::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--c); }
-.card .cat { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--c); font-weight: 600; display: flex; justify-content: space-between; }
-.card .effort { color: var(--muted); font-weight: 500; }
-.card .catright { display: inline-flex; align-items: center; gap: 8px; }
+.card .cat { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--c); font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+/* One line each: a long category shortens before the size or status beside it gives way. */
+.card .catname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .cat > :not(.catname) { flex: none; }
+.card .effort { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.card .cardmeta { display: flex; flex-wrap: wrap; gap: 0 10px; margin-top: -4px; font-size: 12px; line-height: 1.4; }
+.card .pts { color: var(--good); font-size: 12px; font-weight: 600; white-space: nowrap; text-transform: none; letter-spacing: 0; }
 .card .est { color: var(--gold); font-weight: 500; white-space: nowrap; text-transform: none; letter-spacing: 0; }
 .card h3 { font: 600 20px/1.2 var(--serif); margin: 0; }
 .card .detail { color: #d6c8af; margin: 0; font-size: 14px; }
@@ -412,7 +431,7 @@ button.tierbox:hover { outline: 2px solid var(--gold); outline-offset: 1px; }
 /* In Mixed, the top stripe, badge and progress bar use the tier colour (matching the tier bar
    above); the category name keeps its own colour, the same as in the single-tier views. */
 .cards.mix .card .catname { color: var(--cat); }
-.tierbadge { font-size: 11px; font-weight: 700; letter-spacing: .4px; padding: 1px 8px; border-radius: 99px; color: #1d150b; }
+.tierbadge { font-size: 11px; font-weight: 700; letter-spacing: .4px; padding: 1px 8px; border-radius: 99px; color: #1d150b; white-space: nowrap; flex: none; }
 .tierbadge.t-Quick { background: var(--t-Quick); color: var(--t-Quick-ink); }
 .tierbadge.t-Medium { background: var(--t-Medium); color: var(--t-Medium-ink); }
 .tierbadge.t-Long { background: var(--t-Long); color: var(--t-Long-ink); }
@@ -678,11 +697,31 @@ a.tierbox:hover { outline: 2px solid var(--gold-dim); outline-offset: 1px; }
   .summary { grid-template-columns: 1fr; }
   .stats { justify-content: start; }
 }
-@media (max-width: 560px) {
-  .stats { grid-template-columns: repeat(2, minmax(92px, max-content)); }
+/* The header needs about 705px for its one-line layout. */
+@media (max-width: 720px) {
   .top { flex-direction: column; align-items: stretch; }
   #name { flex: 1; width: auto; }
+}
+@media (max-width: 560px) {
+  .stats { grid-template-columns: repeat(2, minmax(92px, max-content)); }
 }
 .shopstar { color: var(--gold); cursor: help; font-weight: bold; }
 .supplygoal { margin-left: 6px; white-space: nowrap; }
 .supplygoal .link + .link { margin-left: 8px; }
+
+/* Hiscores page */
+.hiscores { max-width: 720px; margin: 28px auto; padding: 0 16px; }
+.hiscores table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.hiscores th, .hiscores td { padding: 9px 14px; text-align: right; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.hiscores th { color: var(--muted); font-size: 13px; font-weight: 600; }
+@media (max-width: 400px) { .hiscores th, .hiscores td { padding: 9px 8px; } }
+.hiscores th:nth-child(2), .hiscores td:nth-child(2) { text-align: left; width: 50%; }
+.hiscores tbody tr:last-child td { border-bottom: 0; }
+.hiscores a { color: var(--gold); }
+/* The player a badge's link opened at: bold and marked, not only coloured. */
+.hiscores tr[aria-current] td { background: var(--panel-2); font-weight: 700; }
+.hiscores tr[aria-current] td:first-child { box-shadow: inset 4px 0 0 var(--gold); }
+.hiscores tr[aria-current] td:nth-child(2)::before { content: "\25B6"; content: "\25B6" / ""; color: var(--gold); font-size: 11px; margin-right: 6px; }
+.hiscores h2 { margin-top: 32px; font-size: 18px; }
+.pager[hidden] { display: none; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; }

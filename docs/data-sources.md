@@ -25,6 +25,12 @@ Collection log items, league trophies, kill counts and your pace are only visibl
 plugin remembers them per account in RuneLite's own config (`ProgressStore.java`, and
 `LeagueTrophies.java` for trophies).
 
+**Hiscores (opt-in).** Nothing extra is read from the game. With the **Join the hiscores** setting on, uploads
+say so and carry the one-way account tag, and the upload service works out from the profile which
+suggestions and goals you finished. It stores which ones and their points, not when.
+It also adds up your all-time points from the quests, diaries, combat achievements and collection log
+ranks in the profile, and stores only the two totals.
+
 Item goals on the website are tracked through the collection log. Items that aren't in it can be
 ticked off by hand.
 

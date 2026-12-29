@@ -7,6 +7,7 @@
 import { setDropRates, setLeagueRegions, setQuestReqs } from "./recommender.js";
 import { loadGameIcons } from "./game-icons.js";
 import { store } from "./storage.js";
+import { HISCORES_URL } from "./config.js";
 import { api, links, load, local, readHash } from "./ui/data.js";
 import { SAMPLE, sampleFromHash, state } from "./ui/state.js";
 import { setSampleType } from "./ui/summary.js";
@@ -26,6 +27,7 @@ window.addEventListener("hashchange", () => {
 });
 
 (async function boot() {
+  $("#hiscoreslink").href = HISCORES_URL; // the local page on a local run
   // Drop rates are a static file in this project (a one-off wiki snapshot); no outside calls.
   try { setDropRates(await api("data/drop-rates.json")); } catch { /* fall back to the hand-made rules */ }
   try { setQuestReqs(await api("data/quest-reqs.json")); } catch { /* fall back to the hand-made quest tables */ }

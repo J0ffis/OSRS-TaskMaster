@@ -270,6 +270,12 @@ class PicksSection extends JPanel
 		return p.est == null || p.est.trim().isEmpty() ? "" : " · " + p.est.trim();
 	}
 
+	/** " · 25 pts", what the row is worth on the hiscores, or "" when it isn't worth any. */
+	static String pointsLabel(Picks.Pick p)
+	{
+		return p.pts > 0 ? " · " + p.pts + " pts" : "";
+	}
+
 	private JComponent row(Picks.Pick p, Color tierColor)
 	{
 		JPanel row = new JPanel(new BorderLayout(8, 0));
@@ -313,7 +319,7 @@ class PicksSection extends JPanel
 		// Wilderness rows: the game's PvP skull (the ☠ character until the sprite has loaded).
 		ImageIcon skull = p.wilderness ? icons.sprite("skull", 12) : null;
 		JLabel cat = new JLabel((p.wilderness ? (skull != null ? "" : "☠ ") + "Wilderness · " : "") + CATEGORY_LABELS.getOrDefault(p.category, "")
-			+ estLabel(p) + (isGoal ? " · Goal ✓" : ""));
+			+ estLabel(p) + pointsLabel(p) + (isGoal ? " · Goal ✓" : ""));
 		if (skull != null)
 		{
 			cat.setIcon(skull);

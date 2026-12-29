@@ -88,6 +88,11 @@ if ($SkipQuestReqs) { Step 'Quest requirements (skipped)' } else {
   if ($Full) { $qargs += '--full' }
   & $node @qargs
   if ($LASTEXITCODE -ne 0) { throw 'Updating quest requirements failed.' }
+  # The upload service's own copy of the quest lengths (the hiscores' All-time points).
+  if (-not $DryRun) {
+    & $node (Join-Path $root 'sync\scripts\build-quest-lengths.mjs')
+    if ($LASTEXITCODE -ne 0) { throw 'Updating the quest lengths failed.' }
+  }
 }
 
 # ---- 5b. League regions ---------------------------------------------------------------------
@@ -108,7 +113,7 @@ $testsOk = $LASTEXITCODE -eq 0
 
 # ---- 7. What changed ------------------------------------------------------------------------
 Step 'What changed'
-$paths = @('tests/fixtures/game-names.json', 'web/icons/game', 'web/data/drop-rates.json', 'web/data/quest-reqs.json')
+$paths = @('tests/fixtures/game-names.json', 'web/icons/game', 'web/data/drop-rates.json', 'web/data/quest-reqs.json', 'sync/src/quest-lengths.js')
 if ($git) {
   $changes = @(& $git status --porcelain -- @paths)
   if (-not $changes) {
