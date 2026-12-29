@@ -306,13 +306,17 @@ final class UploadFakes
 			return new OkHttpClient.Builder().addInterceptor(chain ->
 			{
 				Request req = chain.request();
-				requests.add(req);
 				okio.Buffer sink = new okio.Buffer();
 				if (req.body() != null)
 				{
 					req.body().writeTo(sink);
 				}
-				bodies.add(sink.readUtf8());
+				// Its body first, together: a test that waits for the request reads the body straight after.
+				synchronized (requests)
+				{
+					bodies.add(sink.readUtf8());
+					requests.add(req);
+				}
 				CountDownLatch g = gate;
 				if (g != null)
 				{
