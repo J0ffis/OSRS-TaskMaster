@@ -12,6 +12,7 @@
     "sample-hiscores": "node scripts/sample-hiscores.mjs",
     "sample-hiscores:clear": "node scripts/sample-hiscores.mjs --clear",
     "remove-public": "node scripts/remove-public.mjs",
+    "clear-bank-counts": "node scripts/clear-bank-counts.mjs",
     "test": "node --test \"test/*.test.mjs\"",
     "test:local": "node test/with-service.mjs"
   },

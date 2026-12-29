@@ -3,7 +3,7 @@
 import { regionChipsHTML, regionLimitText, toggleRegion } from "./league.js";
 import {
   goalProgress, hoursRangeText, accountKind, goalTitle, planRoute, isGeneralCa, shopNote, leagueInfo, leagueRegionList,
-  moveRange, reorderKeys, stepPoints,
+  moveRange, reorderKeys, stepPoints, withoutBank,
 } from "../recommender.js";
 import { store } from "../storage.js";
 import { SAMPLE, state, storeName } from "./state.js";
@@ -203,9 +203,31 @@ export function saveRoute(route) {
   schedulePicks(); // the RuneLite panel shows the pinned route too
 }
 
-/** The pinned route as the RuneLite panel shows it (sent with the picks), or null. */
-export function routeForPanel() {
-  const p = pinnedRoute();
+/**
+ * The pinned route as it's sent with the picks: { route, visitorRoute, view }.
+ *   route:        for the owner's RuneLite panel, or null
+ *   visitorRoute: the same planned without the bank counts, for everyone else: which steps are there,
+ *                 and "[you hold N]" on one, would show what is in the bank. "same" without counts.
+ *   view:         { goals, keys, order? } for visitors, who plan it themselves; null when nothing is pinned.
+ */
+export function routeToSend() {
+  const r = state.route;
+  const open = withoutBank(state.snap);
+  const shared = pinnedRoute(open);
+  const same = open === state.snap;
+  // The keys from when it was pinned leave out supplies that were in the bank then. The steps planned
+  // now without the counts are added (they don't change how many count as done) and the order they are
+  // listed in says nothing.
+  const planned = (shared?.plan?.steps ?? []).map((s) => s.key);
+  const view = r && {
+    goals: r.goals, keys: [...new Set([...(r.keys ?? []), ...planned])].sort(),
+    ...(r.order?.length ? { order: planned } : {}),
+  };
+  return { route: panelRoute(same ? shared : pinnedRoute()), visitorRoute: same ? "same" : panelRoute(shared), view };
+}
+
+/** A pinned route (pinnedRoute) as the RuneLite panel shows it, or null. */
+function panelRoute(p) {
   if (!p?.plan?.steps.length) return null;
   return {
     goals: p.goals.map(goalTitle), done: p.done, total: p.total, left: p.plan.steps.length, time: planTimeText(p.plan),
@@ -222,8 +244,7 @@ export function routeForPanel() {
  * that only dropped off because their goal was removed don't count). Quest point and combat level
  * steps have no target in their key: they count as done once they're no longer needed.
  */
-function stepDone(key, stillPlanned) {
-  const s = state.snap;
+function stepDone(key, stillPlanned, s) {
   const [kind, ...rest] = key.split(":");
   const id = rest.join(":");
   if (kind === "skill") return (s.skills?.[rest[0]]?.xp ?? 0) >= Number(rest[1]);
@@ -231,19 +252,19 @@ function stepDone(key, stillPlanned) {
   if (kind === "goal") { const g = state.goals.find((x) => x.id === id); return !!g && goalProgress(g, s).done; }
   // An Ironman's supplies ("iron:quest:<name>", "iron:diary:<region>:<tier>"): done once the
   // quest or diary tier is.
-  if (kind === "iron") return stepDone(id, stillPlanned);
+  if (kind === "iron") return stepDone(id, stillPlanned, s);
   if (kind === "diary") return !!s.diaries?.[rest[0]]?.[rest[1]];
   return !stillPlanned.has(key);
 }
 
-/** The pinned route's current plan: { goals, plan, done, total }, or null when nothing's pinned. */
-function pinnedRoute() {
+/** The pinned route's current plan for profile `s`: { goals, plan, done, total }, or null when nothing's pinned. */
+function pinnedRoute(s = state.snap) {
   const r = state.route;
   if (!r) return null;
   const goals = state.goals.filter((g) => r.goals.includes(g.id));
-  const plan = goals.length ? planRoute(state.snap, goals, { order: r.order }) : null;
-  const planned = new Set((plan?.steps ?? []).map((s) => s.key));
-  const done = (r.keys ?? []).filter((k) => !planned.has(k) && stepDone(k, planned)).length;
+  const plan = goals.length ? planRoute(s, goals, { order: r.order }) : null;
+  const planned = new Set((plan?.steps ?? []).map((x) => x.key));
+  const done = (r.keys ?? []).filter((k) => !planned.has(k) && stepDone(k, planned, s)).length;
   return { goals, plan, done, total: done + planned.size };
 }
 

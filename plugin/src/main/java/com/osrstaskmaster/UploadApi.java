@@ -33,10 +33,17 @@ class UploadApi
 			.build();
 	}
 
-	/** The suggestions the website last saved for this key's profile. */
+	/**
+	 * The suggestions the website last saved for this key's profile. The edit token shows it's the owner
+	 * asking: without it, supply goals and anything else that comes from the bank counts is left out.
+	 */
 	Request getPicks(String key)
 	{
-		return new Request.Builder().url(settings.serverUrl() + "/v1/picks/" + UploadKeys.deriveId(key)).get().build();
+		return new Request.Builder()
+			.url(settings.serverUrl() + "/v1/picks/" + UploadKeys.deriveId(key))
+			.header("X-Edit-Token", UploadKeys.deriveEditToken(key))
+			.get()
+			.build();
 	}
 
 	/** Add the goal the website saved with a suggestion. */
