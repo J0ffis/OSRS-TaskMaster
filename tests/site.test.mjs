@@ -224,6 +224,52 @@ async function hiscoresPage(search, reply) {
 }
 const hsRow = (name, rank = 1) => ({ rank, name, pts: 10, tasks: 1, public: false });
 
+test("site: every page links to the page about data, which says what the plugin's README says", () => {
+  assert.match(html, /<a href="your-data\.html">/);
+  assert.match(read("admin.html"), /<a href="your-data\.html">/);
+  // The hiscores have their own address, where only their own files are.
+  assert.match(read("hiscores.html"), /id="yourdata" href="https:\/\/tasks\.taskmasterhq\.app\/your-data\.html"/);
+  assert.match(read("hiscores.js"), /\$\("yourdata"\)\.href = `\$\{WEBSITE_URL\}your-data\.html`/);
+  // Compared as plain words: the README's "Your data" lists, line by line.
+  const plain = (t) => t.replace(/<[^>]+>/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[*`]/g, "").replace(/\s+/g, " ");
+  const page = read("your-data.html"), readme = readFileSync(join(root, "plugin", "README.md"), "utf8").replace(/\r\n/g, "\n");
+  const section = readme.match(/\n## Your data\n([\s\S]*?)\n## /)[1];
+  const items = [...section.matchAll(/^- ([\s\S]*?)(?=\n- |\n\n|$(?![\s\S]))/gm)].map((m) => plain(m[1]).trim());
+  assert.ok(items.length >= 15, `${items.length} points in the README`);
+  const said = plain(page);
+  for (const item of items) {
+    const sentence = item.replace("reports@taskmasterhq.app", "").replace(" in the panel", "").replace(/\.$/, "").trim();
+    assert.ok(said.replace(" in the plugin's panel", "").includes(sentence), `your-data.html doesn't say: ${item}`);
+  }
+  assert.ok(!page.includes("@"), "the address is only written in config.js");
+  assert.doesNotMatch(page, /<script(?![^>]*\bsrc=)[^>]*>|\sstyle=/i, "nothing inline: its policy blocks it");
+  const js = read("your-data.js");
+  for (const m of js.matchAll(/\$\("(\w+)"\)/g)) assert.ok(page.includes(`id="${m[1]}"`), `your-data.js uses #${m[1]}`);
+});
+
+test("site: a shared link has a description and a picture that is published", () => {
+  for (const [name, page, url] of [["index.html", html, "https://tasks.taskmasterhq.app/"], ["hiscores.html", read("hiscores.html"), "https://hiscores.taskmasterhq.app/"]]) {
+    const meta = Object.fromEntries([...page.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]*)">/g)].map((m) => [m[1], m[2]]));
+    assert.ok(meta.description?.length > 50 && meta.description.length < 200, `${name}: description`);
+    assert.equal(meta["og:description"], meta.description);
+    assert.equal(meta["og:url"], url);
+    assert.ok(meta["og:title"]);
+    // Preview readers need a full address. The picture is the main website's, for both pages.
+    const picture = meta["og:image"].replace("https://tasks.taskmasterhq.app/", "");
+    const png = readFileSync(join(web, picture));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [Number(meta["og:image:width"]), Number(meta["og:image:height"])], `${name}: picture size`);
+  }
+});
+
+test("site: the help under the paste box names the plugin's folder and button", () => {
+  const java = (f) => readFileSync(join(root, "plugin", "src", "main", "java", "com", "osrstaskmaster", f), "utf8");
+  const help = read("ui/import.js");
+  const folder = java("TaskMasterPlugin.java").match(/\.runelite\/(plugin-data\/[\w-]+)/)[1];
+  assert.ok(help.includes(`.runelite\\\\${folder.replace("/", "\\\\")}</code>`), folder);
+  const button = java("TaskMasterPanel.java").match(/new JButton\("(Save profile[^"]*)"\)/)[1];
+  assert.ok(help.includes(`<b>${button}</b>`), button);
+});
+
 test("site: a badge's link opens the hiscores at that player, on that tab", async () => {
   const p = await hiscoresPage("?by=alltime&player=sample_03", (q) => (q.has("player")
     ? { by: q.get("by"), page: q.get("by") === "tasks" ? 1 : 2, pages: 3, total: 60, player: q.get("by") === "tasks" ? null : "Sample 03", players: q.get("by") === "tasks" ? [hsRow("Other")] : [hsRow("Other", 25), hsRow("Sample 03", 26)] }

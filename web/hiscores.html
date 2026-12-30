@@ -6,6 +6,18 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' http://127.0.0.1:8789 https://sync.taskmasterhq.app; img-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Hiscores · OSRS TaskMaster</title>
+  <meta name="description" content="Old School RuneScape players ranked by the TaskMaster suggestions and goals they've finished. Joining is optional, in the RuneLite plugin's settings.">
+  <!-- The preview shown when a link is shared (Discord and others). Anything after # never reaches them, so a profile's link shows this too. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="OSRS TaskMaster">
+  <meta property="og:title" content="Hiscores · OSRS TaskMaster">
+  <meta property="og:description" content="Old School RuneScape players ranked by the TaskMaster suggestions and goals they've finished. Joining is optional, in the RuneLite plugin's settings.">
+  <meta property="og:url" content="https://hiscores.taskmasterhq.app/">
+  <meta property="og:image" content="https://tasks.taskmasterhq.app/preview.png">
+  <meta property="og:image:width" content="1800">
+  <meta property="og:image:height" content="1070">
+  <meta property="og:image:alt" content="The TaskMaster website showing a made-up account, with quests and diaries that are within reach">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://hiscores.taskmasterhq.app/">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="stylesheet" href="styles.css">
@@ -39,6 +51,7 @@
     <p class="muted">Switch on <b>Join the hiscores</b> in the RuneLite plugin's settings (it needs <b>Automatic upload</b>). <b>Points</b> and <b>Tasks done</b> count only tasks you finish after joining, each once. <b>All-time</b> adds the quests, diaries, combat achievements and collection log ranks you'd done before. Switch it off and your name comes off. Switch off only Automatic upload and your name stays, without a link to your profile.</p>
     <p class="muted small">Names and progress are uploaded by players and aren't verified. Is someone using your name? Report it privately to <a id="report"></a>. For any other problem, <a id="issue" target="_blank" rel="noopener noreferrer">post it on GitHub</a>, where anyone can read it.</p>
   </main>
+  <footer class="foot muted small"><a id="yourdata" href="https://tasks.taskmasterhq.app/your-data.html">What happens to your data</a></footer>
   <script type="module" src="hiscores.js"></script>
 </body>
 </html>

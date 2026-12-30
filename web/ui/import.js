@@ -14,7 +14,7 @@ const importBoxHTML = () => `
       placeholder="Click here and press Ctrl+V to paste the profile you copied in RuneLite"></textarea>
     <div class="importrow">
       <label class="btn tiny">Choose profile file<input type="file" accept=".json,application/json" hidden></label>
-      <span class="muted small">or drag the file onto this page. RuneLite saves it in <code>.runelite\\osrs-taskmaster</code> (Show profile file in the panel).</span>
+      <span class="muted small">or drag the file onto this page. RuneLite keeps it in <code>.runelite\\plugin-data\\osrs-taskmaster</code>, or click <b>Save profile as...</b> in the panel.</span>
     </div>
     <p class="error importerr" role="alert" hidden></p>
   </div>`;
