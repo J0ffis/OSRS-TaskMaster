@@ -18,13 +18,20 @@ preview_urls = false
 [vars]
 ALLOWED_ORIGINS = "https://tasks.taskmasterhq.app,https://hiscores.taskmasterhq.app,https://j0ffis.github.io"
 
+# Run near the database instead of near the player: most requests ask it several things in turn, which adds up
+# for players far from it. The nearest Cloudflare location to this cloud region.
+# (https://developers.cloudflare.com/workers/configuration/placement/)
+[placement]
+region = "aws:us-east-2"
+
 # The hourly clean-up (src/cleanup.js): profiles without an upload for three months, and the counts of new
 # profiles whose hour is over.
 [triggers]
 crons = ["17 * * * *"]
 
 # Rate limit (Cloudflare's Workers rate limiting binding): the public name lookup, deletes and link
-# resets, each up to 20 a minute per IP address (per /64 network for IPv6: src/limits.js). Cloudflare counts per location and only roughly.
+# resets, each up to 20 a minute per IP address (per /64 network for IPv6: src/limits.js). Cloudflare counts
+# roughly, and per location where the service runs: with [placement] that is one for everyone, whose addresses are still counted apart.
 # src/index.js runs without it if this block is removed (only the 30 s upload gap then limits
 # anything). namespace_id is any number not used by another limiter in the Cloudflare account.
 [[ratelimits]]
