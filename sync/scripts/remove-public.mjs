@@ -38,7 +38,7 @@ const id = valueOf("--id");
 const known = ["--delete", "--block", "--unblock", "--local", "--remote", ...VALUED];
 const odd = args.find((a, i) => a.startsWith("--") && !known.includes(a) && !VALUED.includes(args[i - 1]));
 
-// The same shape the service accepts for a player name (src/index.js), so nothing else can end up
+// The same shape the service accepts for a player name (src/keys.js), so nothing else can end up
 // in the SQL below, and the same normalisation (normName there).
 if (!name || !/^[A-Za-z0-9 _-]{1,12}$/.test(name) || (id !== null && !/^[A-Za-z0-9_-]{22}$/.test(id)) || odd || (unblock && (block || del))) {
   console.error('Usage: node scripts/remove-public.mjs "<player name>" [--delete] [--block | --unblock] [--id <profile id>] [--local] [--persist-to <folder>]');
