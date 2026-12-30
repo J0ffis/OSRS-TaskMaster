@@ -90,7 +90,9 @@ async function player() {
 const share = { supplies: { asOf: 1_700_000_000_000, counts: COUNTS } };
 
 function nothingShown(seen, when) {
-  assert.doesNotMatch(seen.text, NUMBERS, `${when}: no number from the bank`);
+  // Without the times and ids: their digits can hold any number by chance.
+  const text = seen.text.replace(/"(picksAt|updatedAt|uploadedAt)":\d+/g, "").replace(/"id":"[\w-]{22}"/g, "");
+  assert.doesNotMatch(text, NUMBERS, `${when}: no number from the bank`);
   assert.doesNotMatch(seen.text, /bank visit|you hold|supplies":|visitorRoute/, `${when}: nor anything that says there is one`);
   assert.deepEqual(seen.picks.picks.tiers.Quick.map((p) => p.id), ["quest:Animal Magnetism"], `${when}: no supply goal rows, met or not; the others stay`);
   assert.equal(seen.picks.picks.tiers.Quick[0].pts, 25);

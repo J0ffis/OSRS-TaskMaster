@@ -236,7 +236,7 @@ exports[`sample account \"gim\", default filters 1`] = `
 == Quick: top 15 of 83
 Quick     levels    56  Train Sailing to 50  | 45 → 50: 37K XP to go. About 2 hours.
 Quick     clog      39  Get any missing Spirit piece  | 4 still missing from Tempoross: Spirit angler top, Spirit angler waders, Spirit angler boots, Spirit flakes
-Quick     clog      36  Get any missing Ancient page  | 23 still missing from My Notes: Ancient page, Ancient page, Ancient page, Ancient page…
+Quick     clog      36  Get any missing Ancient page  | 23 still missing from My Notes: Ancient page ×23
 Quick     combat    35  Perfect Scurrius  | Scurrius: Kill Scurrius in a private instance without taking damage from the following attacks: Tail Swipe and Falling Bricks. Pray correctly against the following attacks: Flying Fur and Bolts of Electricity.
 Quick     combat    35  Amoxliatl Champion  | Amoxliatl: Kill Amoxliatl once.
 Quick     combat    35  Temotli Triumph  | Amoxliatl: Kill Amoxliatl using only glacial temotli as a weapon.
@@ -260,7 +260,7 @@ Medium    clog      50  Complete the Hunter Guild log  | 3/6 slots. Missing: Gui
 Medium    clog      47  Complete the Hespori log  | 2/4 slots. Missing: Bottomless compost bucket, Attas seed.
 Medium    clog      40  Complete the Scurrius log  | 0/2 slots. Missing: Scurrius' spine (plus the pet).
 Medium    levels    40  Train Runecraft to 70  | 66 → 70: 217K XP to go. About 3–4 hours.
-Medium    clog      38  Get any missing piece of Chompy bird set  | 13 still missing from Chompy Bird Hunting: Chompy bird hat, Chompy bird hat, Chompy bird hat, Chompy bird hat…
+Medium    clog      38  Get any missing piece of Chompy bird set  | 13 still missing from Chompy Bird Hunting: Chompy bird hat ×13
 Medium    combat    38  Zulrah Adept  | Zulrah: Kill Zulrah 25 times.
 Medium    combat    38  Novice Tomb Explorer  | Tombs of Amascut: Entry Mode: Complete the Tombs of Amascut in Entry mode (or above) once.
 Medium    combat    38  Confident Raider  | Tombs of Amascut: Entry Mode: Complete a Tombs of Amascut raid at level 100 or above.
@@ -292,7 +292,7 @@ Challenge clog      30  Complete The Nightmare log  | 1/12 slots. Missing: Inqui
 Challenge clog      29  Complete The Fractured Archive log  | 1/17 slots. Missing: Obligator (uncharged), Ascension crossbows, Zorya's tome (uncharged), Rondache and 11 more (plus the pet).
 Challenge clog      27  Complete the Nex log  | 0/8 slots. Missing: Ancient hilt, Nihil horn, Zaryte vambraces, Torva full helm (damaged) and 3 more (plus the pet).
 Challenge clog      24  Complete the Corporeal Beast log  | 0/7 slots. Missing: Elysian sigil, Spectral sigil, Arcane sigil, Holy elixir and 2 more (plus the pet).
-Challenge clog      24  Complete the Sea Treasures log  | 1/17 slots. Missing: Medallion fragment, Medallion fragment, Medallion fragment, Medallion fragment and 12 more.
+Challenge clog      24  Complete the Sea Treasures log  | 1/17 slots. Missing: Medallion fragment ×8, Sailors' amulet (inert), Rusty locket, Mouldy block and 5 more.
 Challenge clog      20  Complete the Miscellaneous log  | 9/63 slots. Missing: Dragon warhammer, Big swordfish, Big shark, Giant blue krill and 48 more (plus the pet).
 Challenge clog      18  Complete the Slayer log  | 16/95 slots. Missing: Crawling hand, Cockatrice head, Basilisk head, Kurask head and 75 more.
 Challenge clog      12  Complete the Tombs of Amascut log  | 5/27 slots. Missing: Tumeken's shadow (uncharged), Elidinis' ward, Masori mask, Masori body and 17 more (plus the pet).
@@ -346,7 +346,7 @@ Quick     clog      43  Get Bolt rack  | From the Barrows Chests collection log 
 Quick     combat    42  Noxious Foe  | Aberrant Spectre: Kill an Aberrant Spectre.
 Quick     combat    42  Deranged Archaeologist Novice  | Deranged Archaeologist: Kill the Deranged Archaeologist 10 times.
 Quick     clog      36  Get any missing Spirit piece  | 5 still missing from Tempoross: Spirit angler headband, Spirit angler top, Spirit angler waders, Spirit angler boots…
-Quick     clog      36  Get any missing Ancient page  | 23 still missing from My Notes: Ancient page, Ancient page, Ancient page, Ancient page…
+Quick     clog      36  Get any missing Ancient page  | 23 still missing from My Notes: Ancient page ×23
 Quick     combat    35  Brutal, Big, Black and Firey  | Brutal Black Dragon: Kill a Brutal Black Dragon.
 Quick     combat    35  Quick Cutter  | Bryophyta: Kill all 3 of Bryophyta's growthlings within 3 seconds of the first one dying.
 Quick     combat    35  Demonic Weakening  | Skotizo: Kill Skotizo with no altars active.
@@ -393,7 +393,7 @@ Long      clog      50  Complete The Hueycoatl log  | 3/6 slots. Missing: Dragon
 Challenge clog      36  Complete the Nex log  | 2/8 slots. Missing: Ancient hilt, Zaryte vambraces, Torva full helm (damaged), Torva platelegs (damaged) and 1 more (plus the pet).
 Challenge clog      32  Complete The Nightmare log  | 3/12 slots. Missing: Inquisitor's mace, Inquisitor's great helm, Nightmare staff, Volatile orb and 4 more (plus the pet).
 Challenge clog      31  Complete the Champion's Challenge log  | 2/11 slots. Missing: Earth warrior champion scroll, Ghoul champion scroll, Giant champion scroll, Goblin champion scroll and 5 more.
-Challenge clog      29  Complete the Sea Treasures log  | 4/17 slots. Missing: Medallion fragment, Medallion fragment, Medallion fragment, Medallion fragment and 9 more.
+Challenge clog      29  Complete the Sea Treasures log  | 4/17 slots. Missing: Medallion fragment ×8, Rusty locket, Dull knife, Rusty coin and 2 more.
 Challenge clog      27  Complete The Fractured Archive log  | 0/17 slots. Missing: Obligator (uncharged), Ascension crossbows, Zorya's tome (uncharged), Rondache and 12 more (plus the pet).
 Challenge clog      26  Complete the Slayer log  | 22/95 slots. Missing: Crawling hand, Basilisk head, Kurask head, Abyssal head and 69 more.
 Challenge clog      24  Complete the Corporeal Beast log  | 0/7 slots. Missing: Elysian sigil, Spectral sigil, Arcane sigil, Holy elixir and 2 more (plus the pet).
@@ -511,7 +511,7 @@ Long      clog      37  Get any missing Guthan's piece  | 3 still missing from B
 == Challenge: top 14 of 14
 Challenge clog      38  Complete the Barrows Chests log  | 9/25 slots. Missing: Karil's coif, Dharok's helm, Guthan's helm, Verac's helm and 12 more.
 Challenge clog      34  Complete the Champion's Challenge log  | 3/11 slots. Missing: Giant champion scroll, Goblin champion scroll, Hobgoblin champion scroll, Imp champion scroll and 4 more.
-Challenge clog      27  Complete the Sea Treasures log  | 3/17 slots. Missing: Medallion fragment, Medallion fragment, Medallion fragment, Medallion fragment and 10 more.
+Challenge clog      27  Complete the Sea Treasures log  | 3/17 slots. Missing: Medallion fragment ×7, Sailors' amulet (inert), Rusty locket, Broken compass and 4 more.
 Challenge clog      26  Complete the Nex log  | 1/8 slots. Missing: Ancient hilt, Nihil horn, Zaryte vambraces, Torva platebody (damaged) and 2 more (plus the pet).
 Challenge clog      22  Complete The Fractured Archive log  | 0/17 slots. Missing: Obligator (uncharged), Ascension crossbows, Zorya's tome (uncharged), Rondache and 12 more (plus the pet).
 Challenge clog      22  Complete The Nightmare log  | 1/12 slots. Missing: Inquisitor's mace, Inquisitor's great helm, Inquisitor's hauberk, Inquisitor's plateskirt and 6 more (plus the pet).
@@ -592,7 +592,7 @@ Quick     combat    42  Big, Black and Fiery  | Black Dragon: Kill a Black Drago
 Quick     combat    42  A Demon's Best Friend  | Hellhound: Kill a Hellhound.
 Quick     combat    42  Let them fight  | Royal Titans: Kill the Royal Titans while having them kill a total of 10 elementals.
 Quick     clog      41  Get any missing Spirit piece  | 3 still missing from Tempoross: Spirit angler headband, Spirit angler waders, Spirit flakes
-Quick     clog      36  Get any missing Ancient page  | 23 still missing from My Notes: Ancient page, Ancient page, Ancient page, Ancient page…
+Quick     clog      36  Get any missing Ancient page  | 23 still missing from My Notes: Ancient page ×23
 Quick     combat    35  Deranged Archaeologist Champion  | Deranged Archaeologist: Kill the Deranged Archaeologist 25 times.
 
 == Medium: top 15 of 295
@@ -633,7 +633,7 @@ Long      combat    40  Finish every Hard task at Amoxliatl  | Tasks: “Amoxlia
 Challenge clog      34  Complete the Champion's Challenge log  | 3/11 slots. Missing: Ghoul champion scroll, Goblin champion scroll, Hobgoblin champion scroll, Imp champion scroll and 4 more.
 Challenge clog      26  Complete the Nex log  | 1/8 slots. Missing: Ancient hilt, Nihil horn, Torva full helm (damaged), Torva platebody (damaged) and 2 more (plus the pet).
 Challenge clog      26  Complete the Fortis Colosseum log  | 1/9 slots. Missing: Dizana's quiver (uncharged), Sunfire fanatic cuirass, Sunfire fanatic chausses, Sunfire fanatic helm and 3 more (plus the pet).
-Challenge clog      26  Complete the Sea Treasures log  | 2/17 slots. Missing: Medallion fragment, Medallion fragment, Medallion fragment, Medallion fragment and 11 more.
+Challenge clog      26  Complete the Sea Treasures log  | 2/17 slots. Missing: Medallion fragment ×7, Sailors' amulet (inert), Rusty locket, Mouldy block and 5 more.
 Challenge clog      25  Complete the Miscellaneous log  | 13/63 slots. Missing: Big swordfish, Big shark, Big bass, Giant blue krill and 44 more (plus the pet).
 Challenge clog      24  Complete The Fractured Archive log  | 1/17 slots. Missing: Obligator (uncharged), Ascension crossbows, Zorya's tome (uncharged), Rondache and 11 more (plus the pet).
 Challenge clog      22  Complete The Nightmare log  | 1/12 slots. Missing: Inquisitor's mace, Inquisitor's great helm, Inquisitor's hauberk, Inquisitor's plateskirt and 6 more (plus the pet).
@@ -748,7 +748,7 @@ Long      clog      33  Get Torag's platebody  | From the Barrows Chests collect
 == Challenge: top 10 of 10
 Challenge clog      39  Complete the Barrows Chests log  | 10/25 slots. Missing: Dharok's helm, Guthan's helm, Verac's helm, Karil's leathertop and 11 more.
 Challenge clog      26  Complete the Champion's Challenge log  | 0/11 slots. Missing: Earth warrior champion scroll, Ghoul champion scroll, Giant champion scroll, Goblin champion scroll and 7 more.
-Challenge clog      26  Complete the Sea Treasures log  | 2/17 slots. Missing: Medallion fragment, Medallion fragment, Medallion fragment, Medallion fragment and 11 more.
+Challenge clog      26  Complete the Sea Treasures log  | 2/17 slots. Missing: Medallion fragment ×7, Sailors' amulet (inert), Rusty locket, Mouldy block and 5 more.
 Challenge clog      22  Complete the Nex log  | 0/8 slots. Missing: Ancient hilt, Nihil horn, Zaryte vambraces, Torva full helm (damaged) and 3 more (plus the pet).
 Challenge clog      22  Complete The Fractured Archive log  | 0/17 slots. Missing: Obligator (uncharged), Ascension crossbows, Zorya's tome (uncharged), Rondache and 12 more (plus the pet).
 Challenge clog      19  Complete the Fortis Colosseum log  | 0/9 slots. Missing: Dizana's quiver (uncharged), Sunfire fanatic cuirass, Sunfire fanatic chausses, Sunfire fanatic helm and 4 more (plus the pet).
@@ -799,7 +799,7 @@ exports[`sample account \"main\", default filters 1`] = `
 == Quick: top 15 of 77
 Quick     levels    54  Train Sailing to 60  | 55 → 60: 93K XP to go. About 1 hour.
 Quick     clog      41  Get any missing Spirit piece  | 4 still missing from Tempoross: Spirit angler headband, Spirit angler waders, Spirit angler boots, Spirit flakes
-Quick     clog      40  Get any missing Ancient page  | 15 still missing from My Notes: Ancient page, Ancient page, Ancient page, Ancient page…
+Quick     clog      40  Get any missing Ancient page  | 15 still missing from My Notes: Ancient page ×15
 Quick     levels    36  Train Prayer to 80  | 77 → 80: 372K XP to go. Under an hour.
 Quick     combat    35  A Smashing Time  | Gargoyle: Kill a Gargoyle.
 Quick     clog      34  Get Bolt rack  | From the Barrows Chests collection log page (Bosses tab).
@@ -939,7 +939,7 @@ Long      clog      35  Get any missing Verac's piece  | 3 still missing from Ba
 == Challenge: top 13 of 13
 Challenge clog      33  Complete the Barrows Chests log  | 5/25 slots. Missing: Karil's coif, Ahrim's hood, Guthan's helm, Torag's helm and 16 more.
 Challenge clog      29  Complete the Champion's Challenge log  | 1/11 slots. Missing: Earth warrior champion scroll, Giant champion scroll, Goblin champion scroll, Hobgoblin champion scroll and 6 more.
-Challenge clog      27  Complete the Sea Treasures log  | 3/17 slots. Missing: Medallion fragment, Medallion fragment, Medallion fragment, Medallion fragment and 10 more.
+Challenge clog      27  Complete the Sea Treasures log  | 3/17 slots. Missing: Medallion fragment ×8, Rusty locket, Broken compass, Rusty coin and 3 more.
 Challenge clog      23  Complete the Fortis Colosseum log  | 1/9 slots. Missing: Dizana's quiver (uncharged), Sunfire fanatic cuirass, Sunfire fanatic chausses, Sunfire fanatic helm and 3 more (plus the pet).
 Challenge clog      22  Complete the Nex log  | 0/8 slots. Missing: Ancient hilt, Nihil horn, Zaryte vambraces, Torva full helm (damaged) and 3 more (plus the pet).
 Challenge clog      22  Complete The Fractured Archive log  | 0/17 slots. Missing: Obligator (uncharged), Ascension crossbows, Zorya's tome (uncharged), Rondache and 12 more (plus the pet).
