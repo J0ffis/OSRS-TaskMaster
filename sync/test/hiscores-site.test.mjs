@@ -23,7 +23,7 @@ test("hiscores page: the build holds the page and everything it loads, and nothi
     assert.deepEqual(loads("hiscores.js", readFileSync(join(out, "hiscores.js"), "utf8")), ["config.js"]);
     // Every file: not inside another site's page, and only as the type it is.
     const headers = readFileSync(join(out, "_headers"), "utf8");
-    assert.match(headers, /^\/\*\n(  \S+: .+\n)+$/, "Cloudflare's format");
+    assert.match(headers, /^\/\*\n( {2}\S+: .+\n)+$/, "Cloudflare's format");
     for (const h of ["Content-Security-Policy: frame-ancestors 'none'", "X-Frame-Options: DENY", "X-Content-Type-Options: nosniff"]) assert.ok(headers.includes(`  ${h}\n`), h);
   } finally {
     rmSync(out, { recursive: true, force: true });

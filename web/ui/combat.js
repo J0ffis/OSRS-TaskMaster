@@ -121,7 +121,6 @@ function renderCaPlanner() {
   const plan = caTierPlan(state.snap, caPick.tier, { maxTier: caPick.maxTier });
   const pickedOf = (b) => b.tasks.filter((t) => caPick.tasks.has(String(t.id)));
   const picked = plan.bosses.filter((b) => pickedOf(b).length);
-  const pickedTasks = picked.reduce((n, b) => n + pickedOf(b).length, 0);
   const pts = picked.reduce((n, b) => n + pickedOf(b).reduce((s, t) => s + caPts(t), 0), 0);
   const pct = Math.min(100, Math.round(((plan.have + pts) / plan.need) * 100));
   const status = pts >= plan.gap

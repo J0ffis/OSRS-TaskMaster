@@ -21,7 +21,7 @@ test("launchers: every .bat file's script exists, isn't empty and is ASCII-only"
       const src = readFileSync(file, "latin1");
       assert.ok(src.trim().length > 200, `${m[1]} (run by ${bat}) is empty`);
       assert.ok(/^param\(/m.test(src), `${m[1]} has its param block`);
-      assert.ok(!/[^\x00-\x7f]/.test(src), `${m[1]} has a non-ASCII character`);
+      assert.ok(!/[\u0080-\uffff]/.test(src), `${m[1]} has a non-ASCII character`);
     }
   }
 });

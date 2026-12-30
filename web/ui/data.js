@@ -6,7 +6,7 @@ import { cleanServerText } from "../server-text.js";
 import { cleanProfile } from "../clean-profile.js";
 import { leagueBadgesToShare, showcaseToShare } from "../recommender.js";
 import { addressFor } from "../address.js";
-import { applyFocus, keepUpload, saveGoals, unchangedUpload, withoutWealth } from "./publish.js";
+import { applyFocus, keepUpload, unchangedUpload, withoutWealth } from "./publish.js";
 import { SAMPLE, sampleAccount, state, storeName } from "./state.js";
 import { showError, trackPrevious } from "./progress.js";
 import { loadMarks } from "./marks.js";

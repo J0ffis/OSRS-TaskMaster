@@ -220,7 +220,7 @@ function pickerHTML(kind) {
     return `<li><button type="button" class="pick${on ? " on" : ""}" data-showcase-pick="${esc(c.key)}" aria-pressed="${on}">
       ${choiceIcon(c)}<span class="grow">${esc(c.name)}${extra}</span><span class="muted small">${esc(choiceDetail(kind, c))}</span></button></li>`;
   };
-  let shown, more = 0;
+  let shown, more;
   if (q) {
     const hits = all.filter((c) => c.name.toLowerCase().includes(q));
     shown = hits.slice(0, PICKER_MAX);

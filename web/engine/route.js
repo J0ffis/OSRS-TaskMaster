@@ -267,7 +267,7 @@ export function planRoute(snap, goals = [], opts = {}) {
   for (const g of goals) {
     const title = goalTitle(g);
     if (goalProgress(g, snap).done) { done.push(title); continue; }
-    let root = null;
+    let root;
     switch (g.type) {
       case "skill": root = levelNode(g.skill, g.level); break;
       case "xp": root = skillNode(g.skill, g.xp, `Push ${cap(g.skill)} to ${fmt(g.xp)} XP`); break;

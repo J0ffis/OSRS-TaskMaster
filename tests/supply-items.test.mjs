@@ -13,7 +13,7 @@ const norm = (s) => s.replace(/\r\n/g, "\n");
 
 test("supply items: the plugin's SupplyItems.java matches the website's list", () => {
   const java = readFileSync(join(root, "plugin/src/main/java/com/osrstaskmaster/SupplyItems.java"), "utf8");
-  assert.equal(norm(java), norm(supplyItemsJava()), "run scripts\Update-SupplyItems.ps1 and commit SupplyItems.java");
+  assert.equal(norm(java), norm(supplyItemsJava()), "run scripts\\Update-SupplyItems.ps1 and commit SupplyItems.java");
 });
 
 test("supply items: every entry has a known category and every quest item is included", () => {
