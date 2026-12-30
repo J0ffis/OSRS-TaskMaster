@@ -14,8 +14,8 @@ name: Upload service
 on:
   push:
     paths: ["sync/**", "web/knowledge-base.js", "web/points.js", "web/recommender.js", "web/samples/**", "web/data/**", "tests/fixtures/game-names.json", "web/hiscores.*", "web/config.js", "web/styles.css", "web/icon.svg", "scripts/Start-LocalTaskMaster.ps1", ".github/workflows/upload-service.yml"]
-  pull_request:
-    paths: ["sync/**", "web/knowledge-base.js", "web/points.js", "web/recommender.js", "web/samples/**", "web/data/**", "tests/fixtures/game-names.json", "web/hiscores.*", "web/config.js", "web/styles.css", "web/icon.svg", "scripts/Start-LocalTaskMaster.ps1", ".github/workflows/upload-service.yml"]
+  # Pull requests: checks.yml runs this when one of the paths above changed.
+  workflow_call:
   workflow_dispatch:
 
 permissions:

@@ -132,8 +132,11 @@ npm run test:update   # accept intended changes to the suggestions, then review 
 
 The publish workflow runs the same checks first and doesn't publish if they fail. Two more
 workflows run when their part changes: [`plugin.yml`](../.github/workflows/plugin.yml) builds and
-tests the plugin (after checking the Gradle wrapper jar), and
-[`upload-service.yml`](../.github/workflows/upload-service.yml) runs the upload service's tests. The
+tests the plugin (after checking the Gradle wrapper jar; also every Monday, in case a RuneLite update
+broke it), and
+[`upload-service.yml`](../.github/workflows/upload-service.yml) runs the upload service's tests.
+On a pull request, [`checks.yml`](../.github/workflows/checks.yml) runs the website's checks and
+whichever of those two are needed, and ends in one result, **All checks**. The
 plugin tests run locally with `plugin\gradlew.bat -p plugin test` (Java 17 as above). The data guards
 (`tests/guards.test.mjs`) fail if any suggestion shows "undefined", "NaN" or a progress outside
 0–100%, and check that `profileIssues` flags impossible profiles (a level that doesn't match its XP,
