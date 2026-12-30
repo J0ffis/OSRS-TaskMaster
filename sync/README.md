@@ -338,7 +338,8 @@ npx wrangler rollback <version id>
 ```
 
 The hiscores page is its own Worker: add `--config hiscores.toml` to both. Check `/v1` afterwards: `commit` is
-the older one. Then fix the code on a branch: the next `npm run deploy` replaces what you went back to.
+the older one. Settings outside the code don't go back with it: `[placement]` (where the service runs) stays as the
+last deploy set it, so take it out of `wrangler.toml` and deploy to switch it off. Then fix the code on a branch: the next `npm run deploy` replaces what you went back to.
 
 ## Restoring the database
 
