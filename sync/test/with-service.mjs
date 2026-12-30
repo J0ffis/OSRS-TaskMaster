@@ -60,7 +60,7 @@ async function run(files) {
   stops.push(stop);
   const failed = (message, out = "") => ({ ok: false, out: `${out}\n${message}\n--- wrangler dev output ---\n${log.slice(-4000)}` });
   try {
-    const schema = await finish([wrangler, "d1", "execute", "taskmaster", "--local", "--persist-to", state, "--file=schema.sql"]);
+    const schema = await finish([join(sync, "scripts", "migrate.mjs"), "--local", "--persist-to", state]);
     if (schema.code !== 0) return failed("Couldn't create the scratch database.", schema.out);
 
     const port = await freePort();

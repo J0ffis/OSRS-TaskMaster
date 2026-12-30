@@ -50,8 +50,8 @@ CREATE TABLE IF NOT EXISTS hiscore_tasks (
 
 -- The hiscores' All-time tab: quests, diaries, combat tasks and collection log ranks a player has
 -- done, whenever that was, plus the tasks in hiscore_tasks, each once (src/alltime.js). One row per profile that
--- has joined. Whether it shows is hiscores.listed. A table of its own, because this file can only
--- add tables to a database that already has the others.
+-- has joined. Whether it shows is hiscores.listed. A table of its own, because
+-- the live database already had the others.
 CREATE TABLE IF NOT EXISTS hiscore_alltime (
   id    TEXT PRIMARY KEY,
   pts   INTEGER NOT NULL DEFAULT 0,
