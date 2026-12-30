@@ -607,7 +607,7 @@ const SHOWN = "json_extract(picks, '$.view.showcase.hiscore') AS badge, json_ext
  * when the player is online), the supply counts, and the league trophies, which come apart so that only
  * the chosen ones go back in (profileResponse). Done by the database: a visit then costs no parsing here.
  */
-const FOR_VISITORS = "json_remove(profile, '$.supplies', '$.slayer.finished', '$.leagueTrophies') AS profile, json_extract(profile, '$.leagueTrophies') AS trophies";
+const FOR_VISITORS = "json_remove(profile, '$.supplies', '$.slayer.finished', '$.leagueTrophies') AS profile, profile -> '$.leagueTrophies' AS trophies";
 
 async function readById(request, env, id) {
   if (!ID_RE.test(id)) throw new HttpError(404, "No profile here");
@@ -914,8 +914,8 @@ function cleanSupplies(s) {
 /** What FOR_VISITORS read, with the league trophies the owner chose to show (`badges`: those leagues, as JSON). */
 function withChosenTrophies({ profile, trophies, badges }) {
   if (!trophies || !badges) return profile;
-  const chosen = new Set(JSON.parse(badges));
-  const shown = JSON.parse(trophies).filter((t) => chosen.has(t.league));
+  const chosen = new Set(JSON.parse(badges)), all = JSON.parse(trophies);
+  const shown = Array.isArray(all) ? all.filter((t) => chosen.has(t?.league)) : []; // older rows hold what was sent
   return shown.length ? `{"leagueTrophies":${JSON.stringify(shown)},${profile.slice(1)}` : profile;
 }
 
