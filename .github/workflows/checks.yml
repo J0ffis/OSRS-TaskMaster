@@ -3,6 +3,7 @@
 # something they test changed, and a check that doesn't run can't be required.
 #
 # - The website's checks take seconds, and some compare it with the plugin and the service: always run.
+#   So does the code check, which reads all the JavaScript.
 # - plugin.yml, upload-service.yml and browser.yml run when a file in their own "paths" changed
 #   (scripts/changed-checks.mjs reads those lists, so they are only written there).
 # - "All checks" fails if any of them failed or was cancelled. One that wasn't needed counts as fine.
@@ -52,6 +53,20 @@ jobs:
       - name: Suggestion tests
         run: node --test "tests/*.test.mjs"
 
+  lint:
+    name: Code check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install ESLint
+        run: npm ci --no-audit --no-fund
+      - name: Likely mistakes in the JavaScript (eslint.config.mjs)
+        run: npm run lint
+
   plugin:
     name: Plugin
     needs: changes
@@ -72,7 +87,7 @@ jobs:
 
   all:
     name: All checks
-    needs: [changes, website, plugin, upload-service, browser]
+    needs: [changes, website, lint, plugin, upload-service, browser]
     if: always()
     runs-on: ubuntu-latest
     steps:

@@ -128,7 +128,7 @@ talk to the local upload service, not the live one.
 
 ## Checks and tests
 
-With [Node.js](https://nodejs.org/) installed (only the browser tests need packages):
+With [Node.js](https://nodejs.org/) installed (only the browser tests and the code check need packages):
 
 ```powershell
 npm run check         # web/knowledge-base.js: misspelt names, tiers that don't exist, game data over 90 days old
@@ -139,12 +139,14 @@ npm run test:update   # accept intended changes to the suggestions, then review 
 The browser tests (`tests/browser/`, [Playwright](https://playwright.dev/)) open the website in Chromium with the sample
 accounts and a throwaway copy of the upload service, and check its pages against
 [axe](https://github.com/dequelabs/axe-core)'s accessibility rules. The browser can't reach any other address. The website itself
-still has no packages and no build step.
+still has no packages and no build step. `npm run lint` checks all the JavaScript for likely mistakes with
+[ESLint](https://eslint.org/) (rules in `eslint.config.mjs`: none are about layout or taste).
 
 ```powershell
 npm install                                    # once; and once more in sync\
 npx playwright install chromium --only-shell   # once: the browser they use
 npm run test:browser
+npm run lint
 ```
 
 The publish workflow runs the same checks first and doesn't publish if they fail. Three more
@@ -157,7 +159,7 @@ Every six hours [`service-check.yml`](../.github/workflows/service-check.yml) as
 whether it is well, and GitHub emails when it isn't.
 Every month [`game-data.yml`](../.github/workflows/game-data.yml) runs `check-game-data.mjs`. It fails, and
 GitHub emails, when the game has something new; its log lists what.
-On a pull request, [`checks.yml`](../.github/workflows/checks.yml) runs the website's checks and
+On a pull request, [`checks.yml`](../.github/workflows/checks.yml) runs the website's checks, the code check and
 whichever of those three are needed, and ends in one result, **All checks**. The
 plugin tests run locally with `plugin\gradlew.bat -p plugin test` (Java 17 as above). The data guards
 (`tests/guards.test.mjs`) fail if any suggestion shows "undefined", "NaN" or a progress outside

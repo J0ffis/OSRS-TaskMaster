@@ -12,7 +12,7 @@ import { implausible } from "../src/plausible.js";
 import { finishedTasks, listedTasks } from "../src/tasks.js";
 import { taskWorth } from "../src/worth.js";
 import { gameTasksModule, OUT } from "../scripts/build-game-tasks.mjs";
-import { newKey, player, scratch, sql, api, profile, uniq } from "./helpers.mjs";
+import { player, scratch, sql, api, profile } from "./helpers.mjs";
 
 const json = (f) => JSON.parse(readFileSync(new URL(`../../web/${f}`, import.meta.url), "utf8"));
 setDropRates(json("data/drop-rates.json"));

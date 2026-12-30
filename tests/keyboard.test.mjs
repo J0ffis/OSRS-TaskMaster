@@ -1,5 +1,6 @@
 // Keyboard and screen readers: focus stays put when the page is redrawn, the arrow keys move between
-// buttons, and the page says what a screen reader needs. (In a real browser: by hand, until N8.)
+// buttons, and the page says what a screen reader needs. (In a real browser: tests/browser.)
+/* global document -- page-stub.mjs makes one */
 
 import { html } from "./page-stub.mjs";
 import { test } from "node:test";

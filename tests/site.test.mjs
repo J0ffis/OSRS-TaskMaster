@@ -185,6 +185,7 @@ test("site: the hiscores and the main website link to each other, live and on th
   assert.ok(page.includes(`id="home" href="${live.WEBSITE_URL}"`), "the hiscores' logo");
   assert.ok(page.includes(`rel="canonical" href="${live.HISCORES_URL}"`));
   assert.match(js, /\$\("home"\)\.href = WEBSITE_URL/);
+  // eslint-disable-next-line no-template-curly-in-string -- it is the page's own code
   assert.ok(js.includes("`${WEBSITE_URL}#${encodeURIComponent(p.name)}`"), "public names open on the main website");
   assert.match(js, /else location\.replace\(HISCORES_URL\)/, "opened on the main website, it forwards");
 });

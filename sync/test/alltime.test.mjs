@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { POINTS, taskPoints } from "../../web/points.js";
+import { taskPoints } from "../../web/points.js";
 import { allTime as total, finishedEver } from "../src/alltime.js";
 import { COMBAT_TASKS } from "../src/game-tasks.js";
 import { finishedTasks, listedTasks } from "../src/tasks.js";

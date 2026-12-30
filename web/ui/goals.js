@@ -193,7 +193,7 @@ export function renderGoalFields() {
   const s = state.snap;
   const t = $("#gtype").value;
   const opts = (arr) => arr.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
-  let html = "";
+  let html;
   if (t === "skill") {
     html = `<select name="skill" aria-label="Skill">${SKILLS.filter((k) => s.skills?.[k] && s.skills[k].level < 99).map((k) => `<option value="${k}">${cap(k)} (${s.skills[k].level})</option>`).join("")}</select>
             <input name="level" type="number" min="2" max="99" value="99" aria-label="Target level">`;

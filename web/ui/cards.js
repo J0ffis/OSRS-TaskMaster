@@ -153,7 +153,7 @@ export function renderSlayer() {
 // page when one matches and lists results otherwise. Links only open when clicked.
 
 const WIKI = "https://oldschool.runescape.wiki";
-const wikiTitle = (t) => String(t).replace(/ /g, " ").trim();
+const wikiTitle = (t) => String(t).replace(/\u00a0/g, " ").trim();
 export const wikiPage = (title, section) => `${WIKI}/w/${encodeURIComponent(wikiTitle(title).replace(/ /g, "_"))}${section ? `#${encodeURIComponent(section)}` : ""}`;
 export const wikiGo = (term) => `${WIKI}/w/Special:Search?search=${encodeURIComponent(wikiTitle(term))}&go=Go`;
 
