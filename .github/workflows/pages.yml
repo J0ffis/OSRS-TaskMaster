@@ -12,8 +12,8 @@ name: Publish website
 on:
   push:
     branches: [main]
-    # scripts/update-quest-reqs.mjs is in the list because tests/quest-reqs.test.mjs imports it.
-    paths: ["web/**", "tests/**", "scripts/update-quest-reqs.mjs", "package.json", ".github/workflows/pages.yml"]
+    # scripts/update-quest-reqs.mjs and check-game-data.mjs are in the list because tests import them.
+    paths: ["web/**", "tests/**", "scripts/update-quest-reqs.mjs", "scripts/check-game-data.mjs", "package.json", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:

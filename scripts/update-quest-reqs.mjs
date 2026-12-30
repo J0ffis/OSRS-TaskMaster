@@ -32,7 +32,7 @@ const SKILLS = new Set(["attack", "strength", "defence", "ranged", "prayer", "ma
   "crafting", "mining", "smithing", "fishing", "cooking", "firemaking", "woodcutting", "agility", "herblore",
   "thieving", "fletching", "slayer", "farming", "construction", "hunter", "sailing"]);
 
-const decode = (s) => s.replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&nbsp;/g, " ");
+export const decode = (s) => s.replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&nbsp;/g, " ");
 
 /** "[[Barbarian_Training#Pyre|pyre ship]]" -> "Barbarian Training". */
 const linkTarget = (t) => decode(t.split("|")[0].split("#")[0].replace(/_/g, " ").trim());
