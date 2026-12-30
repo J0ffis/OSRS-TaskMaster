@@ -3,6 +3,7 @@
 import { store } from "../storage.js";
 import { SYNC_API, UPLOAD_LIVE } from "../config.js";
 import { cleanServerText } from "../server-text.js";
+import { cleanProfile } from "../clean-profile.js";
 import { leagueBadgesToShare, showcaseToShare } from "../recommender.js";
 import { addressFor } from "../address.js";
 import { applyFocus, keepUpload, saveGoals, unchangedUpload, withoutWealth } from "./publish.js";
@@ -31,7 +32,7 @@ export const keyOf = (name) => String(name).trim().toLowerCase().replace(/[\s_-]
 export const local = {
   names: () => store.json("tm.profileNames", []),
   // Cleaned here too, for profiles kept from before pasted ones were cleaned.
-  get: (name) => cleanServerText(store.json(`tm.profile:${keyOf(name)}`, null)),
+  get: (name) => cleanServerText(cleanProfile(store.json(`tm.profile:${keyOf(name)}`, null))),
   put(snap) {
     const name = snap.player.name;
     // Throws when the browser refuses it (storage full or blocked): the caller says so.
@@ -86,6 +87,8 @@ export async function syncApi(path, opts) {
   if (!r.ok) throw Object.assign(new Error(data.error ?? r.statusText), { status: r.status, sync: true });
   // Anyone can upload anything under their own key, and other people see it (public profiles,
   // share links): markup characters are removed from every string before the page uses it.
+  // The profile's damaged parts go first: one uploaded before the service did that may still have some.
+  if (data?.profile) cleanProfile(data.profile);
   return cleanServerText(data);
 }
 

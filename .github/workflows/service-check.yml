@@ -1,0 +1,29 @@
+# Asks the live upload service every six hours whether its database answers and its hourly clean-up
+# still runs (GET /v1/health in sync/src/index.js, which says nothing about players). When it doesn't,
+# this run fails and GitHub emails the owner. Three tries, a minute apart, so a short hiccup doesn't count.
+# GitHub switches scheduled workflows off after 60 days without a commit to the repository, and emails first.
+name: Service check
+
+on:
+  schedule:
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Ask the service
+        run: |
+          for try in 1 2 3; do
+            code=$(curl -sS --max-time 20 -o reply.json -w '%{http_code}' https://sync.taskmasterhq.app/v1/health) || code=none
+            echo "Try $try: answer $code"
+            if [ -f reply.json ]; then cat reply.json; echo; fi
+            if [ "$code" = 200 ]; then exit 0; fi
+            if [ "$try" != 3 ]; then sleep 60; fi
+          done
+          echo "::error::The upload service isn't well. See 'If the service check fails' in sync/README.md."
+          exit 1

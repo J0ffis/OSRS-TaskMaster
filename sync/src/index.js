@@ -29,6 +29,8 @@
 //   GET    /v1/admin/stats        Authorization: Bearer <ADMIN_TOKEN>  the owner's small, anonymous counts
 //                                                               (no names, ids or profiles; 404 until the
 //                                                               ADMIN_TOKEN secret is set)
+//   GET    /v1                                                  that it runs, and the commit it was deployed from
+//   GET    /v1/health                                           whether the database and the hourly clean-up work (*)
 //   (*) rate limited more tightly per network (see tooMany): 429 + Retry-After when over
 //   PUT    /v1/goals/:id          X-Edit-Token: <token>          replace the goals list ({ goals, known }
 //                                                               keeps goals added elsewhere meanwhile)
@@ -52,9 +54,10 @@
 
 import { allTime, finishedEver } from "./alltime.js";
 import { HAS_BANK, MAY_HOLD_BANK, goalsWithoutBank, picksWithoutBank } from "./bank.js";
-import { cleanUp } from "./cleanup.js";
+import { cleanUp, lastCleanUp } from "./cleanup.js";
 import { callerOf, countNewProfile } from "./limits.js";
 import { cleanTaskPoints, finishedTasks, listedTasks } from "./tasks.js";
+import { cleanProfile } from "../../web/clean-profile.js";
 
 // About twice the largest a real one gets: 297 KB on 2026-12-29, with every quest, combat task, log slot,
 // kill count, timed pace and supply filled in (real full accounts are around 250 KB).
@@ -70,6 +73,7 @@ const PICK_TIERS = ["Quick", "Medium", "Long", "Challenge", "Mix", "Clog"];
 const withChallenge = (tiers) => (tiers && tiers.Bonus && !tiers.Challenge ? { ...tiers, Challenge: tiers.Bonus } : tiers);
 const MIN_UPLOAD_GAP_MS = 30_000;            // uploads closer together than this are refused (429, Retry-After)
 const NAME_HOLD_MS = 30 * 24 * 3600 * 1000;  // a public name stays with its account this long after its last upload
+const CLEANUP_LATE_MS = 3 * 3600 * 1000;     // it runs every hour: /v1/health complains after this long without
 const KEY_RE = /^[A-Za-z0-9_-]{32,128}$/;
 const ID_RE = /^[A-Za-z0-9_-]{22}$/;
 
@@ -111,6 +115,7 @@ async function route(request, env) {
     : path === "/v1/profile/rotate" && m === "POST" ? "rotate"
     : path === "/v1/profile/off" && m === "POST" ? "off"
     : path === "/v1/hiscores" && m === "GET" ? "hiscores"
+    : path === "/v1/health" && m === "GET" ? "health"
     : path === "/v1/admin/stats" && m === "GET" ? "admin" : null;
   if (limited && await tooMany(request, env, limited)) {
     return tooManyReply();
@@ -141,7 +146,9 @@ async function route(request, env) {
   if (path === "/v1/hiscores" && m === "GET") return readHiscores(env, url.searchParams);
   if ((p = path.match(/^\/v1\/hiscores\/([^/]+)$/)) && m === "GET") return readOwnRanks(request, env, p[1]);
   if (path === "/v1/admin/stats" && m === "GET") return adminStats(request, env);
-  if (path === "" || path === "/v1") return json({ service: "osrs-taskmaster-sync", ok: true });
+  if (path === "/v1/health" && m === "GET") return health(env);
+  // The commit it was deployed from (scripts/deploy.mjs); null for a local run.
+  if (path === "" || path === "/v1") return json({ service: "osrs-taskmaster-sync", ok: true, commit: env.COMMIT ?? null });
   throw new HttpError(404, "Not found");
 }
 
@@ -168,6 +175,16 @@ const tooManyReply = () => json({ error: "Too many requests from here. Try again
 
 // ---- Handlers -------------------------------------------------------------------------------
 
+/**
+ * For the regular check (.github/workflows/service-check.yml): 200 when the database answers and the
+ * hourly clean-up ran lately, else 503 (a database that doesn't answer: fetch above). Says nothing about players.
+ */
+async function health(env) {
+  const at = await lastCleanUp(env);
+  const cleanup = at !== null && Date.now() - at < CLEANUP_LATE_MS;
+  return json({ ok: cleanup, database: true, cleanup, lastCleanUp: at === null ? null : new Date(at).toISOString() }, cleanup ? 200 : 503);
+}
+
 async function upload(request, env) {
   const key = bearer(request);
   const raw = await readBody(request, MAX_PROFILE_BYTES + 4_000);
@@ -180,9 +197,9 @@ async function upload(request, env) {
   }
   // Wealth was never part of the profile; refuse anything that carries it.
   if ("wealth" in profile) throw new HttpError(400, "Profiles must not contain wealth data");
-  // Older plugin versions also sent the world the player was on. Nothing uses it, and it would show
-  // where they are to anyone with their link, so it is never stored.
-  if (profile.player && typeof profile.player === "object") delete profile.player.world;
+  // Damaged, absurdly big and unknown parts are dropped and the rest is stored. That includes the world
+  // the player was on, which older plugin versions sent and which would show where they are.
+  cleanProfile(profile);
   // A league account (its own RuneLite profile, so its own key): only a name and an XP multiplier are kept.
   const league = cleanLeague(profile.player?.league);
   if (league) profile.player.league = league; else if (profile.player) delete profile.player.league;
@@ -566,20 +583,34 @@ async function rotate(request, env) {
 /** What the owner chose to show, from their saved view: the hiscores badge and the league trophies. */
 const SHOWN = "json_extract(picks, '$.view.showcase.hiscore') AS badge, json_extract(picks, '$.view.leagueBadges') AS badges";
 
+/**
+ * The profile without what only its owner is shown: when each Slayer task was finished (which would show
+ * when the player is online), the supply counts, and the league trophies, which come apart so that only
+ * the chosen ones go back in (profileResponse). Done by the database: a visit then costs no parsing here.
+ */
+const FOR_VISITORS = "json_remove(profile, '$.supplies', '$.slayer.finished', '$.leagueTrophies') AS profile, json_extract(profile, '$.leagueTrophies') AS trophies";
+
 async function readById(request, env, id) {
   if (!ID_RE.test(id)) throw new HttpError(404, "No profile here");
-  const row = await env.DB.prepare(`SELECT id, public, updated_at, profile, goals, picks_at, edit_hash, ${SHOWN} FROM profiles WHERE id = ?`).bind(id).first();
-  if (!row) throw new HttpError(404, "No profile here");
+  const read = async (all) => {
+    const row = await env.DB.prepare(`SELECT id, public, updated_at, ${all ? "profile" : FOR_VISITORS}, goals, picks_at, edit_hash, ${SHOWN} FROM profiles WHERE id = ?`).bind(id).first();
+    if (!row) throw new HttpError(404, "No profile here");
+    return row;
+  };
   // The owner's own page sends the edit token and gets everything. Anyone else (a share link, a
-  // public profile) gets the profile without the times of each finished Slayer task, which would
-  // show when the player is online.
-  const owner = await isOwner(request, row.edit_hash);
+  // public profile, a wrong token) gets what visitors see.
+  let owner = request.headers.has("X-Edit-Token");
+  let row = await read(owner);
+  if (owner && !(await isOwner(request, row.edit_hash))) {
+    owner = false;
+    row = await read(false);
+  }
   return profileResponse(row, await badgeRank(env, row, owner), owner);
 }
 
 async function readPublic(env, name) {
   if (!NAME_RE.test(name)) throw new HttpError(404, "No public profile with that name");
-  const row = await env.DB.prepare(`SELECT id, public, updated_at, profile, goals, picks_at, ${SHOWN} FROM profiles WHERE name_key = ? AND public = 1 ORDER BY updated_at DESC LIMIT 1`)
+  const row = await env.DB.prepare(`SELECT id, public, updated_at, ${FOR_VISITORS}, goals, picks_at, ${SHOWN} FROM profiles WHERE name_key = ? AND public = 1 ORDER BY updated_at DESC LIMIT 1`)
     .bind(normName(name)).first();
   if (!row) throw new HttpError(404, "No public profile with that name");
   return profileResponse(row, await badgeRank(env, row, false));
@@ -861,20 +892,12 @@ function cleanSupplies(s) {
   return asOf ? { asOf, counts } : null;
 }
 
-/**
- * The profile without what only its owner is shown: when each Slayer task was finished, the supply
- * counts, and the league trophies they haven't chosen to show (`badges`: the chosen leagues, as JSON).
- */
-function forVisitors(profileJson, badges) {
-  const profile = JSON.parse(profileJson);
-  delete profile.supplies;
-  if (Array.isArray(profile.leagueTrophies)) {
-    const chosen = new Set(JSON.parse(badges || "[]"));
-    profile.leagueTrophies = profile.leagueTrophies.filter((t) => chosen.has(t.league));
-    if (!profile.leagueTrophies.length) delete profile.leagueTrophies;
-  }
-  if (profile?.slayer && typeof profile.slayer === "object") delete profile.slayer.finished;
-  return JSON.stringify(profile);
+/** What FOR_VISITORS read, with the league trophies the owner chose to show (`badges`: those leagues, as JSON). */
+function withChosenTrophies({ profile, trophies, badges }) {
+  if (!trophies || !badges) return profile;
+  const chosen = new Set(JSON.parse(badges));
+  const shown = JSON.parse(trophies).filter((t) => chosen.has(t.league));
+  return shown.length ? `{"leagueTrophies":${JSON.stringify(shown)},${profile.slice(1)}` : profile;
 }
 
 function profileResponse(row, hiscore, owner = false) {
@@ -889,9 +912,9 @@ function profileResponse(row, hiscore, owner = false) {
     picksAt: row.picks_at ?? null,
     ...(hiscore ? { hiscore } : {}),
   });
-  // The stored profile is already JSON (up to 600 KB): for the owner it goes into the reply as it
-  // is, not parsed and written out again, which would cost CPU on every read.
-  return jsonText(`${rest.slice(0, -1)},"profile":${owner ? row.profile : forVisitors(row.profile, row.badges)}}`, 200);
+  // The profile is already JSON (up to 600 KB): it goes into the reply as it is, not parsed and
+  // written out again, which would cost CPU on every read.
+  return jsonText(`${rest.slice(0, -1)},"profile":${owner ? row.profile : withChosenTrophies(row)}}`, 200);
 }
 
 /**
@@ -1032,6 +1055,6 @@ function json(data, status = 200, extra = {}) {
 function jsonText(text, status = 200, extra = {}) {
   return new Response(text, {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", ...extra },
+    headers: { "Content-Type": "application/json; charset=utf-8", "X-Content-Type-Options": "nosniff", ...extra },
   });
 }

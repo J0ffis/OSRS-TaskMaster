@@ -20,6 +20,8 @@ sync/node_modules/
 sync/.dev.vars
 # The hiscores page as deployed, copied from web/ (sync/scripts/build-hiscores.mjs)
 sync/build/
+# Profile ids and settings kept during a database restore (sync/scripts/keep-deletes.mjs)
+sync/before-restore.json
 # Wrangler writes a .wrangler folder wherever it runs; its cache holds location details from
 # your connection (city, postcode, coordinates, ISP), so never commit one anywhere.
 .wrangler/

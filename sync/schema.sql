@@ -88,3 +88,11 @@ CREATE TABLE IF NOT EXISTS new_profiles (
   n    INTEGER NOT NULL,
   ends INTEGER NOT NULL
 );
+
+-- When the service last did something it does by itself: 'cleanup' is the hourly clean-up (src/cleanup.js),
+-- which GET /v1/health looks at. Starts at the time the table was made, so the first hour isn't a fault.
+CREATE TABLE IF NOT EXISTS service_times (
+  what TEXT PRIMARY KEY,
+  at   INTEGER NOT NULL
+);
+INSERT OR IGNORE INTO service_times (what, at) VALUES ('cleanup', CAST(strftime('%s', 'now') AS INTEGER) * 1000);
