@@ -1,6 +1,6 @@
 # How suggestions work
 
-Everything here happens in the browser, in [`web/recommender.js`](../web/recommender.js), using
+Everything here happens in the browser, in [`web/recommender.js`](../web/recommender.js) and its parts in `web/engine/`, using
 your profile and the hand-written game facts in [`web/knowledge-base.js`](../web/knowledge-base.js).
 Nothing is fetched from the internet.
 
@@ -72,7 +72,7 @@ plugin keeps its own copy of the table (`ClogRanks.java`); a test checks it matc
 ## Account types
 
 The plugin records the account type, and suggestions follow it (`applyAccountType` in
-`recommender.js`, tables in `knowledge-base.js`):
+`engine/supplies.js`, tables in `knowledge-base.js`):
 
 - **Ironmen** (every kind): quests and diary regions in `IRON_PRIORITIES` that help you supply
   yourself (Barrows gloves, Ava's device, Fossil Island, fairy rings...) get extra score, and the
@@ -205,7 +205,7 @@ It compares synced profiles only, so progress marked by hand counts once a sync 
 ## Route planner
 
 **Plan a route** (in the Goals panel, once you have an unfinished goal) turns the goals you tick
-into one ordered list of steps (`planRoute` in `recommender.js`):
+into one ordered list of steps (`planRoute` in `engine/route.js`):
 
 1. Each goal is expanded into what it needs. Quests come from `web/data/quest-reqs.json`, a
    snapshot of every quest's and miniquest's requirements from the OSRS Wiki: skills, quest
@@ -288,7 +288,7 @@ have no handles.
 ## Combat achievement planner
 
 **Plan a tier** (in the Combat tab, or **Pick bosses** on a CA tier goal) plans a combat
-achievement reward tier (`caTierPlan` in `recommender.js`):
+achievement reward tier (`caTierPlan` in `engine/combat.js`):
 
 1. Pick a reward tier you haven't reached, and the hardest task tier to count (**Count tasks up
    to**, the reward tier by default). Going for Elite counts Easy to Elite tasks only, so the
