@@ -20,13 +20,17 @@ const wrangler = join(sync, "node_modules", "wrangler", "bin", "wrangler.js");
 const env = { ...process.env, WRANGLER_SEND_METRICS: "false" };
 const ADMIN_TOKEN = "test-admin-token-0123456789";
 
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const s = createServer().once("error", reject).listen(0, "127.0.0.1", () => {
-      const { port } = s.address();
-      s.close(() => resolve(port));
+// Each port is given out once, from below the range the system uses for "any free port" and for outgoing
+// connections: a port from that range can be taken again before wrangler opens it.
+let nextPort = 20_000 + Math.floor(Math.random() * 10_000);
+async function freePort() {
+  for (;;) {
+    const port = nextPort++;
+    const free = await new Promise((resolve) => {
+      const s = createServer().once("error", () => resolve(false)).listen(port, "127.0.0.1", () => s.close(() => resolve(true)));
     });
-  });
+    if (free) return port;
+  }
 }
 
 /** Run a program to its end without holding up the others: { code, out }. */
