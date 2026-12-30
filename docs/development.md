@@ -64,6 +64,8 @@ Automatic upload on, the profile and goals also go through the service in `sync/
     `web/data/quest-reqs.json` (Node.js).
   - `Update-GameData.ps1` – after a game update: game names, icons, drop rates, quest
     requirements and checks in one go.
+  - `check-game-data.mjs` – says which quests, combat tasks and collection log items the OSRS Wiki has
+    that we don't (Node.js; three requests, changes nothing).
   - `Format-Json.ps1` – lays JSON files out one entry per line so they're easy to read.
   - `Set-UploadLive.ps1` – the go-live switch for Automatic upload (plugin and website together).
 - `docs/` – reference notes: [how suggestions work](how-suggestions-work.md) (start here
@@ -139,6 +141,8 @@ broke it), and
 [`upload-service.yml`](../.github/workflows/upload-service.yml) runs the upload service's tests.
 Every six hours [`service-check.yml`](../.github/workflows/service-check.yml) asks the live upload service
 whether it is well, and GitHub emails when it isn't.
+Every month [`game-data.yml`](../.github/workflows/game-data.yml) runs `check-game-data.mjs`. It fails, and
+GitHub emails, when the game has something new; its log lists what.
 On a pull request, [`checks.yml`](../.github/workflows/checks.yml) runs the website's checks and
 whichever of those two are needed, and ends in one result, **All checks**. The
 plugin tests run locally with `plugin\gradlew.bat -p plugin test` (Java 17 as above). The data guards

@@ -1,0 +1,25 @@
+# Compares our quests, combat tasks and collection log items with the OSRS Wiki's lists on the 3rd of
+# every month (scripts/check-game-data.mjs). When the game has something we don't, this run fails, lists
+# it, and GitHub emails the owner. Nothing is changed: scripts/Update-GameData.ps1 on the PC catches up.
+# GitHub switches scheduled workflows off after 60 days without a commit to the repository, and emails first.
+name: Game data check
+
+on:
+  schedule:
+    - cron: "17 7 3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Compare with the wiki
+        run: node scripts/check-game-data.mjs
