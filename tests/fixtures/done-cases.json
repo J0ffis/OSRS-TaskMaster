@@ -1,0 +1,171 @@
+{
+ "about": "One list of cases for every copy of the \"is it done?\" rules: goalProgress in web/recommender.js, isDone in sync/src/tasks.js and PickProgress.java in the plugin. tests/done-rules.test.mjs runs the first two. A made-up player; the quests, tasks and items are real ones.",
+ "profile": {
+  "player": { "name": "Rules Test" },
+  "skills": {
+   "slayer": { "level": 85, "xp": 3258594 },
+   "agility": { "level": 70, "xp": 737627 },
+   "attack": { "level": 99, "xp": 200000000 },
+   "mining": { "level": 1, "xp": 0 }
+  },
+  "quests": [
+   { "name": "Dragon Slayer II", "state": "FINISHED" },
+   { "name": "Song of the Elves", "state": "IN_PROGRESS" },
+   { "name": "Monkey Madness II", "state": "NOT_STARTED" }
+  ],
+  "diaries": {
+   "Ardougne": {
+    "easy": true,
+    "medium": true,
+    "hard": false,
+    "elite": false
+   }
+  },
+  "combatAchievements": {
+   "points": 43,
+   "thresholds": {
+    "Easy": 41,
+    "Medium": 161,
+    "Hard": 416
+   },
+   "tasks": [
+    { "id": 0, "name": "Noxious Foe", "tier": "Easy", "monster": "Aberrant Spectre", "done": true },
+    { "id": 24, "name": "Barrows Novice", "tier": "Easy", "monster": "Barrows", "done": true },
+    { "id": 28, "name": "Defence? What Defence?", "tier": "Easy", "monster": "Barrows", "done": true },
+    { "id": 32, "name": "Big, Black and Fiery", "tier": "Easy", "monster": "Black Dragon", "done": true },
+    { "id": 33, "name": "The Demonic Punching Bag", "tier": "Easy", "monster": "Bloodveld", "done": true },
+    { "id": 35, "name": "Bryophyta Novice", "tier": "Easy", "monster": "Bryophyta", "done": true },
+    { "id": 37, "name": "Protection from Moss", "tier": "Easy", "monster": "Bryophyta", "done": true },
+    { "id": 39, "name": "Preparation Is Key", "tier": "Easy", "monster": "Bryophyta", "done": true },
+    { "id": 40, "name": "A Slow Death", "tier": "Easy", "monster": "Bryophyta", "done": true },
+    { "id": 41, "name": "Fighting as Intended II", "tier": "Easy", "monster": "Bryophyta", "done": true },
+    { "id": 76, "name": "Deranged Archaeologist Novice", "tier": "Easy", "monster": "Deranged Archaeologist", "done": true },
+    { "id": 80, "name": "The Walking Volcano", "tier": "Easy", "monster": "Fire Giant", "done": true },
+    { "id": 398, "name": "Into the Den of Giants", "tier": "Easy", "monster": "None", "done": true },
+    { "id": 120, "name": "A Greater Foe", "tier": "Easy", "monster": "Greater Demon", "done": true },
+    { "id": 121, "name": "Not So Great After All", "tier": "Easy", "monster": "Greater Demon", "done": true },
+    { "id": 122, "name": "A Demon's Best Friend", "tier": "Easy", "monster": "Hellhound", "done": true },
+    { "id": 129, "name": "Obor Novice", "tier": "Easy", "monster": "Obor", "done": true },
+    { "id": 131, "name": "Sleeping Giant", "tier": "Easy", "monster": "Obor", "done": true },
+    { "id": 134, "name": "Fighting as Intended", "tier": "Easy", "monster": "Obor", "done": true },
+    { "id": 162, "name": "King Black Dragon Novice", "tier": "Easy", "monster": "King Black Dragon", "done": true },
+    { "id": 174, "name": "A Scaley Encounter", "tier": "Easy", "monster": "Lizardman Shaman", "done": true },
+    { "id": 175, "name": "Shayzien Protector", "tier": "Easy", "monster": "Lizardman Shaman", "done": true },
+    { "id": 177, "name": "Giant Mole Novice", "tier": "Easy", "monster": "Giant Mole", "done": true },
+    { "id": 206, "name": "Sarachnis Novice", "tier": "Easy", "monster": "Sarachnis", "done": true },
+    { "id": 279, "name": "Wintertodt Novice", "tier": "Easy", "monster": "Wintertodt", "done": true },
+    { "id": 281, "name": "Mummy!", "tier": "Easy", "monster": "Wintertodt", "done": true },
+    { "id": 282, "name": "Handyman", "tier": "Easy", "monster": "Wintertodt", "done": true },
+    { "id": 285, "name": "Cosy", "tier": "Easy", "monster": "Wintertodt", "done": true },
+    { "id": 287, "name": "A Slithery Encounter", "tier": "Easy", "monster": "Wyrm", "done": true },
+    { "id": 353, "name": "Tempoross Novice", "tier": "Easy", "monster": "Tempoross", "done": true },
+    { "id": 356, "name": "Master of Buckets", "tier": "Easy", "monster": "Tempoross", "done": true },
+    { "id": 357, "name": "Calm Before the Storm", "tier": "Easy", "monster": "Tempoross", "done": true },
+    { "id": 360, "name": "Fire in the Hole!", "tier": "Easy", "monster": "Tempoross", "done": true },
+    { "id": 521, "name": "Scurrius Novice", "tier": "Easy", "monster": "Scurrius", "done": true },
+    { "id": 523, "name": "Sit Rat", "tier": "Easy", "monster": "Scurrius", "done": true },
+    { "id": 591, "name": "One by one", "tier": "Easy", "monster": "Royal Titans", "done": true },
+    { "id": 594, "name": "Elemental Company", "tier": "Easy", "monster": "Royal Titans", "done": true },
+    { "id": 597, "name": "Let them fight", "tier": "Easy", "monster": "Royal Titans", "done": true },
+    { "id": 625, "name": "Shellbane Adept", "tier": "Easy", "monster": "Shellbane Gryphon", "done": true },
+    { "id": 630, "name": "Dry Cleaning", "tier": "Easy", "monster": "Shellbane Gryphon", "done": true },
+    { "id": 632, "name": "Brutus Novice", "tier": "Easy", "monster": "Brutus", "done": true },
+    { "id": 36, "name": "Bryophyta Champion", "tier": "Medium", "monster": "Bryophyta", "done": true },
+    { "id": 38, "name": "Quick Cutter", "tier": "Medium", "monster": "Bryophyta", "done": false },
+    { "id": 178, "name": "Giant Mole Champion", "tier": "Medium", "monster": "Giant Mole", "done": false },
+    { "id": 182, "name": "Avoiding Those Little Arms", "tier": "Medium", "monster": "Giant Mole", "done": false }
+   ]
+  },
+  "collectionLog": {
+   "obtained": 300,
+   "items": {
+    "6570": 1,
+    "7418": 1,
+    "12646": 1,
+    "13225": 1,
+    "30895": 1
+   },
+   "pages": {
+    "The Fight Caves": {
+     "items": [
+      { "id": 13225, "name": "TzRek-Jad", "quantity": 1 },
+      { "id": 6570, "name": "Fire cape", "quantity": 1 }
+     ]
+    },
+    "Giant Mole": {
+     "items": [
+      { "id": 12646, "name": "Baby Mole", "quantity": 1 },
+      { "id": 7418, "name": "Mole skin", "quantity": 1 },
+      { "id": 7416, "name": "Mole claw", "quantity": 0 },
+      { "id": 33382, "name": "Immaculate mole skin", "quantity": 0 }
+     ]
+    },
+    "Deranged Archaeologist": {
+     "items": [
+      { "id": 30895, "name": "Steel ring", "quantity": 1 }
+     ]
+    },
+    "Bryophyta": {
+     "items": [
+      { "id": 22372, "name": "Bryophyta's essence", "quantity": 0 }
+     ]
+    },
+    "All Pets": {
+     "items": [
+      { "id": 13225, "name": "TzRek-Jad", "quantity": 1 },
+      { "id": 12646, "name": "Baby Mole", "quantity": 1 },
+      { "id": 13262, "name": "Abyssal orphan", "quantity": 0 }
+     ]
+    }
+   }
+  }
+ },
+ "done": [
+  "lvl:slayer:84",
+  "lvl:slayer:85",
+  "lvl:attack:99",
+  "xp:slayer:3258594",
+  "xp:attack:200000000",
+  "quest:Dragon Slayer II",
+  "diary:Ardougne:easy",
+  "diary:Ardougne:medium",
+  "ca:24",
+  "ca:36",
+  "cabundle:Barrows|Easy",
+  "catier:Easy",
+  "clog:6570",
+  "clog:12646",
+  "clogpage:The Fight Caves",
+  "clogpage:Deranged Archaeologist",
+  "clogrank:Bronze",
+  "clogrank:Iron"
+ ],
+ "notDone": [
+  "lvl:slayer:86",
+  "lvl:mining:2",
+  "lvl:herblore:50",
+  "xp:slayer:3258595",
+  "quest:Song of the Elves",
+  "quest:Monkey Madness II",
+  "quest:Not a quest",
+  "diary:Ardougne:hard",
+  "diary:Ardougne:elite",
+  "diary:Nowhere:easy",
+  "ca:38",
+  "ca:99999",
+  "cabundle:Bryophyta|Medium",
+  "cabundle:Giant Mole|Medium",
+  "cabundle:Barrows|Grandmaster",
+  "cabundle:Nobody|Easy",
+  "catier:Medium",
+  "catier:Hard",
+  "catier:Elite",
+  "clog:7416",
+  "clog:13262",
+  "clogpage:Giant Mole",
+  "clogpage:Bryophyta",
+  "clogpage:Not a page",
+  "clogrank:Steel",
+  "clogrank:Not a rank"
+ ]
+}
