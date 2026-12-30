@@ -346,6 +346,11 @@ a.favchip { text-decoration: none; }
 .card .effort { color: var(--muted); font-weight: 500; white-space: nowrap; }
 .card .cardmeta { display: flex; flex-wrap: wrap; gap: 0 10px; margin-top: -4px; font-size: 12px; line-height: 1.4; }
 .card .pts { color: var(--good); font-size: 12px; font-weight: 600; white-space: nowrap; text-transform: none; letter-spacing: 0; }
+/* Combat achievement cards: TaskMaster's points and the game's, each in its own tag. */
+.card .cardmeta:has(.ptag) { gap: 6px; margin-top: 0; }
+.ptag { position: relative; border: 1px solid; border-radius: 99px; padding: 1px 9px; white-space: nowrap; }
+.ptag.tm { color: var(--good); }
+.ptag.ca { color: var(--c-combat); }
 .card .est { color: var(--gold); font-weight: 500; white-space: nowrap; text-transform: none; letter-spacing: 0; }
 .card h3 { font: 600 20px/1.2 var(--serif); margin: 0; }
 .card .detail { color: #d6c8af; margin: 0; font-size: 14px; }

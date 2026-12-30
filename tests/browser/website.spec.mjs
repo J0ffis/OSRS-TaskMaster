@@ -141,6 +141,30 @@ test("combat planner: picks bosses for a reward tier, as goals with a route", as
   await expect(page.locator("#goals")).toContainText("Combat achievements");
 });
 
+test("combat achievement cards: whose points are whose, and the RuneLite panel gets what it always got", async ({ page }) => {
+  const p = await uploaded();
+  const sent = page.waitForRequest((r) => r.method() === "PUT" && r.url().includes("/v1/picks/"));
+  await page.goto(`/#id=${p.id}&edit=${p.edit}`);
+  const { tiers } = (await sent).postDataJSON();
+  const rows = Object.values(tiers).flat();
+  expect(rows.some((r) => r.category === "combat")).toBe(true);
+  for (const r of rows) expect(Object.keys(r).filter((k) => k !== "effort")).toEqual(["id", "title", "detail", "category", "progress", "wilderness", "icon", "goal", "est", "pts"]);
+
+  for (const cat of await page.locator('#chips [data-cat]:not([data-cat="combat"])').all()) if (await cat.getAttribute("aria-pressed") === "true") await cat.click();
+  for (const style of ["Quick wins", "Mixed"]) {
+    await page.getByRole("radio", { name: style }).click();
+    for (const card of await cards(page).all()) {
+      await expect(card.locator(".ptag.tm")).toHaveText(/^[1-9][\d,]* TaskMaster points$/);
+      await expect(card.locator(".ptag.ca")).toHaveText(/^(1 Combat Achievement point|(?!1 )[1-9]\d* Combat Achievement points)$/);
+      await expect(card.locator(".pts")).toHaveCount(0);
+    }
+  }
+  await page.locator('#chips [data-cat="quests"]').click();
+  await page.locator('#chips [data-cat="combat"]').click();
+  await expect(cards(page).locator(".ptag")).toHaveCount(0);
+  await expect(cards(page).locator(".pts").first()).toHaveText(/^\d+ pts$/);
+});
+
 test("import: pasted with Ctrl+V, kept in this browser, updated and removed", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const p = account();
@@ -230,7 +254,7 @@ test("hiscores: a player who joined is listed, with a link to their public profi
 });
 
 test.describe("phone", () => {
-  test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+  test.use({ viewport: { width: 320, height: 740 }, hasTouch: true, isMobile: true });
   for (const [what, open] of Object.entries({
     "start page": (page) => page.goto("/"),
     "a profile": (page) => openSample(page, "league"),
@@ -238,7 +262,7 @@ test.describe("phone", () => {
   })) {
     test(`${what} fits the screen`, async ({ page }) => {
       await open(page);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), "the page's width").toBeLessThanOrEqual(360);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), "the page's width").toBeLessThanOrEqual(320);
     });
   }
   test("suggestions, tabs and dialogs work by touch", async ({ page }) => {
@@ -250,6 +274,6 @@ test.describe("phone", () => {
     await expect(page.locator("#tabbody details").first()).toBeVisible();
     await page.getByRole("button", { name: "Plan a route" }).tap();
     const box = await page.locator("#plandlg").boundingBox();
-    expect(box.x >= 0 && box.x + box.width <= 360, JSON.stringify(box)).toBe(true);
+    expect(box.x >= 0 && box.x + box.width <= 320, JSON.stringify(box)).toBe(true);
   });
 });

@@ -158,6 +158,9 @@ panel, and counted on the opt-in [hiscores](../sync/README.md#how-it-works). The
 | Completed log | 3 per slot on the page, from 15 to 200 |
 | Collection log rank | 25 for Bronze, 25 more for each rank after it |
 
+Combat achievement cards on the website show these points and the game's own Combat Achievement points side by side, each
+in a labelled tag.
+
 Points depend on the task, not on how close you are: a level is worth the same with 1M XP to go as
 with 10K. Goals you tick off by hand, supply goals, and level or XP goals that are neither a
 milestone nor suggested are worth nothing, so they can't be used to collect points.

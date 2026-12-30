@@ -4,7 +4,7 @@
 import { CA_TIERS, CA_TIER_POINTS, QUESTS, SUPPLY_ITEMS, WILDERNESS_MONSTERS, WILDERNESS_PAGES } from "../knowledge-base.js";
 import { isMilestone, taskPoints } from "../points.js";
 import { DIARY_TIERS, analyse, itemIndex, petInfo } from "./account.js";
-import { caBossEffort, caBossTasks, caKillProgress, isGeneralCa, killBar } from "./combat.js";
+import { caBossEffort, caBossTasks, caKillProgress, caPoints, isGeneralCa, killBar } from "./combat.js";
 import { cap, fmt, xpForLevel } from "./numbers.js";
 import { andList, namesOnce, needText, questReqList } from "./quests.js";
 import { supplyAmount, supplyProgress } from "./supplies.js";
@@ -230,6 +230,14 @@ function goalPoints(g, snap, effort, byId) {
 export const stepPoints = (key) => (/^quest:/.test(key) ? taskPoints(key, { questLength: questLength(key.slice(6)) })
   : /^diary:/.test(key) ? taskPoints(key) : 0);
 
+/** The game's Combat Achievement points still to earn from a goal's tasks, as on the matching suggestion; 0 for other goals. */
+function goalCaPoints(g, snap) {
+  if (g.type === "caboss") return caPoints(caBossTasks(snap, g.monster, g.tier));
+  if (g.type !== "catask" && g.type !== "cabundle") return 0;
+  return caPoints((snap.combatAchievements?.tasks ?? []).filter((t) => !t.done
+    && (g.type === "catask" ? t.id === g.task : t.monster === g.monster && t.tier === g.tier)));
+}
+
 export function goalCandidates(snap, goals, others = []) {
   const out = [];
   const items = itemIndex(snap);
@@ -265,6 +273,7 @@ export function goalCandidates(snap, goals, others = []) {
       detail, why,
       progress: p.progress, effort, base: 45 + p.progress * 30,
       pts: goalPoints(g, snap, effort, byId),
+      caPts: goalCaPoints(g, snap),
       meta: { goalId: g.id }, goal: g,
       // Goals are never hidden by the Wilderness toggle, but still carry the warning.
       wilderness: WILDERNESS_PAGES.has(g.page ?? items.get(String(g.item ?? "").toLowerCase())?.page)

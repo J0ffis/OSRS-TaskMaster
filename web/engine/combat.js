@@ -8,8 +8,11 @@ import { cap, fmt } from "./numbers.js";
 import { attemptTime, attemptsTimeText, hoursToEffort, killCountOf } from "./time.js";
 import { lockOf, regionLock } from "./wiki-data.js";
 
-/** "409 more points until the Master reward tier", or null once every tier is reached. */
-const caNextLine = (a) => (a.caNext ? `${a.caNext.gap} more points until the ${a.caNext.tier} reward tier` : null);
+/** The game's own Combat Achievement points for these tasks (not TaskMaster's: points.js). */
+export const caPoints = (tasks) => tasks.reduce((n, t) => n + (CA_TIER_POINTS[t.tier] ?? 1), 0);
+
+/** "409 Combat Achievement points to go until the Master reward tier", or null once every tier is reached. */
+const caNextLine = (a) => (a.caNext ? `${a.caNext.gap} Combat Achievement point${a.caNext.gap === 1 ? "" : "s"} to go until the ${a.caNext.tier} reward tier` : null);
 
 export function combatCandidates(snap, a) {
   const out = [];
@@ -34,14 +37,15 @@ export function combatCandidates(snap, a) {
     const doneHere = all.length - list.length;
     const tierIdx = CA_TIERS.indexOf(tier);
     const taskEffort = tierIdx <= 1 ? 0 : tierIdx <= 3 ? 1 : 2;
-    const pts = list.reduce((s, t) => s + (CA_TIER_POINTS[t.tier] ?? 1), 0);
+    const pts = caPoints(list);
     out.push({
       id: `cabundle:${key}`,
       category: "combat",
       title: `Finish every ${tier} task at ${monster}`,
       // Task names are titles ("Let them fight"), so quote them to keep a list of them readable.
       detail: "Tasks: " + list.slice(0, 3).map((t) => `“${t.name}”`).join(", ") + (list.length > 3 ? ` and ${list.length - 3} more` : ""),
-      why: [`${list.length} tasks, worth ${pts} points together`, caNextLine(a)].filter(Boolean),
+      why: [`${list.length} ${tier} tasks left`, caNextLine(a)].filter(Boolean),
+      caPts: pts,
       progress: doneHere / all.length,
       counter: `${doneHere}/${all.length} tasks`,
       effort: MONSTER_EFFORT[monster] ?? EFFORTS[Math.min(2, taskEffort + 1)],
@@ -56,7 +60,7 @@ export function combatCandidates(snap, a) {
     const pts = CA_TIER_POINTS[t.tier] ?? 1;
     const tierStats = a.caByTier[t.tier];
     const kills = killCountOf(snap, t.monster);
-    const why = [`${/^[AEIOU]/.test(t.tier) ? "An" : "A"} ${t.tier} task, worth ${pts} point${pts > 1 ? "s" : ""}`];
+    const why = [`${/^[AEIOU]/.test(t.tier) ? "An" : "A"} ${t.tier} task`];
     if (a.caNext) why.push(caNextLine(a));
     // Kill-count tasks ("Kill Vorkath 50 times") track kills; any other task shows how much of
     // its tier is done, so the bar always says what it measures.
@@ -78,6 +82,7 @@ export function combatCandidates(snap, a) {
       title: `${t.name}`,
       detail: `${t.monster === "Other" ? "" : `${t.monster}: `}${t.description}`,
       why,
+      caPts: pts,
       ...bar,
       effort,
       group: t.monster,
@@ -184,7 +189,7 @@ export function caTierPlan(snap, tier, { maxTier = tier } = {}) {
   for (const monster of names) {
     const tasks = caBossTasks(snap, monster, maxTier);
     if (!tasks.length) continue;
-    const points = tasks.reduce((n, t) => n + (CA_TIER_POINTS[t.tier] ?? 1), 0);
+    const points = caPoints(tasks);
     const work = tasks.reduce((n, t) => n + (CA_TASK_COST[t.tier] ?? 4), 0);
     const byTier = {};
     for (const t of tasks) byTier[t.tier] = (byTier[t.tier] ?? 0) + 1;
