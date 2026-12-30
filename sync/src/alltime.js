@@ -1,55 +1,33 @@
 // The hiscores' All-time points: the full total, from before a player joined and since. That is
-//   - what the uploaded profile shows finished, whenever that was, at the points the website gives the
-//     same task (web/points.js): quests, diary tiers, combat tasks and their reward tiers, and
+//   - what the uploaded profile shows finished, whenever that was, of the tasks the game has and at our
+//     own points (worth.js): quests, diary tiers, combat tasks and their reward tiers, and
 //     collection log ranks; and
 //   - every task TaskMaster paid points for (tasks.js), of any kind.
 // A task in both counts once, at the higher points, so All-time is never below Points. Both sides
 // name a task the same way (its key). Levels, XP, and single log items, pets or pages from before
 // joining don't count. Kept small, like tasks.js: it runs inside an upload.
 
-import { CLOG_RANKS } from "../../web/knowledge-base.js";
-import { POINTS, isQuestPart } from "../../web/points.js";
-import { QUEST_LENGTHS } from "./quest-lengths.js";
+import { CLOG_RANKS, CA_TIERS } from "../../web/knowledge-base.js";
+import { POINTS } from "../../web/points.js";
+import { DIARY_REGIONS } from "./game-tasks.js";
+import { progressOf } from "./progress.js";
+import { isDone } from "./tasks.js";
+import { taskWorth } from "./worth.js";
 
-/** The points for `key`, or `other`. The key comes from an upload, so "constructor" is no key. */
-const worth = (table, key, other = 0) => (Object.hasOwn(table, key) ? table[key] : other);
+/** The diary tiers, reward tiers and log ranks: few enough to ask about each. */
+const FIXED = [
+  ...DIARY_REGIONS.flatMap((region) => Object.keys(POINTS.diary).map((tier) => `diary:${region}:${tier}`)),
+  ...CA_TIERS.map((tier) => `catier:${tier}`),
+  ...CLOG_RANKS.map((rank) => `clogrank:${rank.name}`),
+].map((key) => [key, taskWorth(key)]);
 
-const PARTS = [
-  function quests(profile, add) {
-    for (const q of profile.quests ?? []) {
-      if (q?.state !== "FINISHED" || typeof q.name !== "string" || isQuestPart(q.name)) continue;
-      add(`quest:${q.name}`, worth(POINTS.quest, worth(QUEST_LENGTHS, q.name, null), POINTS.questUnknown));
-    }
-  },
-  function diaries(profile, add) {
-    for (const [region, tiers] of Object.entries(profile.diaries ?? {})) {
-      for (const tier of Object.keys(POINTS.diary)) if (tiers?.[tier] === true) add(`diary:${region}:${tier}`, POINTS.diary[tier]);
-    }
-  },
-  function combatTasks(profile, add) {
-    for (const t of profile.combatAchievements?.tasks ?? []) {
-      if (t?.done === true) add(`ca:${t.id}`, worth(POINTS.ca, t.tier));
-    }
-  },
-  function combatTiers(profile, add) {
-    const { points, thresholds } = profile.combatAchievements ?? {};
-    for (const [tier, pts] of Object.entries(POINTS.caTier)) if (thresholds?.[tier] > 0 && points >= thresholds[tier]) add(`catier:${tier}`, pts);
-  },
-  function logRanks(profile, add) {
-    CLOG_RANKS.forEach((rank, i) => { if (profile.collectionLog?.obtained >= rank.items) add(`clogrank:${rank.name}`, POINTS.logRank * (i + 1)); });
-  },
-];
-
-/** What the profile alone shows finished: Map of task key -> points. A missing or odd part of it counts as nothing. */
-export function finishedEver(profile) {
+/** What the profile alone shows finished, of the tasks the game has: Map of task key -> points. An odd or missing part of it counts as nothing. */
+export function finishedEver(profile, progress = progressOf(profile)) {
   const done = new Map();
-  for (const part of PARTS) {
-    const found = [];
-    try {
-      part(profile, (key, pts) => { if (pts > 0) found.push([key, pts]); });
-    } catch { continue; }
-    for (const [key, pts] of found) done.set(key, pts);
-  }
+  const add = (key) => { const pts = taskWorth(key); if (pts > 0) done.set(key, pts); };
+  for (const name of progress.quests) add(`quest:${name}`);
+  for (const id of progress.combat) add(`ca:${id}`);
+  for (const [key, pts] of FIXED) if (isDone(key, progress)) done.set(key, pts);
   return done;
 }
 

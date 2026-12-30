@@ -42,31 +42,31 @@ const goals = [
   { id: "keep", type: "supply", item: "Prayer potion", qty: 9000, mode: "maintain" },
   { id: "more", type: "supply", item: "Magic logs", qty: 20000, mode: "obtain", base: 61999 },
   { id: "met", type: "supply", item: "Steel bar", qty: 50, mode: "maintain" },
-  { id: "quest", type: "quest", quest: "B" },
+  { id: "quest", type: "quest", quest: "A Kingdom Divided" },
 ];
 const row = (id, detail, progress, extra = {}) => ({ id, title: id, detail, category: "goals", progress, icon: null, ...extra });
 const asOf = "as of last bank visit, 3 days ago";
 const step = (key, note = null, extra = {}) => ({ key, title: key, hours: null, for: ["B"], goal: false, note, ...extra });
 const bankSteps = [
-  step("iron:quest:B", `Ironman: 9000 × Steel bar [you hold 8317, as of last bank visit]: smelt them.`),
-  step("quest:B", null, { pts: 50, goal: true }),
+  step("iron:quest:A Kingdom Divided", `Ironman: 9000 × Steel bar [you hold 8317, as of last bank visit]: smelt them.`),
+  step("quest:A Kingdom Divided", null, { pts: 50, goal: true }),
 ];
 const picks = (route) => ({
   tiers: {
     Quick: [
       row("goal:keep", `Currently 4,243/9,000 doses, ${asOf}.`, 4243 / 9000),
       row("goal:more", `Currently 9,778/20,000 more (71,777 held, ${asOf}).`, 0.4889, { goal: { type: "supply", item: "Magic logs", qty: 20000, mode: "obtain", base: 61999 } }),
-      { ...row("quest:A", "A quest", null, { category: "quests", pts: 25 }), goal: { type: "quest", quest: "A" } },
+      { ...row("quest:Animal Magnetism", "A quest", null, { category: "quests", pts: 25 }), goal: { type: "quest", quest: "Animal Magnetism" } },
     ],
     Mix: [row("goal:waiting", `Currently counting from your next bank visit (71,777 now, ${asOf}).`, 0, { effort: "Quick" }), row("goal:quest", "Currently not started.", 0, { effort: "Medium" })],
   },
-  view: { style: "mix", route: { goals: ["quest"], keys: ["quest:B"] } },
+  view: { style: "mix", route: { goals: ["quest"], keys: ["quest:A Kingdom Divided"] } },
   goalPts: { quest: 50 },
   route: { goals: ["B"], done: 0, total: 2, left: 2, time: "", steps: bankSteps },
   ...route,
 });
 // The website's own copy of that route for visitors: every supply, held or not.
-const visitorRoute = { goals: ["B"], done: 0, total: 3, left: 3, time: "About 5 hours", steps: [step("skill:woodcutting:1210421", "Ironman: to get your own magic logs for B."), step("iron:quest:B", "Ironman: 9000 × Steel bar: smelt them."), bankSteps[1]] };
+const visitorRoute = { goals: ["B"], done: 0, total: 3, left: 3, time: "About 5 hours", steps: [step("skill:woodcutting:1210421", "Ironman: to get your own magic logs for B."), step("iron:quest:A Kingdom Divided", "Ironman: 9000 × Steel bar: smelt them."), bankSteps[1]] };
 
 async function player() {
   const key = newKey(), name = "B" + Math.random().toString(36).slice(2, 10);
@@ -92,7 +92,7 @@ const share = { supplies: { asOf: 1_700_000_000_000, counts: COUNTS } };
 function nothingShown(seen, when) {
   assert.doesNotMatch(seen.text, NUMBERS, `${when}: no number from the bank`);
   assert.doesNotMatch(seen.text, /bank visit|you hold|supplies":|visitorRoute/, `${when}: nor anything that says there is one`);
-  assert.deepEqual(seen.picks.picks.tiers.Quick.map((p) => p.id), ["quest:A"], `${when}: no supply goal rows, met or not; the others stay`);
+  assert.deepEqual(seen.picks.picks.tiers.Quick.map((p) => p.id), ["quest:Animal Magnetism"], `${when}: no supply goal rows, met or not; the others stay`);
   assert.equal(seen.picks.picks.tiers.Quick[0].pts, 25);
   assert.deepEqual(seen.picks.picks.tiers.Mix.map((p) => p.id), ["goal:quest"]);
   for (const list of [seen.profile.goals, seen.picks.goals]) assert.deepEqual(list, goals.map((g) => ("base" in g ? { ...g, base: null } : g)), `${when}: the goals themselves stay`);
@@ -107,7 +107,7 @@ test("bank counts: a stranger sees none of them, before or after they're switche
   // The owner, the website's and the plugin's requests, still gets all of it.
   const mine = (await p.owner(`/v1/picks/${p.id}`)).data;
   assert.deepEqual(mine.goals, goals);
-  assert.deepEqual(mine.picks.tiers.Quick.map((x) => x.id), ["goal:keep", "goal:more", "quest:A"]);
+  assert.deepEqual(mine.picks.tiers.Quick.map((x) => x.id), ["goal:keep", "goal:more", "quest:Animal Magnetism"]);
   assert.match(mine.picks.route.steps[0].note, /you hold 8317/);
   assert.equal("visitorRoute" in mine.picks, false);
   assert.deepEqual((await p.owner(`/v1/profile/${p.id}`)).data.profile.supplies.counts, COUNTS);
@@ -135,7 +135,7 @@ test("bank counts: a stranger sees none of them, before or after they're switche
   assert.doesNotMatch(sql(`SELECT goals || picks AS everything FROM profiles WHERE id = '${p.id}'`)[0].everything, NUMBERS);
 
   // The points were kept: B is on the route and a goal.
-  const r = await p.upload({ quests: [{ name: "A", state: "FINISHED" }, { name: "B", state: "FINISHED" }] });
+  const r = await p.upload({ quests: [{ name: "Animal Magnetism", state: "FINISHED" }, { name: "A Kingdom Divided", state: "FINISHED" }] });
   assert.deepEqual([r.hiscore.pts, r.hiscore.tasks], [75, 2]);
   await api("DELETE", "/v1/profile", { key: p.key });
 });
@@ -145,16 +145,16 @@ test("bank counts: picks saved by an older website are safe too, and its other r
   await p.upload(share);
   await api("PUT", `/v1/goals/${p.id}`, { edit: p.edit, body: { goals, known: [] } });
   const old = picks();
-  old.view.route = { goals: ["quest"], keys: ["iron:quest:B", "quest:B"], order: ["iron:quest:B", "quest:B"] };
+  old.view.route = { goals: ["quest"], keys: ["iron:quest:A Kingdom Divided", "quest:A Kingdom Divided"], order: ["iron:quest:A Kingdom Divided", "quest:A Kingdom Divided"] };
   old.route.steps = [step("skill:woodcutting:1210421", "Ironman: to get your own magic logs for B."), ...bankSteps];
   old.route.total = old.route.left = 3;
   await api("PUT", `/v1/picks/${p.id}`, { edit: p.edit, body: old });
   for (const when of ["sharing", "after switching off"]) {
     const seen = await p.stranger();
     nothingShown(seen, when);
-    assert.deepEqual(seen.picks.picks.route.steps.map((s) => s.key), ["quest:B"]);
+    assert.deepEqual(seen.picks.picks.route.steps.map((s) => s.key), ["quest:A Kingdom Divided"]);
     assert.deepEqual([seen.picks.picks.route.total, seen.picks.picks.route.left], [1, 1]);
-    assert.deepEqual(seen.picks.picks.view.route, { goals: ["quest"], keys: ["quest:B"], order: ["quest:B"] });
+    assert.deepEqual(seen.picks.picks.view.route, { goals: ["quest"], keys: ["quest:A Kingdom Divided"], order: ["quest:A Kingdom Divided"] });
     if (when === "sharing") await p.upload();
   }
   await api("DELETE", "/v1/profile", { key: p.key });
@@ -165,10 +165,10 @@ test("bank counts: an Ironman who never shared any keeps the whole route, for ev
   await p.upload();
   const plain = picks();
   plain.tiers = {};
-  plain.route.steps = [step("iron:quest:B", "Ironman: 6 × Steel bar: smelt them."), bankSteps[1]];
+  plain.route.steps = [step("iron:quest:A Kingdom Divided", "Ironman: 6 × Steel bar: smelt them."), bankSteps[1]];
   await api("PUT", `/v1/picks/${p.id}`, { edit: p.edit, body: plain });
   for (const edit of [undefined, p.edit]) {
-    assert.deepEqual((await api("GET", `/v1/picks/${p.id}`, { edit })).data.picks.route.steps.map((s) => s.key), ["iron:quest:B", "quest:B"]);
+    assert.deepEqual((await api("GET", `/v1/picks/${p.id}`, { edit })).data.picks.route.steps.map((s) => s.key), ["iron:quest:A Kingdom Divided", "quest:A Kingdom Divided"]);
   }
   await api("DELETE", "/v1/profile", { key: p.key });
 });

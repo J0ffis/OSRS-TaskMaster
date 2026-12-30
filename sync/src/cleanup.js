@@ -16,12 +16,13 @@ export async function cleanUp(env, now) {
   let deleted = 0;
   for (let i = 0; i < MAX_BATCHES; i++) {
     // One batch is one transaction: the name is kept for the hiscores and the profile deleted, or neither.
-    const [, gone] = await env.DB.batch([
+    const [, , gone] = await env.DB.batch([
       env.DB.prepare(
         `INSERT OR REPLACE INTO hiscore_names (id, name, account_tag, updated_at)
          SELECT p.id, p.name, p.account_tag, p.updated_at FROM profiles p JOIN hiscores h ON h.id = p.id
          WHERE h.listed = 1 AND p.id IN (${due})`,
       ).bind(before, BATCH),
+      env.DB.prepare(`DELETE FROM upload_flags WHERE id IN (${due})`).bind(before, BATCH),
       env.DB.prepare(`DELETE FROM profiles WHERE id IN (${due})`).bind(before, BATCH),
     ]);
     const n = gone.meta?.changes ?? 0;
