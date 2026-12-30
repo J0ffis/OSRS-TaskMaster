@@ -7,8 +7,12 @@ They're based on your levels, quests, diaries, combat achievements, collection l
 
 [Website](https://tasks.taskmasterhq.app/) · [See an example](https://tasks.taskmasterhq.app/#sample=main)
 
-<!-- Panel screenshot goes here: images/panel.png, the side panel showing "Your next grinds". -->
-![The TaskMaster website showing a made-up account, with quests and diaries that are within reach](images/website.png)
+<p>
+  <img src="images/panel.png" width="250" valign="top" alt="The side panel's list of suggestions: a combat achievement, two levels, a collection log item and a quest">
+  <img src="images/website.png" width="540" valign="top" alt="The TaskMaster website showing a made-up account, with quests and diaries that are within reach">
+</p>
+
+*Suggestions in the side panel (with Automatic upload on), and the website.*
 
 ## How to use it
 
