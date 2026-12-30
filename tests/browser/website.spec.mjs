@@ -262,7 +262,10 @@ test.describe("phone", () => {
   })) {
     test(`${what} fits the screen`, async ({ page }) => {
       await open(page);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), "the page's width").toBeLessThanOrEqual(320);
+      for (const font of ["", "Verdana, 'DejaVu Sans'"]) { // the phone's own, and a wide one
+        if (font) await page.addStyleTag({ content: `:root { --sans: ${font} !important }` });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), `the page's width, ${font || "its own font"}`).toBeLessThanOrEqual(320);
+      }
     });
   }
   test("suggestions, tabs and dialogs work by touch", async ({ page }) => {

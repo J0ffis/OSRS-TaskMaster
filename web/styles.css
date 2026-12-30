@@ -199,7 +199,11 @@ a.favchip { text-decoration: none; }
   .controls { flex-wrap: wrap; }
   .controls .seg button { padding: 7px 9px; font-size: 13px; white-space: nowrap; }
 }
-@media (max-width: 340px) { .controls .seg button { padding: 7px 6px; } }
+/* The narrowest phones: words go onto a second line where the font is too wide for one. */
+@media (max-width: 340px) {
+  .controls .seg button { padding: 7px 6px; white-space: normal; }
+  .stat span { white-space: normal; }
+}
 
 .tierhint { margin: -4px 0 10px; }
 .foot { text-align: center; padding: 0 16px 28px; }
