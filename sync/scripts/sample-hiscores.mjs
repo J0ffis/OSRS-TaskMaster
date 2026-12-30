@@ -130,11 +130,14 @@ function main(args) {
   const dir = mkdtempSync(join(tmpdir(), "taskmaster-sample-"));
   try {
     const file = join(dir, "sample.sql");
+    writeFileSync(file, clear ? clearSql() : fillSql());
+    const options = { cwd: sync, env: { ...process.env, WRANGLER_SEND_METRICS: "false" }, encoding: "utf8" };
     // The tables first, for a database made before the hiscores.
-    writeFileSync(file, `${readFileSync(join(sync, "schema.sql"), "utf8")}\n${clear ? clearSql() : fillSql()}\n`);
-    const r = spawnSync(process.execPath, [join(sync, "node_modules", "wrangler", "bin", "wrangler.js"), ...wranglerArgs(file, persist)],
-      { cwd: sync, env: { ...process.env, WRANGLER_SEND_METRICS: "false" }, encoding: "utf8" });
-    if (r.status !== 0) { console.error(`${r.stdout ?? ""}\n${r.stderr ?? ""}`); return 1; }
+    for (const command of [[join(sync, "scripts", "migrate.mjs"), "--local", ...(persist ? ["--persist-to", persist] : [])],
+      [join(sync, "node_modules", "wrangler", "bin", "wrangler.js"), ...wranglerArgs(file, persist)]]) {
+      const r = spawnSync(process.execPath, command, options);
+      if (r.status !== 0) { console.error(`${r.stdout ?? ""}\n${r.stderr ?? ""}`); return 1; }
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -140,7 +140,7 @@ if ($Reset -and (Test-Path $State)) {
 }
 Push-Location $Sync
 try {
-  & $node $wrangler d1 execute taskmaster --local --persist-to $State --file=schema.sql | Out-Null
+  & $node (Join-Path $Sync "scripts\migrate.mjs") --local --persist-to $State | Out-Null
 } finally { Pop-Location }
 if ($LASTEXITCODE -ne 0) { Stop-Launcher "Couldn't prepare the local database." }
 Write-Ok "Local database: $State"

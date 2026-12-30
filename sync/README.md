@@ -299,10 +299,22 @@ real owner can then claim the name by switching **Show my profile publicly** on.
 This was done on 2026-11-30: the service runs at `https://sync.taskmasterhq.app` and allows the
 websites in `ALLOWED_ORIGINS` in `wrangler.toml`.
 
-Redeploy with `npm run deploy` whenever anything in `src/` or the hiscores page changes. It first applies `schema.sql`, which
-only adds tables that aren't there yet, because the new code may need them, then deploys the service, then the hiscores page.
+Redeploy with `npm run deploy` whenever anything in `src/` or the hiscores page changes. It first runs the
+database steps the live database hasn't had yet (below), because the new code may need them, then deploys the service, then the hiscores page.
 `scripts/deploy.mjs` tells the service its commit (with `+changes` when something wasn't committed), so
 `https://sync.taskmasterhq.app/v1` always says what is live.
+
+## Changing the database
+
+Each change is a numbered file in `migrations/`, run once and in order (`scripts/migrate.mjs`, by `npm run deploy`,
+`npm run db:local`, the tests and Local-TaskMaster Testing.bat). The database notes which ones it has had.
+`0001_tables.sql` is every table up to 2026-12-30; it does nothing to a database that already had them.
+
+- Add the next number (`0002_what-it-does.sql`). Never change a file that has been on the live database.
+- Only add: tables, indexes, or columns that may be empty or have a default. The version before runs against the new
+  database for a moment during every deploy, and after a rollback, so it must still work.
+- Before it changes the live database, `npm run deploy` prints a bookmark: the way back, for "Restoring the
+  database" below.
 
 ## If the service check fails
 
@@ -317,7 +329,7 @@ only adds tables that aren't there yet, because the new code may need them, then
 
 ## Going back to an earlier version
 
-For a release that turns out bad. The database isn't touched, and doesn't need to be: a release only ever adds tables.
+For a release that turns out bad. The database isn't touched, and doesn't need to be: a release only ever adds to it.
 
 ```powershell
 cd sync
@@ -340,7 +352,7 @@ cd sync
 npx wrangler d1 time-travel info taskmaster                  # 1. note the bookmark: it undoes the restore
 npm run keep-deletes -- save --remote                        # 2. who is there now and what they show
 npx wrangler d1 time-travel restore taskmaster --timestamp="2026-12-30T04:08:00Z"   # 3. a moment before the damage, in UTC
-npm run db:remote                                            # 4. tables added since that moment
+npm run db:remote                                            # 4. database steps since that moment
 npm run keep-deletes -- apply --remote                       # 5. says what it would change
 npm run keep-deletes -- apply --remote --yes                 # 6. and changes it
 npm run clear-bank-counts -- --remote --apply                # 7. what bank counts left in goals and picks
