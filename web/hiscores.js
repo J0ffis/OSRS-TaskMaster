@@ -79,6 +79,7 @@ $("report").href = reportMailto("Report a TaskMaster hiscores entry");
 $("report").textContent = REPORT_EMAIL;
 $("issue").href = REPORT_URL;
 $("home").href = WEBSITE_URL;
+$("yourdata").href = `${WEBSITE_URL}your-data.html`;
 // This page is also part of the main website: opened there, it sends you to its own address.
 if (LOCAL || location.origin === new URL(HISCORES_URL).origin) openTab(Object.hasOwn(ABOUT, address.get("by") ?? "") ? address.get("by") : by);
 else location.replace(HISCORES_URL);

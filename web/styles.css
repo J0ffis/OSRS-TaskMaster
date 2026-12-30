@@ -725,3 +725,10 @@ a.tierbox:hover { outline: 2px solid var(--gold-dim); outline-offset: 1px; }
 .hiscores h2 { margin-top: 32px; font-size: 18px; }
 .pager[hidden] { display: none; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; }
+
+/* The page about data */
+.textpage { max-width: 720px; }
+.textpage h1 { font: 600 32px var(--serif); margin: 0 0 14px; }
+.textpage h2 { margin: 28px 0 8px; font-size: 18px; }
+.textpage li { margin: 6px 0; }
+.textpage a { color: var(--gold); }

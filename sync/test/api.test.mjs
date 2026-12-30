@@ -232,7 +232,7 @@ test("bad uploads are refused", async () => {
   assert.equal((await api("PUT", "/v1/profile", { key: newKey(), body: "not json" })).status, 400);
   assert.equal((await api("PUT", "/v1/profile", { key: newKey(), body: { profile: { player: {} } } })).status, 400, "not a profile");
   assert.equal((await api("PUT", "/v1/profile", { key: newKey(), body: { profile: profile("x", { wealth: { total: 1 } }) } })).status, 400, "wealth");
-  const big = profile("x", { pad: "a".repeat(600_000) });
+  const big = profile("x", { pad: "a".repeat(604_000) });
   assert.equal((await api("PUT", "/v1/profile", { key: newKey(), body: { profile: big } })).status, 413, "too large");
 });
 
@@ -560,8 +560,10 @@ const sql = (command) => {
   assert.equal(r.status, 0, r.stderr);
 };
 const scratch = { skip: !process.env.SYNC_STATE && "needs npm run test:local" };
-const quests = (...done) => ({ quests: ["A", "B", "C", "D"].map((name) => ({ name, state: done.includes(name) ? "FINISHED" : "NOT_STARTED" })) });
-const quest = (name, pts) => ({ id: `quest:${name}`, title: name, category: "quests", pts });
+// Real quests, because only those pay: worth 25, 50, 15 and 50.
+const QUEST = { A: "Animal Magnetism", B: "A Kingdom Divided", C: "A New Leaf", D: "Architectural Alliance" };
+const quests = (...done) => ({ quests: Object.entries(QUEST).map(([q, name]) => ({ name, state: done.includes(q) ? "FINISHED" : "NOT_STARTED" })) });
+const quest = (q, pts) => ({ id: `quest:${QUEST[q]}`, title: QUEST[q], category: "quests", pts });
 
 test("hiscores: tasks finished after joining count once, old progress never, and leaving takes the name off", scratch, async () => {
   const key = newKey(), name = uniq(), { id, edit } = await ids(key);
@@ -581,7 +583,7 @@ test("hiscores: tasks finished after joining count once, old progress never, and
   assert.equal(await find(), undefined, "no tasks yet, so not shown");
 
   // A goal for something already done doesn't count either; a real one (C) does.
-  await api("PUT", `/v1/goals/${id}`, { headers: { "X-Edit-Token": edit }, body: [{ id: "g1", type: "quest", quest: "C" }, { id: "g2", type: "quest", quest: "A" }] });
+  await api("PUT", `/v1/goals/${id}`, { headers: { "X-Edit-Token": edit }, body: [{ id: "g1", type: "quest", quest: QUEST.C }, { id: "g2", type: "quest", quest: QUEST.A }] });
   backdate(id);
   const two = await put(["A", "B", "C"], true);
   assert.equal(two.data.hiscore.pts, 65, "B (listed twice) once, and the goal C");
@@ -623,9 +625,9 @@ test("hiscores: All-time is the full total, from before joining and since, each 
   const find = async (by) => (await api("GET", `/v1/hiscores?by=${by}`)).data.players.find((p) => p.name === name);
   const ever = async () => { const p = await find("alltime"); return p && [p.pts, p.tasks]; };
 
-  // The very first upload, already joined. A made-up quest is worth 25.
+  // The very first upload, already joined.
   assert.deepEqual(await put(["A", "B"], true, { diaries: { Desert: { elite: true } } }), { listed: true, pts: 0, tasks: 0, rank: null, note: null }, "the panel's points stay as they were");
-  assert.deepEqual({ ...(await find("alltime")), rank: 0 }, { rank: 0, name, pts: 170, tasks: 3, public: false });
+  assert.deepEqual({ ...(await find("alltime")), rank: 0 }, { rank: 0, name, pts: 25 + 50 + 120, tasks: 3, public: false });
   assert.equal(await find("pts"), undefined, "nothing finished with TaskMaster");
   assert.equal(await find("tasks"), undefined);
 
@@ -640,22 +642,22 @@ test("hiscores: All-time is the full total, from before joining and since, each 
   await put(["A", "B", "C"], false);
   assert.equal(await ever(), undefined, "leaving takes the name off");
   await put(["A", "B", "C"], true);
-  assert.deepEqual(await ever(), [75, 3], "up to date on joining again");
+  assert.deepEqual(await ever(), [90, 3], "up to date on joining again");
 
-  // Tasks finished with TaskMaster count from the same upload: D is a quest (also in the profile),
-  // paid at 60; the level isn't something the profile side counts.
+  // Tasks finished with TaskMaster count from the same upload: D is a quest (also in the profile,
+  // paid our own 50, not the 60 it was sent with); the level isn't something the profile side counts.
   const { id, edit } = await ids(key);
-  await api("PUT", `/v1/picks/${id}`, { headers: { "X-Edit-Token": edit }, body: { tiers: { Medium: [quest("D", 60), { id: "lvl:attack:50", title: "Attack", category: "skills", pts: 10 }] } } });
-  const low = { skills: { attack: { level: 40, xp: 1 } } };
-  await put(["A", "B", "C"], true, low);
-  const both = await put(["A", "B", "C", "D"], true);
-  assert.deepEqual([both.pts, both.tasks], [70, 2]);
-  assert.deepEqual(await ever(), [75 + 60 + 10, 5]);
-  assert.deepEqual([(await find("pts")).pts, (await find("tasks")).tasks], [70, 2], "Points and Tasks done: TaskMaster only");
+  await api("PUT", `/v1/picks/${id}`, { headers: { "X-Edit-Token": edit }, body: { tiers: { Medium: [quest("D", 60), { id: "lvl:magic:50", title: "Magic", category: "skills", pts: 10 }] } } });
+  const magic = (level, xp) => ({ skills: { magic: { level, xp } } });
+  await put(["A", "B", "C"], true, magic(40, 37_224));
+  const both = await put(["A", "B", "C", "D"], true, magic(50, 101_333));
+  assert.deepEqual([both.pts, both.tasks], [60, 2]);
+  assert.deepEqual(await ever(), [90 + 50 + 10, 5]);
+  assert.deepEqual([(await find("pts")).pts, (await find("tasks")).tasks], [60, 2], "Points and Tasks done: TaskMaster only");
   await put([], false);
   await put(["A"], true);
-  assert.deepEqual(await ever(), [25 + 60 + 10, 3], "points kept from an earlier join count again, even when the profile no longer shows them");
-  assert.equal((await find("pts")).pts, 70);
+  assert.deepEqual(await ever(), [25 + 50 + 10, 3], "points kept from an earlier join count again, even when the profile no longer shows them");
+  assert.equal((await find("pts")).pts, 60);
 
   // Hidden by hand: off this tab too. Deleting removes the row, not only the listing.
   const count = () => {
@@ -704,14 +706,14 @@ test("hiscores badge: the saved choice comes back with a rank from the service, 
   assert.equal("hiscore" in (await visitor()), false);
 
   await put(["A", "B", "C"]);
-  const pts = { rank: await rankOn("pts"), pts: 75, tasks: 2 };
+  const pts = { rank: await rankOn("pts"), pts: 65, tasks: 2 };
   assert.ok(pts.rank >= 1);
   assert.deepEqual((await visitor()).hiscore, { ranks: { pts } }, "by share link");
   assert.deepEqual((await api("GET", `/v1/public/${name}`)).data.hiscore, { ranks: { pts } }, "by public name");
 
   // The picker: all three, for the owner only.
   const all = await api("GET", `/v1/hiscores/${id}`, own);
-  assert.deepEqual(all.data, { state: "listed", ranks: { alltime: { rank: await rankOn("alltime"), pts: 25 + 25 + 50, tasks: 3 }, pts, tasks: { ...pts, rank: await rankOn("tasks") } } });
+  assert.deepEqual(all.data, { state: "listed", ranks: { alltime: { rank: await rankOn("alltime"), pts: 25 + 50 + 15, tasks: 3 }, pts, tasks: { ...pts, rank: await rankOn("tasks") } } });
   assert.equal((await api("GET", `/v1/hiscores/${id}`)).status, 403);
   assert.equal((await api("GET", `/v1/hiscores/${"x".repeat(22)}`, own)).status, 404);
 
@@ -850,7 +852,7 @@ test("admin stats: needs the admin token, and returns counts only", async () => 
   assert.equal(r.data.perDay.at(-1).newProfiles, before.perDay.at(-1).newProfiles + 1, "today's bucket");
   const text = JSON.stringify(r.data);
   assert.ok(!text.includes(name) && !text.includes((await ids(key)).id), "no player name or profile id in the numbers");
-  assert.deepEqual(Object.keys(r.data).sort(), ["active", "generatedAt", "newProfiles", "perDay", "publicProfiles", "returning", "total", "withGoals", "withPicks"]);
+  assert.deepEqual(Object.keys(r.data).sort(), ["active", "flagged", "generatedAt", "newProfiles", "perDay", "publicProfiles", "returning", "total", "withGoals", "withPicks"]);
 });
 
 // Last on purpose: it uses up this PC's name lookups for a minute. (Running `npm test` again

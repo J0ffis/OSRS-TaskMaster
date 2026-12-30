@@ -46,7 +46,7 @@ function state() {
 const text = (s) => (s === null ? "NULL" : `'${String(s).replace(/'/g, "''")}'`);
 /** One statement per 500 ids: D1 takes at most 100 KB each. */
 const each = (ids, statement) => Array.from({ length: Math.ceil(ids.length / 500) }, (_, i) => statement(ids.slice(i * 500, (i + 1) * 500).map(text).join(", ")));
-const TABLES = ["hiscore_tasks", "hiscore_alltime", "hiscore_names", "hiscores", "profiles"];
+const TABLES = ["hiscore_tasks", "hiscore_alltime", "hiscore_names", "upload_flags", "hiscores", "profiles"];
 
 function changes(before, now) {
   const profiles = new Map(before.profiles.map((r) => [r.id, r])), hiscores = new Map(before.hiscores.map((r) => [r.id, r]));

@@ -1,5 +1,5 @@
 # Builds the RuneLite plugin (plugin/) and runs its tests, on every push and pull request that
-# changes it. Nothing is published: the Plugin Hub builds the plugin itself.
+# changes it, and once a week. Nothing is published: the Plugin Hub builds the plugin itself.
 #
 # - The Gradle wrapper jar (plugin/gradle/wrapper/gradle-wrapper.jar) is a binary nobody reads, so
 #   it's checked against Gradle's published checksums before anything runs it.
@@ -11,8 +11,13 @@ name: Plugin
 on:
   push:
     paths: ["plugin/**", ".github/workflows/plugin.yml"]
-  pull_request:
-    paths: ["plugin/**", ".github/workflows/plugin.yml"]
+  # Pull requests: checks.yml runs this when one of the paths above changed.
+  workflow_call:
+  # Every Monday, because the plugin builds against RuneLite's newest release: a RuneLite update can break
+  # it with no change here. GitHub emails a failed run to whoever last changed this schedule. (In a public
+  # repository it switches schedules off after 60 days with no activity.)
+  schedule:
+    - cron: "23 6 * * 1"
   workflow_dispatch:
 
 permissions:

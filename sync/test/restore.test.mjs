@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { api, player, scratch, script, sql, upload } from "./helpers.mjs";
 
-const TABLES = ["profiles", "hiscores", "hiscore_tasks", "hiscore_alltime", "hiscore_names", "name_blocks"];
+const TABLES = ["profiles", "hiscores", "hiscore_tasks", "hiscore_alltime", "hiscore_names", "upload_flags", "name_blocks"];
 
 test("restore: deleted players, private profiles, bank counts, hiscores and blocks stay as they were left", scratch, async () => {
   const dir = mkdtempSync(join(tmpdir(), "taskmaster-restore-test-"));

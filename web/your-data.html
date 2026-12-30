@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Only this site's own files, and nothing is fetched. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'none'; img-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your data · OSRS TaskMaster</title>
+  <meta name="description" content="What OSRS TaskMaster keeps, who can see it and how to remove it.">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Says what the plugin's README ("Your data") and docs/data-sources.md say: change them together. -->
+  <header class="top">
+    <a class="brand" href="./" title="To the start page">
+      <img class="mark" src="icon.svg" alt="" aria-hidden="true">
+      <span>OSRS TaskMaster</span>
+    </a>
+    <a class="navlink" id="hiscoreslink" href="https://hiscores.taskmasterhq.app/">Hiscores</a>
+  </header>
+  <main class="textpage">
+    <h1>What happens to your data</h1>
+    <p>Nothing is uploaded unless you switch on <b>Automatic upload</b> in the RuneLite plugin. If you copy and paste your profile instead, this website keeps it in your browser.</p>
+    <p>Your inventory, equipment and wealth are never read.</p>
+
+    <h2>With Automatic upload on</h2>
+    <p>The plugin sends your profile to <code>sync.taskmasterhq.app</code>, TaskMaster's own server, which RuneLite doesn't control or verify. It sends:</p>
+    <ul>
+      <li>Your character name, account type, combat level, levels and XP.</li>
+      <li>Quests, diaries, combat achievements, collection log and pets.</li>
+      <li>Kill counts and pace: kills per hour, how many kills that's from, and the day it was last measured.</li>
+      <li>Slayer points, streak, current and stored tasks, and up to 20 recent tasks with the time each was finished.</li>
+      <li>League name, points, XP multiplier and trophies.</li>
+      <li>Goals you add from the panel, and a secret upload key the plugin makes for each account.</li>
+      <li>The time your profile was last updated.</li>
+      <li><b>Only with a public profile or the hiscores on:</b> a one-way tag made from your account hash, to tell whether a name is yours. The hash itself is never sent.</li>
+      <li><b>Only with "Include certain bank data within uploads" on:</b> how many you have of a fixed list of supplies, and when you last opened your bank. Only you can see these.</li>
+    </ul>
+    <p>The server can see your IP address but doesn't log or store it. The one exception is a scrambled code made from it, kept for up to about two hours after an account's first upload to stop floods of fake players.</p>
+
+    <h2>Who can see it</h2>
+    <ul>
+      <li><b>Your profile is private by default,</b> but anyone with your link can see your progress and goals. They can't see your bank counts, when you finished Slayer tasks, or league trophies you haven't chosen to show.</li>
+      <li><b>Copy share link</b> gives a view-only link. <b>Open website</b> uses your own link, which can change your goals, so don't share that one. <b>Reset my links</b> stops every old link working.</li>
+      <li><b>Show my profile publicly</b> lets anyone look you up by name.</li>
+      <li>Names and hiscores aren't verified. If someone is using your name, email <a id="report"></a>.</li>
+    </ul>
+
+    <h2>Removing it</h2>
+    <ul>
+      <li><b>Delete my uploaded data</b> in the plugin's panel removes everything, including your hiscores entry.</li>
+      <li><b>Switching off Automatic upload</b> tells the server to take down your public page and delete your bank counts. Private links and your hiscores entry stay.</li>
+      <li><b>Switching off Join the hiscores</b> takes your name off. Your points are kept in case you come back.</li>
+      <li><b>After about 3 months without an upload,</b> your profile and goals are deleted. A hiscores entry is kept.</li>
+    </ul>
+    <p>The first three are done for one account at a time, when you're logged in to it.</p>
+
+    <h2>Visits to this website</h2>
+    <p>Visits to the start page are counted with Cloudflare Web Analytics. It sets no cookies and builds no profile of a person: it reports page loads, countries, referrers and browser types. It's off when your browser sends Do Not Track or Global Privacy Control, and on any address that carries a profile or player name.</p>
+
+    <p class="muted small">The plugin's <a href="https://github.com/J0ffis/osrs-taskmaster-plugin#your-data" target="_blank" rel="noopener noreferrer">README</a> says the same. OSRS TaskMaster is a free fan-made tool, not made by or affiliated with Jagex or RuneLite.</p>
+  </main>
+  <script type="module" src="your-data.js"></script>
+</body>
+</html>

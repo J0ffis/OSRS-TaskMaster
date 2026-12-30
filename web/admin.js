@@ -38,6 +38,7 @@ function show(s) {
     tile("have saved goals", s.withGoals, pct(s.withGoals)),
     tile("used the website", s.withPicks, pct(s.withPicks)),
     tile("public profiles", s.publicProfiles, pct(s.publicProfiles)),
+    tile("with uploads that can't be right", s.flagged ?? 0, "see sync/README.md"),
   );
   bars($("bars-new"), s.perDay, "newProfiles");
   bars($("bars-last"), s.perDay, "lastUpload");
