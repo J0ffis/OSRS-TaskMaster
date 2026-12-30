@@ -45,9 +45,10 @@ To publish for the first time:
 - **Decided 2026-12-08: the first Plugin Hub version ships with Automatic upload on.** The
   switch (`.\scripts\Set-UploadLive.ps1`, see [Going live](development.md#going-live-one-switch))
   is already on in main.
-- Automatic upload is the reason the Hub entry carries a `warning`: it's off by default, and the
-  warning tells players what's sent if they switch it on. Keep `docs/plugin-hub-warning.txt`, the
-  plugin README's "What is sent" and the option texts in step with what the plugin sends. The
+- Automatic upload is the reason the Hub entry carries a `warning`: it's off by default. The warning is
+  short on purpose: it names the server, the kinds of data and who can see them. The plugin README's
+  "What is sent" has the full list. Keep all three (the warning, that list and the option texts) in
+  step with what the plugin sends. The
   setting itself also has the warning RuneLite's guidelines ask for (`warning` on `autoUpload` in
   `TaskMasterConfig.java`), which RuneLite shows with Yes and No each time the box is clicked.
 - **Decided 2026-12-29: the hiscores stay in the Hub version, with the All-time tab.** They are opt
@@ -84,6 +85,6 @@ plugin-hub README) are checked against the plugin like this:
   they return are read; the plugin runs no other script.
 - **Not used:** reflection, subprocesses, `LinkBrowser.open`, `Thread.sleep`, `menuAction`,
   `hopToWorld`, other players' data, menu entries or interface changes.
-- **What is sent:** the warning and the README say it. The raw account hash never leaves
+- **What is sent:** the README has the full list, and the warning sums it up. The raw account hash never leaves
   RuneLite: public profiles send a one-way tag. Public profiles are unverified and say so, with a
   report address, and `sync/README.md` explains the takedown.

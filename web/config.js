@@ -17,8 +17,8 @@ export const HISCORES_URL = LOCAL ? "./hiscores.html" : "https://hiscores.taskma
 // it, for a browser with no email program set up.
 export const REPORT_EMAIL = "reports@taskmasterhq.app";
 export const reportMailto = (subject) => `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent(subject)}`;
-// Everything else: a new issue on GitHub, which anyone can read.
-export const REPORT_URL = "https://github.com/J0ffis/OSRS-TaskMaster/issues/new";
+// Everything else: a new issue on GitHub, which anyone can read. It goes to the plugin's repository, which stays public.
+export const REPORT_URL = "https://github.com/J0ffis/osrs-taskmaster-plugin/issues/new";
 
 // The go-live switch for Automatic upload, shared with UPLOAD_LIVE in the plugin's
 // TaskMasterConfig.java. Flip both with scripts\Set-UploadLive.ps1 (tests/upload-switch.test.mjs
