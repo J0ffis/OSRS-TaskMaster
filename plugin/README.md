@@ -110,7 +110,7 @@ Your latest profile is also saved on your PC, in `.runelite/plugin-data/osrs-tas
 
 ## Support
 
-Report problems or ideas on [GitHub](https://github.com/J0ffis/OSRS-TaskMaster/issues), where anyone can
-read them.
+Report problems or ideas on [GitHub](https://github.com/J0ffis/osrs-taskmaster-plugin/issues), where
+anyone can read them.
 
 OSRS TaskMaster is a free fan-made tool. It isn't made by or affiliated with Jagex or RuneLite.
