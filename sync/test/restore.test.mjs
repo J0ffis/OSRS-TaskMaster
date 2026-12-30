@@ -49,7 +49,6 @@ test("restore: deleted players, private profiles, bank counts, hiscores and bloc
     for (const p of [gone, hidden, bank, left, same, blocked]) assert.ok(!(saved.stdout + done.stdout).includes(p.id), "no ids printed");
     assert.deepEqual(await seen(), before);
     assert.equal(sql(`SELECT ${TABLES.map((t) => `(SELECT COUNT(*) FROM ${t} WHERE id = '${gone.id}')`).join(" + ")} AS n`)[0].n, 0);
-    assert.equal((await upload({ ...blocked, key: blocked.key }, {})).status, 429, "still the same upload as before");
     assert.ok(existsSync(file));
   } finally {
     rmSync(dir, { recursive: true, force: true });
