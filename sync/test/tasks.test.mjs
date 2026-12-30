@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { candidates, goalProgress } from "../../web/recommender.js";
 import { isQuestPart } from "../../web/points.js";
+import { LOG_PAGES } from "../src/game-tasks.js";
 import { finishedTasks, listedTasks } from "../src/tasks.js";
 
 const json = (f) => JSON.parse(readFileSync(new URL(`../../web/samples/${f}`, import.meta.url), "utf8"));
@@ -15,7 +16,7 @@ const everything = { content: { minigames: true, wilderness: true, clues: true }
 function everyGoal(snap) {
   const goals = [];
   const add = (g) => goals.push({ id: `g${goals.length}`, ...g });
-  for (const s of Object.keys(snap.skills)) { add({ type: "skill", skill: s, level: 70 }); add({ type: "xp", skill: s, xp: 25e6 }); }
+  for (const s of Object.keys(snap.skills).filter((s) => s !== "overall")) { add({ type: "skill", skill: s, level: 70 }); add({ type: "xp", skill: s, xp: 25e6 }); }
   for (const q of snap.quests) if (!isQuestPart(q.name)) add({ type: "quest", quest: q.name });
   for (const region of Object.keys(snap.diaries)) for (const tier of ["easy", "medium", "hard", "elite"]) add({ type: "diary", region, tier });
   for (const t of snap.combatAchievements.tasks) { add({ type: "catask", task: t.id }); add({ type: "cabundle", monster: t.monster, tier: t.tier }); }
@@ -59,10 +60,12 @@ test("tasks: Recipe for Disaster pays as the whole quest, never for its parts", 
 });
 
 test("tasks: a piece of a family, a pet and a pet goal count as the item logged", () => {
-  const profile = { collectionLog: { obtained: 300, items: { 5: 1 }, pages: { P: { items: [{ id: 5, name: "Red hat", quantity: 0 }, { id: 6, name: "Blue hat", quantity: 0 }, { id: 7, name: "Pup", quantity: 1 }] } } } };
+  // Two pieces of one set and a pet, by their real ids.
+  const [red, blue] = LOG_PAGES["Barrows Chests"], pup = LOG_PAGES["All Pets"][0];
+  const profile = { collectionLog: { obtained: 300, items: { [red]: 1 }, pages: { P: { items: [{ id: red, name: "Red hat", quantity: 0 }, { id: blue, name: "Blue hat", quantity: 0 }, { id: pup, name: "Pup", quantity: 1 }] } } } };
   const picks = { goalPts: { g: 100 }, tiers: { Quick: [
-    { id: "clogfam:P:hat", pts: 10, goal: { type: "family", items: ["Red hat", "Blue hat"] } }, { id: "pet:7", pts: 90 },
+    { id: "clogfam:P:hat", pts: 10, goal: { type: "family", items: ["Red hat", "Blue hat"] } }, { id: `pet:${pup}`, pts: 90 },
     { id: "clogrank:Iron", pts: 50 }, { id: "clogrank:Steel", pts: 75 }, { id: "goal:g", pts: 100 }, { id: "quest:cape", pts: 0 }] } };
   assert.deepEqual([...finishedTasks(listedTasks(picks, [{ id: "g", type: "pet", pet: "Pup" }]), profile)],
-    [["clog:5", 10], ["clog:7", 100], ["clogrank:Iron", 50]]);
+    [[`clog:${red}`, 10], [`clog:${pup}`, 100], ["clogrank:Iron", 50]]);
 });

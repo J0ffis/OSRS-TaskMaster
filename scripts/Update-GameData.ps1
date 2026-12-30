@@ -68,6 +68,9 @@ if ($age.TotalDays -gt 7) { Write-Host "  It's over a week old: log in with the 
 Step 'Game names'
 & $node (Join-Path $root 'tests\make-game-names.mjs') $Profile
 if ($LASTEXITCODE -ne 0) { throw 'Reading game names failed.' }
+# The upload service's own list of tasks: the hiscores only pay for what is on it.
+& $node (Join-Path $root 'sync\scripts\build-game-tasks.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'Updating the upload service''s list of tasks failed.' }
 
 # ---- 3. Game icons --------------------------------------------------------------------------
 if ($SkipIcons) { Step 'Game icons (skipped)' } else {
@@ -114,7 +117,7 @@ $testsOk = $LASTEXITCODE -eq 0
 
 # ---- 7. What changed ------------------------------------------------------------------------
 Step 'What changed'
-$paths = @('tests/fixtures/game-names.json', 'web/icons/game', 'web/data/drop-rates.json', 'web/data/quest-reqs.json', 'sync/src/quest-lengths.js')
+$paths = @('tests/fixtures/game-names.json', 'web/icons/game', 'web/data/drop-rates.json', 'web/data/quest-reqs.json', 'sync/src/quest-lengths.js', 'sync/src/game-tasks.js')
 if ($git) {
   $changes = @(& $git status --porcelain -- @paths)
   if (-not $changes) {

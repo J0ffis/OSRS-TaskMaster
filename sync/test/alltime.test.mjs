@@ -6,12 +6,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { POINTS, taskPoints } from "../../web/points.js";
 import { allTime as total, finishedEver } from "../src/alltime.js";
+import { COMBAT_TASKS } from "../src/game-tasks.js";
 import { finishedTasks, listedTasks } from "../src/tasks.js";
 import { OUT, questLengthsModule } from "../scripts/build-quest-lengths.mjs";
 
 const json = (f) => JSON.parse(readFileSync(new URL(`../../web/${f}`, import.meta.url), "utf8"));
 const reqs = json("data/quest-reqs.json").quests;
 const allTime = (profile, paid) => total(finishedEver(profile), paid);
+const idsOf = (tier) => Object.values(COMBAT_TASKS[tier]).flat();
 const done = (...names) => ({ quests: names.map((name) => ({ name, state: "FINISHED" })) });
 
 test("all-time: the service's quest lengths match web/data/quest-reqs.json", () => {
@@ -23,7 +25,7 @@ test("all-time: quests and miniquests by length, finished ones only, each once",
     if (name.startsWith("Recipe for Disaster - ")) continue;
     assert.deepEqual(allTime(done(name)), { pts: taskPoints(`quest:${name}`, { questLength: q.length }), tasks: 1 }, name);
   }
-  assert.deepEqual(allTime(done("A Quest Added Tomorrow", "constructor")), { pts: 2 * POINTS.questUnknown, tasks: 2 });
+  assert.deepEqual(allTime(done("A Quest Added Tomorrow", "constructor")), { pts: 0, tasks: 0 }, "not a quest the game has (yet)");
   assert.equal(allTime(done("Cook's Assistant", "Cook's Assistant")).tasks, 1);
   assert.deepEqual(allTime({ quests: [{ name: "Cook's Assistant", state: "IN_PROGRESS" }, { name: "Dragon Slayer I", state: "NOT_STARTED" }] }), { pts: 0, tasks: 0 });
 });
@@ -37,11 +39,16 @@ test("all-time: Recipe for Disaster counts once, as the whole quest", () => {
 
 test("all-time: diary tiers, combat tasks, combat reward tiers and collection log ranks", () => {
   assert.deepEqual(allTime({ diaries: { Desert: { easy: true, medium: true, hard: false, elite: "yes" }, Falador: { elite: true } } }), { pts: 10 + 25 + 120, tasks: 3 });
-  const tasks = [{ id: 1, tier: "Easy", done: true }, { id: 1, tier: "Easy", done: true }, { id: 2, tier: "Master", done: true }, { id: 3, tier: "Elite", done: false }, { id: 4, tier: "toString", done: true }];
-  assert.deepEqual(allTime({ combatAchievements: { tasks } }), { pts: 5 + 75, tasks: 2 });
+  const [easy, hard] = ["Easy", "Hard"].map(idsOf), [master] = idsOf("Master"), [elite] = idsOf("Elite");
+  const tasks = [{ id: easy[0], tier: "Grandmaster", done: true }, { id: easy[0], tier: "Easy", done: true }, { id: master, done: true }, { id: elite, done: false }, { id: 999_999, tier: "Elite", done: true }];
+  assert.deepEqual(allTime({ combatAchievements: { tasks } }), { pts: 5 + 75, tasks: 2 }, "each once, at the tier the game gives it, and only the game's");
   const thresholds = { Easy: 41, Medium: 161, Hard: 0 };
-  assert.deepEqual(allTime({ combatAchievements: { points: 40, thresholds } }), { pts: 0, tasks: 0 });
-  assert.deepEqual(allTime({ combatAchievements: { points: 161, thresholds } }), { pts: 25 + 50, tasks: 2 }, "a threshold of 0 isn't known yet");
+  const finished = (ids, needs = thresholds) => allTime({ combatAchievements: { points: 9999, thresholds: needs, tasks: ids.map((id) => ({ id, done: true })) } });
+  assert.equal(finished(easy.slice(1)).tasks, easy.length - 1, "one point short of Easy, whatever the profile says its points are");
+  assert.equal(finished(easy).tasks, easy.length + 1);
+  const all = [...easy, ...idsOf("Medium"), ...hard];
+  assert.equal(finished(all).tasks, all.length + 2, "a threshold of 0 isn't known yet");
+  assert.equal(finished(easy.slice(0, 5), { Easy: 1, Medium: 1, Hard: 1 }).tasks, 5, "a threshold that is far too low isn't believed");
   assert.deepEqual(allTime({ collectionLog: { obtained: 299 } }), { pts: 25, tasks: 1 });
   assert.deepEqual(allTime({ collectionLog: { obtained: 500 } }), { pts: 25 + 50 + 75, tasks: 3 });
 });
@@ -60,16 +67,17 @@ test("all-time: a missing or odd section counts as 0 and leaves the rest", () =>
 });
 
 test("all-time: TaskMaster's tasks are added, and one in both counts once at the higher points", () => {
-  const p = { ...done("Dragon Slayer I"), diaries: { Desert: { easy: true } }, combatAchievements: { points: 41, thresholds: { Easy: 41 }, tasks: [{ id: 7, tier: "Easy", done: true }] }, collectionLog: { obtained: 100 } };
+  const id = idsOf("Easy")[0], ca = `ca:${id}`;
+  const p = { ...done("Dragon Slayer I"), diaries: { Desert: { easy: true } }, combatAchievements: { tasks: [{ id, done: true }] }, collectionLog: { obtained: 100 } };
   const alone = allTime(p);
-  assert.equal(alone.tasks, 5);
+  assert.equal(alone.tasks, 4);
   const overlap = [...finishedEver(p)];
-  assert.deepEqual(overlap.map((t) => t[0]), ["quest:Dragon Slayer I", "diary:Desert:easy", "ca:7", "catier:Easy", "clogrank:Bronze"], "the keys tasks.js uses");
-  assert.deepEqual(allTime(p, overlap), alone, "all five in both: nothing added");
+  assert.deepEqual(overlap.map((t) => t[0]), ["quest:Dragon Slayer I", ca, "diary:Desert:easy", "clogrank:Bronze"], "the keys tasks.js uses");
+  assert.deepEqual(allTime(p, overlap), alone, "all four in both: nothing added");
   const others = [["lvl:slayer:85", 40], ["xp:slayer:50000000", 150], ["clog:5", 25], ["clogpage:Zulrah", 30], ["cabundle:Zulrah|Easy", 5]];
-  assert.deepEqual(allTime(p, [...overlap, ...others]), { pts: alone.pts + 250, tasks: 10 });
-  assert.deepEqual(allTime(p, [["ca:7", 1], ["diary:Desert:easy", 60]]), { pts: alone.pts + 50, tasks: 5 }, "the higher of the two, either way");
-  assert.deepEqual(allTime(p, [["quest:X", 0], ["ca:7", 0]]), alone, "noted without points: not TaskMaster's");
+  assert.deepEqual(allTime(p, [...overlap, ...others]), { pts: alone.pts + 250, tasks: 9 });
+  assert.deepEqual(allTime(p, [[ca, 1], ["diary:Desert:easy", 60]]), { pts: alone.pts + 50, tasks: 4 }, "the higher of the two, either way");
+  assert.deepEqual(allTime(p, [["quest:X", 0], [ca, 0]]), alone, "noted without points: not TaskMaster's");
   // Paid once, no longer shown by the profile (a threshold moved, say): still counted.
   assert.deepEqual(allTime({}, [["catier:Easy", 25], ["ca:9", 40]]), { pts: 65, tasks: 2 });
 });

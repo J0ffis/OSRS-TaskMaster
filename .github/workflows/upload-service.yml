@@ -5,16 +5,17 @@
 #
 # scripts/Start-LocalTaskMaster.ps1 is in the paths because sync/test/config.test.mjs reads it.
 # web/knowledge-base.js is too: sync/src/tasks.js takes the collection log ranks from it.
-# web/points.js and web/data/quest-reqs.json are for the All-time points (sync/src/alltime.js).
+# web/points.js, web/data/ and tests/fixtures/game-names.json are for what tasks pay (sync/src/worth.js), which
+# sync/test/worth.test.mjs compares with the website's own (web/recommender.js, web/samples/).
 # So are the hiscores page's files: sync/test/hiscores-site.test.mjs builds the page from them.
 # Actions are pinned to a commit; the comment says which release that is.
 name: Upload service
 
 on:
   push:
-    paths: ["sync/**", "web/knowledge-base.js", "web/points.js", "web/data/quest-reqs.json", "web/hiscores.*", "web/config.js", "web/styles.css", "web/icon.svg", "scripts/Start-LocalTaskMaster.ps1", ".github/workflows/upload-service.yml"]
+    paths: ["sync/**", "web/knowledge-base.js", "web/points.js", "web/recommender.js", "web/samples/**", "web/data/**", "tests/fixtures/game-names.json", "web/hiscores.*", "web/config.js", "web/styles.css", "web/icon.svg", "scripts/Start-LocalTaskMaster.ps1", ".github/workflows/upload-service.yml"]
   pull_request:
-    paths: ["sync/**", "web/knowledge-base.js", "web/points.js", "web/data/quest-reqs.json", "web/hiscores.*", "web/config.js", "web/styles.css", "web/icon.svg", "scripts/Start-LocalTaskMaster.ps1", ".github/workflows/upload-service.yml"]
+    paths: ["sync/**", "web/knowledge-base.js", "web/points.js", "web/recommender.js", "web/samples/**", "web/data/**", "tests/fixtures/game-names.json", "web/hiscores.*", "web/config.js", "web/styles.css", "web/icon.svg", "scripts/Start-LocalTaskMaster.ps1", ".github/workflows/upload-service.yml"]
   workflow_dispatch:
 
 permissions:

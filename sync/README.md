@@ -71,8 +71,12 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   add `--apply` to change anything) does the same for players who haven't uploaded since switching off.
 - **Hiscores (opt in).** With *Join the hiscores* on in the plugin's settings, an upload carries
   `hiscore: true`. The service then checks the tasks TaskMaster listed for that player (the saved
-  picks, route and goals, each with the points the website gave it) against the new profile
-  (`src/tasks.js`). One counts, once, if it's done now and the last upload showed it unfinished
+  picks, route and goals) against the new profile (`src/tasks.js`). What each pays is worked out here
+  (`src/worth.js`), from the service's own lists of quests, diaries, combat tasks and collection log slots
+  and `web/points.js`: a task the game doesn't have pays nothing, and the points sent with one are ignored.
+  Only a single log item, whose points depend on its drop rate, pays what was sent, up to the 75 an item can
+  pay. So a new quest or task pays nothing until `scripts/Update-GameData.ps1` has added it and the service is
+  deployed. One counts, once, if it's done now and the last upload showed it unfinished
   while the player had joined, so progress from before joining never counts. The totals go back in
   the reply for the panel. `GET /v1/hiscores` lists names, points and task counts only, never an id
   or a time; only names with a public profile link to one. The name follows the public-name rule
@@ -90,7 +94,13 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   player above, so a profile comes with that one list only; the owner's picker asks for all three.
   For visitors the badge links to the hiscores page at that player's row (`?by=alltime&player=Name`). League accounts can't join. Leaving takes the name off
   with the next upload (or `POST /v1/profile/off`) and keeps the points; *Delete my uploaded data* removes them. Like profiles,
-  **hiscores aren't verified**: someone who writes their own uploads can claim any progress.
+  **hiscores aren't verified**: someone who writes their own uploads can claim to have finished any real task.
+- **Uploads that can't be right.** For a player on the hiscores, a level that doesn't match its XP, or less
+  XP than the upload before, can't happen in the game (`src/plausible.js`). Such an upload is accepted and
+  shown as usual, but changes no points, says so in the panel, and is noted in `upload_flags`. A game
+  rollback does the same to a real player, once: the next upload counts again, except tasks that were already
+  finished in the flagged one. The owner's usage page says how many players are flagged. To see who, from
+  `sync/`: `npx wrangler d1 execute taskmaster --remote --command "SELECT p.name, f.reason, f.n FROM upload_flags f JOIN profiles p ON p.id = f.id ORDER BY f.n DESC"`.
 - **Delete my uploaded data** in the plugin deletes the row, switches uploads off and retires
   the key, so old links stop working.
 
