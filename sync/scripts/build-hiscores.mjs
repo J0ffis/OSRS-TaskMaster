@@ -43,6 +43,16 @@ export function loads(name, text) {
   return [...new Set(found.filter((f) => f && !/^(?:[a-z]+:|\/\/|#)/i.test(f)).map((f) => f.replace(/^\.\//, "").replace(/[?#].*$/, "")))];
 }
 
+/**
+ * What Cloudflare sends with every file: no other site may show the page inside its own, and browsers
+ * keep to the stated file type.
+ */
+export const HEADERS = `/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+`;
+
 export function build({ web = WEB, out = OUT, files = FILES } = {}) {
   const content = Object.entries(files).map(([to, from]) => [to, readFileSync(join(web, from))]);
   const used = new Set(["index.html"]);
@@ -57,6 +67,7 @@ export function build({ web = WEB, out = OUT, files = FILES } = {}) {
   rmSync(out, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   mkdirSync(out, { recursive: true });
   for (const [to, body] of content) writeFileSync(join(out, to), body);
+  writeFileSync(join(out, "_headers"), HEADERS);
   return out;
 }
 

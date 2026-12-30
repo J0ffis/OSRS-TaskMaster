@@ -35,8 +35,11 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   (`{ hiscore: false }`: the name comes off, the points stay). It never creates anything and doesn't
   count as an upload, so the three months still run from the last one.
 - **League trophies:** visitors are only sent the leagues the owner chose to show (`view.leagueBadges`).
-- The profile's `player.world` is dropped on upload (older plugins sent it): nothing uses it, and
-  it would show where a player is to anyone with their link.
+- **Damaged profiles.** Anyone can write their own upload, so only what the plugin sends is kept, part by
+  part (`web/clean-profile.js`, which the website uses too): a section or entry of the wrong kind, far too
+  big or unknown is dropped and the rest stored. A new field in the plugin's profile has to be added there
+  first. `player.world`, which older plugins sent, goes the same way: it would show where a player is to
+  anyone with their link.
 - **Who can change what:** only a request with the edit token can change goals or picks; anyone
   else gets 403, and the website shows such visitors a *View only* page: the owner's own view
   (grind style, category filters, opt-in content, the suggestions they hid with *Not for me*, their showcase,
@@ -58,7 +61,7 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   recreated.
 - **Supply counts (opt in).** A profile may carry `supplies: { asOf, counts: { item: n } }` (the plugin's
   "Include certain bank data within uploads"). The service keeps only plain whole counts (names up to
-  60 characters, at most 400 items). They are owner-only: `forVisitors` removes them from share links and
+  60 characters, at most 400 items). They are owner-only: `FOR_VISITORS` leaves them out from share links and
   public profiles, as it does `slayer.finished`. They go with the profile on delete, and the plugin
   uploads straight away when the option is switched off so the stored copy is replaced (with Automatic
   upload switched off, the request above takes them out). Goals of type
@@ -106,6 +109,8 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
 
 | Request | Who | What |
 |---|---|---|
+| `GET /v1` | anyone | that the service runs, and the commit it was deployed from (`commit`) |
+| `GET /v1/health` | the regular check | `200` when the database answers and the hourly clean-up ran in the last 3 hours, else `503`; nothing about players |
 | `PUT /v1/profile` | plugin (`Authorization: Bearer <key>`) | upload `{ profile, public, hiscore, account }` |
 | `DELETE /v1/profile` | plugin (`Authorization: Bearer <key>`) | delete everything for this key |
 | `POST /v1/profile/rotate` | plugin (`Authorization: Bearer <old key>`) | `{ newKey }`: move everything to the new key; old links stop working |
@@ -289,13 +294,68 @@ real owner can then claim the name by switching **Show my profile publicly** on.
    - `web/config.js` → `SYNC_API`
    - `web/index.html` → `connect-src` in the Content-Security-Policy (`tests/site.test.mjs` checks it)
    - `plugin/.../TaskMasterConfig.java` → `DEFAULT_UPLOAD_SERVER`
-6. Check it: open `<address>/v1` in a browser; it should say `"ok": true`.
+6. Check it: open `<address>/v1` in a browser; it should say `"ok": true`, and `commit` the commit you deployed.
 
 This was done on 2026-11-30: the service runs at `https://sync.taskmasterhq.app` and allows the
 websites in `ALLOWED_ORIGINS` in `wrangler.toml`.
 
 Redeploy with `npm run deploy` whenever anything in `src/` or the hiscores page changes. It first applies `schema.sql`, which
 only adds tables that aren't there yet, because the new code may need them, then deploys the service, then the hiscores page.
+`scripts/deploy.mjs` tells the service its commit (with `+changes` when something wasn't committed), so
+`https://sync.taskmasterhq.app/v1` always says what is live.
+
+## If the service check fails
+
+`.github/workflows/service-check.yml` asks `/v1/health` every six hours, and GitHub emails when it fails. Open
+`https://sync.taskmasterhq.app/v1/health` yourself:
+
+- **`"cleanup": false`**: the database works, but the hourly clean-up hasn't finished for 3 hours
+  (`lastCleanUp` says when it did). Look at the Worker's cron in the Cloudflare dashboard, then deploy again.
+- **503 "The service is busy"**: the database refuses. Most likely the day's free allowance is used up (it starts
+  again at 00:00 UTC; the dashboard shows it) or Cloudflare has a fault (https://www.cloudflarestatus.com).
+- **No answer, or an error page**: the service itself. If it began with a deploy, go back a version (below).
+
+## Going back to an earlier version
+
+For a release that turns out bad. The database isn't touched, and doesn't need to be: a release only ever adds tables.
+
+```powershell
+cd sync
+npx wrangler deployments list                                # the newest is last; note the version before it
+npx wrangler rollback <version id>
+```
+
+The hiscores page is its own Worker: add `--config hiscores.toml` to both. Check `/v1` afterwards: `commit` is
+the older one. Then fix the code on a branch: the next `npm run deploy` replaces what you went back to.
+
+## Restoring the database
+
+Only when data was damaged or lost. Cloudflare can take the database back to any minute of the last 7 days (30 on
+the paid plan). Everything uploaded since is lost until each player's next upload, goals changed since are lost for
+good, and **what players deleted or made private since comes back**. `scripts/keep-deletes.mjs` puts that last part
+right, so do these straight after each other:
+
+```powershell
+cd sync
+npx wrangler d1 time-travel info taskmaster                  # 1. note the bookmark: it undoes the restore
+npm run keep-deletes -- save --remote                        # 2. who is there now and what they show
+npx wrangler d1 time-travel restore taskmaster --timestamp="2026-12-30T04:08:00Z"   # 3. a moment before the damage, in UTC
+npm run db:remote                                            # 4. tables added since that moment
+npm run keep-deletes -- apply --remote                       # 5. says what it would change
+npm run keep-deletes -- apply --remote --yes                 # 6. and changes it
+npm run clear-bank-counts -- --remote --apply                # 7. what bank counts left in goals and picks
+```
+
+- **Read the numbers in step 5 before step 6.** Someone who isn't in the list from step 2 counts as deleted. If the
+  damage itself removed profiles, they are in that number too, and step 6 would remove them again. The service
+  can't tell the two apart. Few people delete their data in a day, so a large number means the damage did it.
+- Someone who used *Reset my links* after that moment gets their old links removed again (they were reset for a
+  reason) and starts fresh with their next upload.
+- `before-restore.json` holds profile ids, which open private profiles. Git ignores it; delete it when you're done.
+- To undo the restore: `npx wrangler d1 time-travel restore taskmaster --bookmark=<the one from step 1>`.
+
+Steps 2 and 5 to 7 are tested on every change (`test/restore.test.mjs`, on a scratch database that is put back to an
+earlier copy). Time travel itself only exists on Cloudflare, so steps 1 and 3 can't be tried on this PC.
 
 **The hiscores page** has its own address, `https://hiscores.taskmasterhq.app`: a second Worker,
 `osrs-taskmaster-hiscores` (`hiscores.toml`), that only holds static files, which Cloudflare serves

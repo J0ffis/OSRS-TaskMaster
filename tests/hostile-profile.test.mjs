@@ -47,9 +47,9 @@ test("no Account tab lets a profile's text become markup", () => {
 });
 
 test("a pasted profile is cleaned, also one kept in this browser from before", () => {
-  localStorage.setItem("tm.profile:old one", JSON.stringify({ player: { name: "Old One" }, note: EVIL }));
-  assert.deepEqual(local.get("Old One"), cleanServerText({ player: { name: "Old One" }, note: EVIL }));
-  assert.doesNotMatch(local.get("Old One").note, /[<>"]/);
+  localStorage.setItem("tm.profile:old one", JSON.stringify({ player: { name: "Old One" }, killCounts: { [EVIL]: 5 } }));
+  assert.deepEqual(local.get("Old One"), cleanServerText({ player: { name: "Old One" }, killCounts: { [EVIL]: 5 } }));
+  assert.doesNotMatch(Object.keys(local.get("Old One").killCounts)[0], /[<>"]/);
   assert.equal(local.get("nobody"), null);
 });
 

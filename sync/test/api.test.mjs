@@ -232,7 +232,7 @@ test("bad uploads are refused", async () => {
   assert.equal((await api("PUT", "/v1/profile", { key: newKey(), body: "not json" })).status, 400);
   assert.equal((await api("PUT", "/v1/profile", { key: newKey(), body: { profile: { player: {} } } })).status, 400, "not a profile");
   assert.equal((await api("PUT", "/v1/profile", { key: newKey(), body: { profile: profile("x", { wealth: { total: 1 } }) } })).status, 400, "wealth");
-  const big = profile("x", { pad: "a".repeat(600_000) });
+  const big = profile("x", { pad: "a".repeat(604_000) });
   assert.equal((await api("PUT", "/v1/profile", { key: newKey(), body: { profile: big } })).status, 413, "too large");
 });
 

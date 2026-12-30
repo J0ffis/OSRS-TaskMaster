@@ -30,5 +30,10 @@ export async function cleanUp(env, now) {
     if (n < BATCH) break;
   }
   await env.DB.prepare("DELETE FROM new_profiles WHERE ends <= ?").bind(now).run();
+  // Last, so a run that failed on the way doesn't count.
+  await env.DB.prepare("INSERT OR REPLACE INTO service_times (what, at) VALUES ('cleanup', ?)").bind(now).run();
   return deleted;
 }
+
+/** When the clean-up last finished (or the table was made, before the first one); null when neither. */
+export const lastCleanUp = async (env) => (await env.DB.prepare("SELECT at FROM service_times WHERE what = 'cleanup'").first())?.at ?? null;
