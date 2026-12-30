@@ -5,7 +5,7 @@
 #
 # Before publishing, the checks job runs the knowledge-base checker and the suggestion tests
 # (tests/). If either fails, the site isn't published and the live site stays as it was.
-# The plugin and the upload service have their own workflows (plugin.yml, upload-service.yml).
+# Pull requests are checked by checks.yml, and nothing is published for them.
 # Actions are pinned to a commit; the comment says which release that is.
 name: Publish website
 
@@ -13,8 +13,6 @@ on:
   push:
     branches: [main]
     # scripts/update-quest-reqs.mjs is in the list because tests/quest-reqs.test.mjs imports it.
-    paths: ["web/**", "tests/**", "scripts/update-quest-reqs.mjs", "package.json", ".github/workflows/pages.yml"]
-  pull_request:
     paths: ["web/**", "tests/**", "scripts/update-quest-reqs.mjs", "package.json", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
@@ -42,7 +40,6 @@ jobs:
 
   deploy:
     needs: checks
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read

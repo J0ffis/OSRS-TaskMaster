@@ -1,0 +1,79 @@
+# The one check a pull request has to pass. It always runs, so GitHub can require it ("All checks" in
+# the rule protecting main); the plugin's and the upload service's own checks only run when something
+# they test changed, and a check that doesn't run can't be required.
+#
+# - The website's checks take seconds, and some compare it with the plugin and the service: always run.
+# - plugin.yml and upload-service.yml run when a file in their own "paths" changed
+#   (scripts/changed-checks.mjs reads those lists, so they are only written there).
+# - "All checks" fails if any of them failed or was cancelled. One that wasn't needed counts as fine.
+# Actions are pinned to a commit; the comment says which release that is.
+name: Checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    outputs:
+      plugin: ${{ steps.changed.outputs.plugin }}
+      upload-service: ${{ steps.changed.outputs.upload-service }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2 # the merge commit GitHub makes for the pull request, and main before it
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - id: changed
+        # Started by hand there is nothing to compare with, so everything runs.
+        run: node scripts/changed-checks.mjs ${{ github.event_name == 'pull_request' && 'HEAD^1 HEAD' || '--all' }} >> "$GITHUB_OUTPUT"
+
+  website:
+    name: Website
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Check knowledge-base.js
+        run: node tests/check-knowledge-base.mjs
+      - name: Suggestion tests
+        run: node --test "tests/*.test.mjs"
+
+  plugin:
+    name: Plugin
+    needs: changes
+    if: needs.changes.outputs.plugin == 'true'
+    uses: ./.github/workflows/plugin.yml
+
+  upload-service:
+    name: Upload service
+    needs: changes
+    if: needs.changes.outputs.upload-service == 'true'
+    uses: ./.github/workflows/upload-service.yml
+
+  all:
+    name: All checks
+    needs: [changes, website, plugin, upload-service]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if any check failed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) exit 1 ;; esac
+          done

@@ -1,0 +1,23 @@
+# Once a month, Dependabot opens a pull request with the newer versions of the outside code we use: the
+# GitHub Actions, and the upload service's npm packages (sync/; the website has none). One request for
+# each. Security updates come as soon as there is one, if they are switched on for the repository
+# (Settings, Advanced Security, Dependabot security updates).
+#
+# An update of wrangler can also need new version numbers under "allowScripts" in sync/package.json.
+# The plugin's Gradle build isn't here on purpose: it always builds against RuneLite's newest release.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /sync
+    schedule:
+      interval: monthly
+    groups:
+      service:
+        patterns: ["*"]
