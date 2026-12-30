@@ -6,7 +6,7 @@
 //   - the pinned route: "[you hold N, as of last bank visit]", and the steps that aren't there
 //     because the items are already in the bank.
 // Only the owner (the edit token) is sent these; everyone else gets what the functions here return.
-// They also clean what is stored once a player stops sharing the counts (upload in index.js and
+// They also clean what is stored once a player stops sharing the counts (withoutOldBank below, and
 // scripts/clear-bank-counts.mjs).
 
 /** Every text the website makes from the counts says this (supplyAsOf in web/recommender.js). */
@@ -60,3 +60,31 @@ function oldView(view) {
 export const HAS_BANK = `instr(profile, '"supplies":{"asOf"') > 0`;
 /** In SQL, whether stored goals or picks may hold something made from bank counts. */
 export const MAY_HOLD_BANK = `(${HAS_BANK} OR instr(goals, '"base":') > 0 OR instr(picks, 'last bank visit') > 0 OR instr(picks, '"visitorRoute":{') > 0)`;
+
+/**
+ * The writes that take bank counts out of the stored goals and picks (`stored`: { goals, picks }, null
+ * when there is nothing to do). Each only applies if this upload went in and nobody saved a newer list
+ * meanwhile; the next upload looks again. New picks get a new time, so the panel and the website see them.
+ * `uploaded`: the profile's updated_at when they run (this upload's own time, unless given).
+ * Returns { writes, picks }, `picks` true when the first of them is for the picks.
+ */
+export function withoutOldBank(env, id, stored, now, uploaded = now) {
+  const writes = [];
+  if (!stored?.goals) return { writes, picks: false };
+  const goals = JSON.parse(stored.goals);
+  if (stored.picks) {
+    const picks = JSON.stringify(storedWithoutBank(JSON.parse(stored.picks), goals, true));
+    if (picks !== stored.picks) {
+      writes.push(env.DB.prepare("UPDATE profiles SET picks = ?, picks_at = ? WHERE id = ? AND updated_at = ? AND picks = ?").bind(picks, now, id, uploaded, stored.picks));
+    }
+  }
+  const picks = writes.length > 0;
+  const cleaned = JSON.stringify(goalsWithoutBank(goals));
+  if (cleaned !== stored.goals) {
+    writes.push(env.DB.prepare("UPDATE profiles SET goals = ? WHERE id = ? AND updated_at = ? AND goals = ?").bind(cleaned, id, uploaded, stored.goals));
+  }
+  return { writes, picks };
+}
+
+/** Picks to store for a player who doesn't share bank counts: nobody's copy has anything to hide. */
+export const storedWithoutBank = (picks, goals, bank) => ({ ...picksWithoutBank(picks, goals, bank), visitorRoute: "same" });
