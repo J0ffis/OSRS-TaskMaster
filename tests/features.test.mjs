@@ -1122,3 +1122,29 @@ test("league regions: the sample can play under any league's rules, or none", as
   assert.deepEqual([...R.leagueRegions(custom).open].sort(), ["Misthalin", "Varlamore"]);
   assert.equal(R.withLeagueRules(sampleAccount("main"), "Raging Echoes League").player.league, undefined, "a normal account has no league");
 });
+
+// ---- Repeated item names ------------------------------------------------------------------
+
+test("collection log: a name the log has many of is listed once, with how many", () => {
+  const slot = (id, name, quantity = 0) => ({ id, name, quantity });
+  const page = (items) => {
+    const snap = clone(sampleAccount("iron"));
+    snap.collectionLog.pages["My Notes"] = { ...snap.collectionLog.pages["My Notes"], items };
+    return snap;
+  };
+  const details = (snap, goals = []) => Object.fromEntries(candidates(snap, goals, {}).map((c) => [c.id, c.detail]));
+  const pages = Array.from({ length: 26 }, (_, i) => slot(900000 + i, "Ancient page"));
+
+  const all = details(page(pages));
+  assert.equal(all["clogpage:My Notes"], "0/26 slots. Missing: Ancient page ×26.");
+  const family = Object.entries(all).find(([id]) => id.startsWith("clogfam:My Notes:"));
+  assert.equal(family[1], "26 still missing from My Notes: Ancient page ×26");
+
+  // Beside other items: the names shown count for all of their slots.
+  const mixed = details(page([...pages.slice(0, 3), ...["Alpha", "Bravo", "Charlie", "Delta", "Echo"].map((n, i) => slot(910000 + i, n))]));
+  assert.equal(mixed["clogpage:My Notes"], "0/8 slots. Missing: Ancient page ×3, Alpha, Bravo, Charlie and 2 more.");
+
+  const goal = { id: "g", type: "family", page: "My Notes", family: "x", title: "Any Ancient page", items: pages.map((i) => i.name), itemIds: [] };
+  const text = Object.values(details(page(pages), [goal])).filter((d) => d?.startsWith("Any one of"));
+  assert.deepEqual(text, ["Any one of: Ancient page ×26"]);
+});
