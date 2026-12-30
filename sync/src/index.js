@@ -54,7 +54,9 @@ import { allTime, finishedEver } from "./alltime.js";
 import { HAS_BANK, MAY_HOLD_BANK, goalsWithoutBank, picksWithoutBank } from "./bank.js";
 import { cleanUp } from "./cleanup.js";
 import { callerOf, countNewProfile } from "./limits.js";
-import { cleanTaskPoints, finishedTasks, listedTasks } from "./tasks.js";
+import { implausible } from "./plausible.js";
+import { progressOf, storedProgress } from "./progress.js";
+import { cleanTaskPoints, finishedTasks, isDone, listedTasks } from "./tasks.js";
 
 // About twice the largest a real one gets: 297 KB on 2026-12-29, with every quest, combat task, log slot,
 // kill count, timed pace and supply filled in (real full accounts are around 250 KB).
@@ -200,13 +202,14 @@ async function upload(request, env) {
   const accountTag = typeof body.account === "string" && body.account ? await sha256Hex("tm-acct:" + body.account) : null;
   const nameKey = normName(name);
   const now = Date.now();
-
+  const joined = body.hiscore === true && !league;
 
   // An upload without bank counts (the option is off, or was never on) also takes out what earlier
   // counts left in the goals and picks. They are only read when there may be something to take out.
   const clean = !profile.supplies;
+  // Joined the hiscores: the last upload's levels and XP too, to compare with.
   const existing = await env.DB.prepare(
-    `SELECT updated_at, picks_at, ${clean ? `CASE WHEN ${MAY_HOLD_BANK} THEN goals END AS goals, CASE WHEN ${MAY_HOLD_BANK} THEN picks END AS picks` : "NULL AS goals, NULL AS picks"} FROM profiles WHERE id = ?`,
+    `SELECT updated_at, picks_at, ${joined ? "json_extract(profile, '$.skills')" : "NULL"} AS skills, ${clean ? `CASE WHEN ${MAY_HOLD_BANK} THEN goals END AS goals, CASE WHEN ${MAY_HOLD_BANK} THEN picks END AS picks` : "NULL AS goals, NULL AS picks"} FROM profiles WHERE id = ?`,
   ).bind(id).first();
   // Too soon: refused, not quietly dropped, so the plugin sends it again when Retry-After says.
   // (A dropped one used to leave an older profile here while the plugin said "Uploaded", and a
@@ -231,7 +234,6 @@ async function upload(request, env) {
   let isPublic = body.public === true && !league;
   let publicNote = null;
   // The hiscores show the name too, so they follow the same rule, and one covers the other.
-  const joined = body.hiscore === true && !league;
   let refused = null;
   if (isPublic || joined) {
     refused = await claimName(env, { id, nameKey, accountTag, now });
@@ -243,7 +245,10 @@ async function upload(request, env) {
     }
   }
   // Before the write below replaces the last profile: which tasks this upload finishes.
-  const { finished, paid } = joined ? await newlyFinished(env, id, profile, !!known) : {};
+  // One whose XP can't be right finishes nothing, and leaves the All-time total as it was.
+  const flag = joined ? implausible(profile.skills, lastSkills(existing)) : null;
+  const progress = joined && !flag ? progressOf(profile) : null;
+  const { finished, paid } = progress ? await newlyFinished(env, id, profile, progress, !!known) : { finished: [] };
 
   // The gap is checked again inside the write (the WHERE below), so two uploads that both passed
   // the read above can't both go through: the second changes no row and is refused like the first.
@@ -257,14 +262,20 @@ async function upload(request, env) {
      WHERE profiles.updated_at <= ?`,
   ).bind(id, editHash, accountTag, name, nameKey, isPublic ? 1 : 0, profileJson, now, now, now - MIN_UPLOAD_GAP_MS), ...cleaning.writes,
   // Back after the clean-up: the profile has the name again.
-  ...(known && !existing ? [env.DB.prepare("DELETE FROM hiscore_names WHERE id = ?").bind(id)] : [])]);
+  ...(known && !existing ? [env.DB.prepare("DELETE FROM hiscore_names WHERE id = ?").bind(id)] : []),
+  ...(flag ? [env.DB.prepare("INSERT INTO upload_flags (id, reason) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET reason = excluded.reason, n = n + 1").bind(id, flag)] : [])]);
   if ((written.meta?.changes ?? 0) === 0) return tooSoon(Math.ceil(MIN_UPLOAD_GAP_MS / 1000));
 
-  const hiscore = await saveHiscore(env, { id, nameKey, joined, listed: joined && !refused, blocked: refused === "blocked", finished, ever: joined ? allTime(finishedEver(profile), [...paid, ...finished]) : null });
+  const hiscore = await saveHiscore(env, { id, nameKey, joined, listed: joined && !refused, blocked: refused === "blocked", flag, finished, ever: progress ? allTime(finishedEver(profile, progress), [...paid, ...finished]) : null });
   // picksAt: when the website last saved its suggestions, so the plugin asks for them only if that
   // changed (one request fewer per upload).
   const newPicks = cleaning.picks && cleaned[0].meta?.changes > 0;
   return json({ ok: true, id, public: isPublic, note: publicNote, hiscore, picksAt: newPicks ? now : existing?.picks_at ?? 0 }, 200);
+}
+
+/** The skills the stored profile has, or null (nothing stored, or an odd shape from an older version). */
+function lastSkills(existing) {
+  try { return JSON.parse(existing?.skills ?? "null"); } catch { return null; }
 }
 
 /**
@@ -330,12 +341,13 @@ const BLOCKED_HELP = "If it's your name, write to reports@taskmasterhq.app.";
  * Tasks TaskMaster listed for this player that the new profile shows finished, not yet noted:
  * [[task, points]]. One counts only if the last upload showed it unfinished while the player had
  * joined; otherwise it's noted with 0 points, so old progress (or a goal set for something already
- * done) never counts. The last profile is only read when there is something to check against it.
+ * done) never counts. Of the last profile, only what those tasks need is read (progress.js), and only
+ * when there are any. `progress`: what the new profile shows.
  * `finished`: those tasks; `paid`: the ones noted before, with their points. Both [[task, points]].
  * `known`: there is a profile or a hiscores record. With only the record (the clean-up deleted the
  * profile) nothing is newly finished, but what was paid before still counts.
  */
-async function newlyFinished(env, id, profile, known) {
+async function newlyFinished(env, id, profile, progress, known) {
   if (!known) return { finished: [], paid: [] };
   const [saved, noted, row] = await env.DB.batch([
     env.DB.prepare("SELECT picks, goals FROM profiles WHERE id = ?").bind(id),
@@ -345,17 +357,19 @@ async function newlyFinished(env, id, profile, known) {
   const paid = noted.results.map((r) => [r.task, r.pts]);
   if (!saved.results[0]?.picks) return { finished: [], paid };
   const listed = listedTasks(JSON.parse(saved.results[0].picks), JSON.parse(saved.results[0].goals || "[]"));
-  const done = finishedTasks(listed, profile);
+  const done = finishedTasks(listed, profile, progress);
   for (const r of noted.results) done.delete(r.task);
   if (!done.size) return { finished: [], paid };
   if (row.results[0]?.joined !== 1) return { finished: [...done.keys()].map((task) => [task, 0]), paid };
-  const last = await env.DB.prepare("SELECT profile FROM profiles WHERE id = ?").bind(id).first();
-  const before = finishedTasks(listed, JSON.parse(last.profile));
-  return { finished: [...done].map(([task, pts]) => [task, before.has(task) ? 0 : pts]), paid };
+  const before = await storedProgress(env, id, done.keys());
+  return { finished: [...done].map(([task, pts]) => [task, isDone(task, before) ? 0 : pts]), paid };
 }
 
-/** Note the finished tasks and the totals, and the All-time ones (`ever`); the reply's `hiscore` part (null when not joined). */
-async function saveHiscore(env, { id, nameKey, joined, listed, blocked, finished, ever }) {
+/**
+ * Note the finished tasks and the totals, and the All-time ones (`ever`, null to leave them); the reply's
+ * `hiscore` part (null when not joined). `flag`: why this upload counts for nothing (plausible.js), or null.
+ */
+async function saveHiscore(env, { id, nameKey, joined, listed, blocked, flag, finished, ever }) {
   if (!joined) {
     // Points already earned are kept for if they join again; Delete my uploaded data removes them.
     await env.DB.prepare("UPDATE hiscores SET joined = 0, listed = 0 WHERE id = ? AND joined = 1").bind(id).run();
@@ -378,7 +392,7 @@ async function saveHiscore(env, { id, nameKey, joined, listed, blocked, finished
     ).bind(id));
   }
   // The All-time tab: only written when it changed.
-  stmts.push(env.DB.prepare(
+  if (ever) stmts.push(env.DB.prepare(
     `INSERT INTO hiscore_alltime (id, pts, tasks) VALUES (?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET pts = excluded.pts, tasks = excluded.tasks
        WHERE hiscore_alltime.pts != excluded.pts OR hiscore_alltime.tasks != excluded.tasks`,
@@ -389,10 +403,15 @@ async function saveHiscore(env, { id, nameKey, joined, listed, blocked, finished
   ).bind(id).first();
   return {
     listed, pts: me.pts, tasks: me.tasks, rank: listed && me.tasks > 0 ? me.rank : null,
-    note: listed ? null : blocked ? `This name was reported, so you aren't on the hiscores. Your points still count. ${BLOCKED_HELP}`
+    note: listed ? (flag && FLAG_NOTES[flag]) : blocked ? `This name was reported, so you aren't on the hiscores. Your points still count. ${BLOCKED_HELP}`
       : "Another account is already showing this name, so you aren't on the hiscores. Your points still count.",
   };
 }
+
+const FLAG_NOTES = {
+  "xp-down": "Your XP was lower than in your last upload, so this one didn't change your points. The next one counts as usual.",
+  level: "A level didn't match its XP in this upload, so it didn't change your points.",
+};
 
 /** The hiscores lists, which are also what a showcase badge can show (HISCORE_BADGES in web/recommender.js). */
 const HISCORE_LISTS = ["alltime", "pts", "tasks"];
@@ -498,7 +517,7 @@ function tooSoon(wait) {
 }
 
 /** Every table with something about a player, under their profile id (and name_blocks, which a delete leaves). */
-const PLAYER_TABLES = ["profiles", "hiscores", "hiscore_tasks", "hiscore_alltime", "hiscore_names"];
+const PLAYER_TABLES = ["profiles", "hiscores", "hiscore_tasks", "hiscore_alltime", "hiscore_names", "upload_flags"];
 
 async function remove(request, env) {
   const { id } = await deriveIds(bearer(request));
@@ -917,6 +936,7 @@ async function adminStats(request, env) {
        COALESCE(SUM(public), 0) AS public_profiles,
        COALESCE(SUM(goals != '[]'), 0) AS with_goals,
        COALESCE(SUM(picks IS NOT NULL), 0) AS with_picks,
+       (SELECT COUNT(*) FROM upload_flags) AS flagged,
        COALESCE(SUM(updated_at - created_at > ?), 0) AS came_back,
        COALESCE(SUM(created_at > ?), 0) AS new_1, COALESCE(SUM(created_at > ?), 0) AS new_7, COALESCE(SUM(created_at > ?), 0) AS new_30,
        COALESCE(SUM(updated_at > ?), 0) AS active_1, COALESCE(SUM(updated_at > ?), 0) AS active_7, COALESCE(SUM(updated_at > ?), 0) AS active_30
@@ -937,7 +957,7 @@ async function adminStats(request, env) {
   }
   return json({
     generatedAt: now,
-    total: t.total, publicProfiles: t.public_profiles, withGoals: t.with_goals, withPicks: t.with_picks,
+    total: t.total, publicProfiles: t.public_profiles, withGoals: t.with_goals, withPicks: t.with_picks, flagged: t.flagged,
     returning: t.came_back,
     newProfiles: { d1: t.new_1, d7: t.new_7, d30: t.new_30 },
     active: { d1: t.active_1, d7: t.active_7, d30: t.active_30 },
