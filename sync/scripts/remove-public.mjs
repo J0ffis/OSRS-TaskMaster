@@ -90,7 +90,7 @@ if (del) {
   console.log("Deleting them (profile, goals, picks and hiscores entry):");
   const ids = `SELECT id FROM profiles WHERE name_key = '${nameKey}'${only} UNION ${onlyHiscores}`;
   // hiscores and then profiles last: the others are found through them.
-  run(["hiscore_tasks", "hiscore_alltime", "hiscore_names", "hiscores"].map((t) => `DELETE FROM ${t} WHERE id IN (${ids});`).join(" ")
+  run(["hiscore_tasks", "hiscore_alltime", "hiscore_names", "upload_flags", "hiscores"].map((t) => `DELETE FROM ${t} WHERE id IN (${ids});`).join(" ")
     + ` DELETE FROM profiles WHERE name_key = '${nameKey}'${only};`);
 } else {
   console.log("Taking them off the public lookup and the hiscores (private links keep working):");

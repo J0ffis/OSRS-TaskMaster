@@ -88,3 +88,12 @@ CREATE TABLE IF NOT EXISTS new_profiles (
   n    INTEGER NOT NULL,
   ends INTEGER NOT NULL
 );
+
+-- Uploads from players on the hiscores whose levels or XP can't be right (src/plausible.js): the last reason
+-- ("level" or "xp-down") and how many there were. They change nothing on the hiscores. To be looked at by hand
+-- (README.md, "Uploads that can't be right"); goes with the profile.
+CREATE TABLE IF NOT EXISTS upload_flags (
+  id     TEXT PRIMARY KEY,
+  reason TEXT NOT NULL,
+  n      INTEGER NOT NULL DEFAULT 1
+);

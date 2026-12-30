@@ -1,13 +1,14 @@
 // Which of the tasks TaskMaster gave a player are finished, for the opt-in hiscores.
 //
 // The tasks are what the website saved for the player: the suggestions on each list, the pinned
-// route's quests and diary tiers, and their goals, each with the points the website shows for it
-// (web/points.js). Whether one is done is judged from the uploaded profile, by the same rules as
+// route's quests and diary tiers, and their goals. What each pays is worked out here (worth.js),
+// not taken from what was saved. Whether one is done is judged from the uploaded profile, by the same rules as
 // the plugin (PickProgress.java) and the website (goalProgress in web/recommender.js). Kept small:
 // it runs inside an upload, on the free Workers plan's 10 ms of CPU.
 
 import { CLOG_RANKS } from "../../web/knowledge-base.js";
-import { isQuestPart } from "../../web/points.js";
+import { progressOf } from "./progress.js";
+import { bundleTasks, pageItems, reachesTier, taskWorth } from "./worth.js";
 
 export const MAX_TASK_POINTS = 500;
 
@@ -32,12 +33,10 @@ function goalTask(g) {
   }
 }
 
-/** Every task with points in the saved picks and goals: [{ key | names, pts }]. */
+/** Every task with points in the saved picks and goals: [{ key | names, pts }]. The points are what the website sent. */
 export function listedTasks(picks, goals) {
   const out = [];
-  // A list saved before the parts of Recipe for Disaster were worth nothing may still give them points.
-  const part = (key) => !!key?.startsWith("quest:") && isQuestPart(key.slice(6));
-  const add = (task, pts) => { if (task && pts > 0 && !part(task.key)) out.push({ ...task, pts }); };
+  const add = (task, pts) => { if (task && pts > 0) out.push({ ...task, pts }); };
   for (const p of Object.values(picks?.tiers ?? {}).flat()) {
     if (!p?.id || p.id.startsWith("goal:")) continue; // goals: below
     if (p.id.startsWith("clogfam:")) add(goalTask(p.goal), p.pts);
@@ -50,75 +49,62 @@ export function listedTasks(picks, goals) {
 }
 
 /**
- * The listed tasks the profile shows finished: Map of task key -> points. The same thing listed
- * twice counts once, at its higher points. "Any missing elegant piece" counts per piece logged.
+ * The listed tasks the profile shows finished: Map of task key -> what it pays (worth.js), only those the
+ * game has. The same thing listed twice counts once, at its higher points. "Any missing elegant piece"
+ * counts per piece logged. `progress`: progressOf(profile).
  */
-export function finishedTasks(tasks, profile) {
+export function finishedTasks(tasks, profile, progress = progressOf(profile)) {
   const done = new Map();
-  const add = (key, pts) => done.set(key, Math.max(done.get(key) ?? 0, pts));
-  const log = logIndex(profile);
+  const ids = itemIds(profile);
+  const add = (key, sent) => {
+    const pts = taskWorth(key, sent);
+    if (pts > 0 && pts > (done.get(key) ?? 0) && isDone(key, progress)) done.set(key, pts);
+  };
   for (const t of tasks) {
-    try {
-      if (t.names) {
-        for (const n of t.names) {
-          // Some items share a name (recoloured sets): any of them is the item, each its own slot.
-          for (const id of log().ids.get(String(n).toLowerCase()) ?? []) if (log().owned.has(id)) add(`clog:${id}`, t.pts);
-        }
-      } else if (isDone(t.key, profile, log)) add(t.key, t.pts);
-    } catch { /* a profile shape this version doesn't know: not done */ }
+    // Some items share a name (recoloured sets): any of them is the item, each its own slot.
+    if (t.names) for (const n of t.names) for (const id of ids().get(String(n).toLowerCase()) ?? []) add(`clog:${id}`, t.pts);
+    else add(t.key, t.pts);
   }
   return done;
 }
 
-/** The collection log by item: name -> ids, and the ids obtained. Built when first asked for. */
-function logIndex(profile) {
+/** The collection log's items: name -> ids. Built when first asked for. */
+function itemIds(profile) {
   let index = null;
   return () => {
     if (index) return index;
-    const ids = new Map(), owned = new Set();
+    index = new Map();
     for (const page of Object.values(profile?.collectionLog?.pages ?? {})) {
-      for (const i of page?.items ?? []) {
-        const name = String(i.name).toLowerCase();
-        if (!ids.has(name)) ids.set(name, new Set());
-        ids.get(name).add(i.id);
-        if (i.quantity > 0) owned.add(i.id);
+      for (const i of Array.isArray(page?.items) ? page.items : []) {
+        const name = String(i?.name).toLowerCase();
+        if (!index.has(name)) index.set(name, new Set());
+        index.get(name).add(i?.id);
       }
     }
-    for (const [id, n] of Object.entries(profile?.collectionLog?.items ?? {})) if (n > 0) owned.add(Number(id));
-    return (index = { ids, owned });
+    return index;
   };
 }
 
-function isDone(key, profile, log) {
+/** Whether this progress (progress.js) shows the task done. What a boss's bundle or a log page holds comes from our own lists. */
+export function isDone(key, progress) {
   const at = key.indexOf(":");
   const rest = key.slice(at + 1);
   const cut = rest.lastIndexOf(":");
   const [head, last] = [rest.slice(0, cut), rest.slice(cut + 1)];
-  const caTasks = () => profile.combatAchievements?.tasks ?? [];
   switch (key.slice(0, at)) {
-    case "lvl": return profile.skills?.[head]?.level >= Number(last);
-    case "xp": return profile.skills?.[head]?.xp >= Number(last);
-    case "quest": return (profile.quests ?? []).some((q) => q.name === rest && q.state === "FINISHED");
-    case "diary": return profile.diaries?.[head]?.[last] === true;
-    case "ca": return caTasks().some((t) => t.id === Number(rest) && t.done === true);
+    case "lvl": return progress.skills[head]?.level >= Number(last);
+    case "xp": return progress.skills[head]?.xp >= Number(last);
+    case "quest": return progress.quests.has(rest);
+    case "diary": return progress.diaries[head]?.[last] === true;
+    case "ca": return progress.combat.has(Number(rest));
     case "cabundle": {
       const bar = rest.lastIndexOf("|");
-      const list = caTasks().filter((t) => t.monster === rest.slice(0, bar) && t.tier === rest.slice(bar + 1));
-      return list.length > 0 && list.every((t) => t.done === true);
+      return !!bundleTasks(rest.slice(0, bar), rest.slice(bar + 1))?.every((id) => progress.combat.has(id));
     }
-    case "catier": {
-      const need = profile.combatAchievements?.thresholds?.[rest];
-      return need > 0 && profile.combatAchievements.points >= need;
-    }
-    case "clog": return log().owned.has(Number(rest));
-    case "clogpage": {
-      const items = profile.collectionLog?.pages?.[rest]?.items ?? [];
-      return items.length > 0 && items.every((i) => log().owned.has(i.id));
-    }
-    case "clogrank": {
-      const need = CLOG_RANKS.find((r) => r.name === rest)?.items;
-      return need > 0 && profile.collectionLog?.obtained >= need;
-    }
+    case "catier": return reachesTier(rest, progress.combat, progress.tiers);
+    case "clog": return progress.owned.has(Number(rest));
+    case "clogpage": return !!pageItems(rest)?.every((id) => progress.owned.has(id));
+    case "clogrank": return progress.logged >= CLOG_RANKS.find((r) => r.name === rest)?.items;
     default: return false;
   }
 }
