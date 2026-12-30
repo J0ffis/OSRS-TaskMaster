@@ -4,7 +4,7 @@ import { store } from "../storage.js";
 import {
   CATEGORIES, swapCandidate, HUNT_CATEGORIES, fastestFirst, CHALLENGE, pickChallenge,
 } from "../recommender.js";
-import { $ } from "./dom.js";
+import { $, arrowKeys, focusOn, say } from "./dom.js";
 import { isReadOnly, load } from "./data.js";
 import { SAMPLE, state } from "./state.js";
 import { currentList, isMix, renderControls, renderOptIns, visibleAll } from "./suggestions.js";
@@ -19,6 +19,12 @@ import { openPlanner } from "./route.js";
 
 $("#lookup").addEventListener("submit", (e) => { e.preventDefault(); load($("#name").value.trim()); });
 $("#sample").addEventListener("click", () => load(SAMPLE));
+
+/** New cards for what was just chosen, and a screen reader says which. */
+function freshCards() {
+  renderCards(true);
+  say(state.picks.length ? `New suggestions: ${state.picks.map((c) => c.title).join("; ")}` : "No suggestions left with these filters");
+}
 
 $("#shuffle").addEventListener("click", () => {
   if (isReadOnly()) return;
@@ -36,8 +42,11 @@ $("#shuffle").addEventListener("click", () => {
   spinner.mode = "all";
   spinner.turns += 1;
   $("#shuffle .ico").style.transform = `rotate(${spinner.turns * 90}deg)`;
-  renderCards(true);
+  freshCards();
 });
+
+arrowKeys($(".seg"), "[data-style]", { upDown: true });
+arrowKeys($("#tabs"), "[data-tab]");
 
 document.querySelector(".seg").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-style]");
@@ -45,7 +54,7 @@ document.querySelector(".seg").addEventListener("click", (e) => {
   state.style = b.dataset.style;
   store.set("tm.style", state.style);
   renderControls();
-  renderCards(true);
+  freshCards();
 });
 
 $("#chips").addEventListener("click", (e) => {
@@ -55,7 +64,7 @@ $("#chips").addEventListener("click", (e) => {
   if (state.cats.has(k)) { if (state.cats.size > 1) state.cats.delete(k); } else state.cats.add(k);
   store.set("tm.off", JSON.stringify(Object.keys(CATEGORIES).filter((c) => !state.cats.has(c))));
   renderControls();
-  renderCards(true);
+  freshCards();
 });
 
 /** Replace the card in slot `i` with another suggestion (Swap, and after "Not for me"). */
@@ -71,7 +80,10 @@ function swapAt(i) {
       state.picks = state.picks.filter((_, j) => j !== i);
       spinner.mode = null;
       renderCards();
+      focusOn(`#cards [data-swap="${Math.min(i, state.picks.length - 1)}"]`, "#shuffle");
+      say("Hidden. There are no others to show instead");
     } else {
+      say("No other suggestions to swap in");
       const btn = $("#cards").querySelector(`[data-swap="${i}"]`);
       if (btn) {
         const was = btn.textContent;
@@ -86,6 +98,8 @@ function swapAt(i) {
   spinner.mode = i;
   keepFastestOrder(next);
   renderCards();
+  focusOn(`#cards [data-swap="${state.picks.indexOf(next)}"]`);
+  say(`New suggestion: ${next.title}`);
 }
 
 /**
@@ -108,9 +122,19 @@ $("#cards").addEventListener("click", (e) => {
   if (swap) { swapAt(+swap.dataset.swap); return; }
   // "Not for me": ask how long, then hide it and fill the slot like Swap does.
   const nfm = e.target.closest("[data-notforme]");
-  if (nfm) { nfm.closest(".actions").innerHTML = hideChoicesHTML(+nfm.dataset.notforme); return; }
+  if (nfm) {
+    const i = +nfm.dataset.notforme;
+    nfm.closest(".actions").innerHTML = hideChoicesHTML(i);
+    focusOn(`#cards [data-hide="${i}"]`);
+    return;
+  }
   const cancel = e.target.closest("[data-hide-cancel]");
-  if (cancel) { const i = +cancel.dataset.hideCancel; cancel.closest(".actions").innerHTML = actionsHTML(state.picks[i], i); return; }
+  if (cancel) {
+    const i = +cancel.dataset.hideCancel;
+    cancel.closest(".actions").innerHTML = actionsHTML(state.picks[i], i);
+    focusOn(`#cards [data-notforme="${i}"]`);
+    return;
+  }
   const hide = e.target.closest("[data-hide]");
   if (hide) {
     const i = +hide.dataset.hide;
@@ -130,6 +154,14 @@ $("#cards").addEventListener("click", (e) => {
   if (g) addGoalFrom(state.picks[+g.dataset.goal]);
 });
 
+/** The challenge just changed: draw it, and keep the keyboard on its first button. */
+function showChallenge() {
+  renderChallenge();
+  $("#challenge .card")?.classList.add("spin");
+  focusOn("#challenge [data-challenge-swap]", "#shuffle");
+  say(state.challenge ? `New challenge: ${state.challenge.title}` : "Hidden. There are no other challenges");
+}
+
 $("#challenge").addEventListener("click", (e) => {
   if (!state.challenge || isReadOnly()) return;
   if (e.target.closest("[data-challenge-swap]")) {
@@ -138,6 +170,7 @@ $("#challenge").addEventListener("click", (e) => {
       { seed: ++state.seed, excluded: state.challengeSeen ?? new Set(), fastest: state.fastest });
     state.challengeSeen = excluded;
     if (!next) {
+      say("No other challenges");
       const btn = $("#challenge [data-challenge-swap]");
       if (btn) {
         const was = btn.textContent;
@@ -147,13 +180,12 @@ $("#challenge").addEventListener("click", (e) => {
       return;
     }
     state.challenge = next;
-    renderChallenge();
-    $("#challenge .card")?.classList.add("spin");
+    showChallenge();
     return;
   }
   const actions = $("#challenge .actions");
-  if (e.target.closest("[data-challenge-notforme]")) { actions.innerHTML = hideChoicesHTML("challenge"); return; }
-  if (e.target.closest("[data-hide-cancel]")) { renderChallenge(); return; }
+  if (e.target.closest("[data-challenge-notforme]")) { actions.innerHTML = hideChoicesHTML("challenge"); focusOn("#challenge [data-hide]"); return; }
+  if (e.target.closest("[data-hide-cancel]")) { renderChallenge(); focusOn("#challenge [data-challenge-notforme]"); return; }
   const hide = e.target.closest("[data-hide]");
   if (hide) {
     hideSuggestion(state.challenge, +hide.dataset.days);
@@ -161,8 +193,7 @@ $("#challenge").addEventListener("click", (e) => {
     state.challenge = pickChallenge(visibleAll(), { seed: ++state.seed, exclude: state.challengeSeen ?? new Set(), fastest: state.fastest })
       ?? pickChallenge(visibleAll(), { seed: state.seed });
     renderOptIns();
-    renderChallenge();
-    $("#challenge .card")?.classList.add("spin");
+    showChallenge();
     return;
   }
   if (e.target.closest("[data-challenge-goal]")) addGoalFrom(state.challenge);
@@ -175,14 +206,14 @@ $("#optins").addEventListener("click", (e) => {
   store.set("tm.content", JSON.stringify(state.content));
   state.excluded.clear();
   renderControls();
-  renderCards(true);
+  freshCards();
 });
 $("#fastest").addEventListener("click", () => {
   state.fastest = !state.fastest;
   store.set("tm.fastest", state.fastest ? "1" : "0");
   state.excluded.clear();
   renderControls();
-  renderCards(true);
+  freshCards();
 });
 $("#lockedbtn").addEventListener("click", openLocked);
 $("#hiddenbtn").addEventListener("click", () => $("#hiddendlg").showModal());

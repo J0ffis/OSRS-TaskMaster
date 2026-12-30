@@ -190,7 +190,7 @@ export function leagueBadgesHTML({ preview = false } = {}) {
   const more = !rest.length ? ""
     : preview || isReadOnly() ? `<span class="showcase leaguetrophy more" title="${esc(names)}"><span class="name">+${rest.length}</span></span>`
       : `<button type="button" class="showcase leaguetrophy more" data-showcase-open="league" title="${esc(`Also shown: ${names}. Click to change`)}"><span class="name">+${rest.length}</span></button>`;
-  return `<div class="leaguebadges" aria-label="League trophies">${shown.slice(0, LEAGUE_BANNER_MAX).map((t) => badge(t, { preview })).join("")}${more}</div>`;
+  return `<div class="leaguebadges" role="group" aria-label="League trophies">${shown.slice(0, LEAGUE_BANNER_MAX).map((t) => badge(t, { preview })).join("")}${more}</div>`;
 }
 
 /** Whether this profile has any league trophy, so the showcase dialog has a League tab. */

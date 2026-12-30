@@ -45,6 +45,7 @@ code { background: var(--panel-2); padding: 1px 6px; border-radius: 5px; font-si
   background: rgba(21, 17, 12, .85);
   position: sticky; top: 0; z-index: 5; backdrop-filter: blur(6px);
 }
+html { scroll-padding-top: 76px; } /* what the page scrolls to isn't left under it */
 .brand { display: flex; align-items: center; gap: 10px; font: 600 19px var(--serif); letter-spacing: .3px;
   color: inherit; text-decoration: none; }
 .brand:hover span { color: var(--gold); }
@@ -85,10 +86,10 @@ main { max-width: 1160px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 40px) 8
 /* Summary */
 .summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px 28px; align-items: center;
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px; }
-.who h2 { font: 600 26px var(--serif); margin: 0; display: flex; align-items: center; flex-wrap: wrap; }
+.who h1 { font: 600 26px var(--serif); margin: 0; display: flex; align-items: center; flex-wrap: wrap; }
 .who .muted { font-size: 13px; }
 /* Account type helm in front of the name, like the game's chat badge (sprites are 10-13 px). */
-.who h2 .ghelm { height: 20px; width: auto; image-rendering: pixelated; margin-right: 8px; }
+.who h1 .ghelm { height: 20px; width: auto; image-rendering: pixelated; margin-right: 8px; }
 /* Showcase: one item or pet the player picked (or their rarest), framed like a collection log slot. */
 .showcase { display: inline-grid; place-items: center; min-width: 40px; height: 38px; margin-left: 12px; padding: 2px 4px;
   border-radius: 8px; border: 1px solid var(--gold-dim); cursor: pointer;
@@ -165,7 +166,7 @@ a.favchip { text-decoration: none; }
 .itemgoal:hover, .itemgoal:focus-visible, .itemgoal.on { color: var(--gold); border-color: var(--gold); }
 .clogitems li:not(:hover) .itemgoal:not(.on):not(:focus-visible) { opacity: 0; }
 @media (hover: none) { .itemgoal { opacity: 1 !important; } }
-.pet .q, .sk .q { display: inline-flex; align-items: center; }
+.pet .q, .sk .q { display: inline-flex; align-items: center; position: relative; }
 /* The skill grid is tight: there the ☆ only takes room while hovered (or once it's ★). */
 .sk .q { overflow: visible; flex-shrink: 0; }
 .sk:not(:hover):not(:focus-within) .star:not(.on) { display: none; }
@@ -598,7 +599,7 @@ button.tierbox:hover { outline: 2px solid var(--gold); outline-offset: 1px; }
 .pet i { font-style: normal; color: var(--c-pets); font-weight: 700; }
 
 .clogpages { margin-top: 12px; border-top: 1px solid var(--line); }
-.clogpage { border-bottom: 1px solid var(--line); scroll-margin-top: 72px; }
+.clogpage { border-bottom: 1px solid var(--line); }
 .clogpage summary { display: flex; justify-content: space-between; align-items: center; gap: 10px;
   padding: 7px 6px; cursor: pointer; font-size: 13.5px; list-style: none; }
 .clogpage summary::-webkit-details-marker { display: none; }
@@ -699,8 +700,18 @@ a.tierbox:hover { outline: 2px solid var(--gold-dim); outline-offset: 1px; }
 }
 /* The header needs about 705px for its one-line layout. */
 @media (max-width: 720px) {
-  .top { flex-direction: column; align-items: stretch; }
+  /* Two lines, and it scrolls away: staying put it would cover a fifth of a phone's screen. */
+  html { scroll-padding-top: 0; }
+  .top { position: static; flex-wrap: wrap; gap: 10px 16px; padding-block: 10px; }
+  .navlink { margin: 0 0 0 auto; }
+  .lookup { flex: 1 0 100%; min-width: 0; }
   #name { flex: 1; width: auto; }
+}
+/* Phones: the name gets its own line, or only half of one fits. */
+@media (max-width: 480px) {
+  .lookup { flex-wrap: wrap; }
+  #name { flex: 1 0 100%; }
+  .lookup .btn { flex: 1; }
 }
 @media (max-width: 560px) {
   .stats { grid-template-columns: repeat(2, minmax(92px, max-content)); }
