@@ -18,11 +18,17 @@ const text = (v) => typeof v === "string" && v.length <= MAX_TEXT;
 const oneOf = (...all) => (v) => all.includes(v);
 
 /** An object with these fields only. One of `needs` missing or wrong: the whole object goes. */
-const shape = (fields, needs = []) => (v) => {
-  if (!isObject(v)) return false;
-  for (const k in v) if (!Object.hasOwn(fields, k) || !fields[k](v[k])) delete v[k];
-  for (const k of needs) if (!Object.hasOwn(v, k)) return false;
-  return true;
+const shape = (fields, needs = []) => {
+  const checks = Object.assign(Object.create(null), fields); // so "constructor" isn't a field
+  return (v) => {
+    if (!isObject(v)) return false;
+    for (const k in v) {
+      const check = checks[k];
+      if (check === undefined || !check(v[k])) delete v[k];
+    }
+    for (const k of needs) if (v[k] === undefined) return false;
+    return true;
+  };
 };
 /** An object with any names, up to `max` of them, and one kind of value. */
 const named = (check, max) => (v) => {

@@ -137,6 +137,8 @@ workflows run when their part changes: [`plugin.yml`](../.github/workflows/plugi
 tests the plugin (after checking the Gradle wrapper jar; also every Monday, in case a RuneLite update
 broke it), and
 [`upload-service.yml`](../.github/workflows/upload-service.yml) runs the upload service's tests.
+Every six hours [`service-check.yml`](../.github/workflows/service-check.yml) asks the live upload service
+whether it is well, and GitHub emails when it isn't.
 On a pull request, [`checks.yml`](../.github/workflows/checks.yml) runs the website's checks and
 whichever of those two are needed, and ends in one result, **All checks**. The
 plugin tests run locally with `plugin\gradlew.bat -p plugin test` (Java 17 as above). The data guards
