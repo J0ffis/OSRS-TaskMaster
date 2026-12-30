@@ -58,3 +58,7 @@ test("config: the clean-up runs every hour, and each limiter counts apart", () =
   assert.equal(ids.length, 3);
   assert.equal(new Set(ids).size, 3);
 });
+
+test("config: the service runs near its database, and not where Cloudflare guesses", () => {
+  assert.match(read("wrangler.toml"), /^\[placement\]\r?\nregion = "aws:us-east-2"\r?$/m);
+});
