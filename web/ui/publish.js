@@ -156,8 +156,8 @@ function refreshUpload(minAgeMs) {
 document.addEventListener("visibilitychange", () => refreshUpload(60_000));
 
 // Also while the tab stays open and visible: every 10 minutes (the plugin uploads at most that
-// often by default), so new progress shows without a manual refresh. One small GET per tab (no-op
-// reply when nothing changed); hidden tabs make none, and a pop-up being open is never interrupted.
+// often by default), so new progress shows without a manual refresh. One small GET per tab (a few
+// bytes back when nothing changed); hidden tabs make none, and a pop-up being open is never interrupted.
 const AUTO_REFRESH_MS = 10 * 60_000;
 setInterval(() => {
   if (document.querySelector("dialog[open]")) return;
@@ -166,16 +166,22 @@ setInterval(() => {
 
 /**
  * The reply to a refresh (GET /v1/profile/:id) has nothing the page doesn't: the same upload,
- * goals and public setting, and the same saved picks (a visitor's view comes with them).
+ * goals and public setting, the same saved picks (a visitor's view comes with them), and bank counts and a
+ * place on the hiscores or none, as before (both can be switched off without an upload).
  */
 export function unchangedUpload(r) {
   const s = state.source;
   return s?.kind === "sync" && r.id === s.id && r.updatedAt === s.updatedAt && r.public === s.public
+    && !r.profile?.supplies === !state.raw?.supplies && onHiscores(r) === onHiscores(s)
     && (r.picksAt ?? null) === s.picksAt && JSON.stringify(withoutWealth(r.goals)) === JSON.stringify(state.goals);
 }
 
-/** Nothing new: the cards stay put, and only "Uploaded … ago" moves on. */
-export function keepUpload() {
+/** The owner's reply says how they stand on the hiscores; a visitor's only has a rank or not. */
+const onHiscores = (r) => r.hiscore?.state ?? !!r.hiscore;
+
+/** Nothing new: the cards stay put, and only "Uploaded … ago" moves on. `mark`: from a whole reply, for the next refresh. */
+export function keepUpload(mark) {
+  if (mark) state.source.mark = mark;
   state.loadedAt = Date.now();
   renderSummary();
 }
@@ -189,6 +195,7 @@ export async function saveGoals() {
   if (state.name === SAMPLE) return store.set(`tm.sampleGoals:${state.sampleType}`, JSON.stringify(state.goals));
   if (state.source?.kind === "sync") {
     if (!state.source.edit) return;
+    state.source.mark = null; // the page no longer has what the service sent, so the next refresh asks for everything
     // `known`: every goal this page has seen, so the service keeps goals added meanwhile from the
     // RuneLite panel instead of this (older) list wiping them.
     for (const g of state.goals) state.goalsSeen.add(g.id);

@@ -21,7 +21,9 @@
 //                                                               off: no longer public, bank counts gone (*)
 //   GET    /v1/profile/:id                                      profile + goals (anyone with the id; the
 //                                                               owner's X-Edit-Token adds the bank counts
-//                                                               and when Slayer tasks were finished)
+//                                                               and when Slayer tasks were finished).
+//                                                               ?known=<mark of an earlier reply>: only
+//                                                               { unchanged: true } if nothing changed
 //   GET    /v1/public/:name                                     same, for profiles marked public (*)
 //   GET    /v1/hiscores           ?by=pts|tasks|alltime&page=1  the opt-in hiscores: names, points, tasks (*)
 //   GET    /v1/hiscores/:id       X-Edit-Token: <token>          the owner's own ranks on all three lists, for
@@ -126,7 +128,7 @@ async function route(request, env) {
   if (path === "/v1/profile/rotate" && m === "POST") return rotate(request, env);
   if (path === "/v1/profile/off" && m === "POST") return switchedOff(request, env);
   let p;
-  if ((p = path.match(/^\/v1\/profile\/([^/]+)$/)) && m === "GET") return readById(request, env, p[1]);
+  if ((p = path.match(/^\/v1\/profile\/([^/]+)$/)) && m === "GET") return readById(request, env, p[1], url.searchParams.get("known"));
   if ((p = path.match(/^\/v1\/public\/([^/]+)$/)) && m === "GET") return readPublic(env, decodeName(p[1]));
   if ((p = path.match(/^\/v1\/goals\/([^/]+)$/)) && m === "PUT") return saveGoals(request, env, p[1]);
   if ((p = path.match(/^\/v1\/goals\/([^/]+)$/)) && m === "POST") return addGoal(request, env, p[1]);
