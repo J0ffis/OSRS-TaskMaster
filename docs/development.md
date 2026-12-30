@@ -22,7 +22,8 @@ Automatic upload on, the profile and goals also go through the service in `sync/
 - `plugin/` – the RuneLite plugin (Java 11, Gradle). It has its own player-facing
   [README](../plugin/README.md).
 - `web/` – the website, plain static files with no build step.
-  - `recommender.js` – picks the suggestions: profile + goals in, ranked suggestions out.
+  - `recommender.js` – picks the suggestions: profile + goals in, ranked suggestions out. Its parts are in
+    `engine/`, one file for each kind of suggestion, the goals, the route planner and so on; it lists them.
   - `your-data.html` – what happens to players' data, linked from every page. It says what the plugin's
     README ("Your data") and `docs/data-sources.md` say: change them together
   - `points.js` – what each task is worth on the opt-in hiscores (`hiscores.html`, `hiscores.js`:

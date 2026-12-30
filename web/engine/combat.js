@@ -1,0 +1,220 @@
+// Suggestions: combat achievements, and the plan for a reward tier.
+// Part of the suggestion engine: ../recommender.js says how the parts fit together.
+
+import { CA_TIERS, CA_TIER_POINTS, MONSTER_EFFORT, WILDERNESS_MONSTERS } from "../knowledge-base.js";
+import { analyse } from "./account.js";
+import { EFFORTS } from "./clog.js";
+import { cap, fmt } from "./numbers.js";
+import { attemptTime, attemptsTimeText, hoursToEffort, killCountOf } from "./time.js";
+import { lockOf, regionLock } from "./wiki-data.js";
+
+/** "409 more points until the Master reward tier", or null once every tier is reached. */
+const caNextLine = (a) => (a.caNext ? `${a.caNext.gap} more points until the ${a.caNext.tier} reward tier` : null);
+
+export function combatCandidates(snap, a) {
+  const out = [];
+  const ca = snap.combatAchievements ?? {};
+  const tasks = (ca.tasks ?? []).filter((t) => !t.done);
+  if (!ca.tasks?.length) {
+    if (a.caNext) out.push({
+      id: "ca:points", category: "combat", title: `Reach the ${a.caNext.tier} CA tier`,
+      detail: `${a.caNext.gap} more points needed.`, why: ["Combat achievement rewards unlock at each tier"],
+      progress: (ca.points ?? 0) / a.caNext.need, effort: "Medium", base: 30, meta: {},
+    });
+    return out;
+  }
+  // Bundles: "finish every Easy task at Royal Titans", one tier harder than a single task.
+  const bundles = {};
+  for (const t of tasks) (bundles[`${t.monster}|${t.tier}`] ??= []).push(t);
+  for (const [key, list] of Object.entries(bundles)) {
+    if (list.length < 2) continue; // a single task is already its own suggestion
+    const [monster, tier] = key.split("|");
+    if (monster === "Other") continue;
+    const all = ca.tasks.filter((t) => t.monster === monster && t.tier === tier);
+    const doneHere = all.length - list.length;
+    const tierIdx = CA_TIERS.indexOf(tier);
+    const taskEffort = tierIdx <= 1 ? 0 : tierIdx <= 3 ? 1 : 2;
+    const pts = list.reduce((s, t) => s + (CA_TIER_POINTS[t.tier] ?? 1), 0);
+    out.push({
+      id: `cabundle:${key}`,
+      category: "combat",
+      title: `Finish every ${tier} task at ${monster}`,
+      // Task names are titles ("Let them fight"), so quote them to keep a list of them readable.
+      detail: "Tasks: " + list.slice(0, 3).map((t) => `“${t.name}”`).join(", ") + (list.length > 3 ? ` and ${list.length - 3} more` : ""),
+      why: [`${list.length} tasks, worth ${pts} points together`, caNextLine(a)].filter(Boolean),
+      progress: doneHere / all.length,
+      counter: `${doneHere}/${all.length} tasks`,
+      effort: MONSTER_EFFORT[monster] ?? EFFORTS[Math.min(2, taskEffort + 1)],
+      group: monster,
+      base: 36 + Math.min(20, pts * 2) - tierIdx * 8,
+      meta: { monster, tier },
+    });
+  }
+  // One suggestion per unfinished task.
+  for (const t of tasks) {
+    const tierIdx = CA_TIERS.indexOf(t.tier);
+    const pts = CA_TIER_POINTS[t.tier] ?? 1;
+    const tierStats = a.caByTier[t.tier];
+    const kills = killCountOf(snap, t.monster);
+    const why = [`${/^[AEIOU]/.test(t.tier) ? "An" : "A"} ${t.tier} task, worth ${pts} point${pts > 1 ? "s" : ""}`];
+    if (a.caNext) why.push(caNextLine(a));
+    // Kill-count tasks ("Kill Vorkath 50 times") track kills; any other task shows how much of
+    // its tier is done, so the bar always says what it measures.
+    const kp = caKillProgress(t, snap);
+    if (kills != null && !kp) why.push(`You already have ${fmt(kills)} kills here`);
+    const bar = kp ? killBar(kp)
+      : tierStats?.total ? { progress: tierStats.done / tierStats.total, counter: `${tierStats.done}/${tierStats.total} ${t.tier} tasks` }
+      : { progress: null };
+    // Kill-count tasks: time for the kills left, and the tier is the harder of the task's tier and
+    // that time (50 Vorkath kills isn't a quick win just because the task is Medium).
+    const tierEffort = tierIdx <= 1 ? "Quick" : tierIdx <= 3 ? "Medium" : "Long";
+    const est = kp ? killHours(kp, t.monster, snap) : null;
+    if (est) why.push(est.line);
+    const effort = MONSTER_EFFORT[t.monster]
+      ?? (est ? EFFORTS[Math.max(EFFORTS.indexOf(tierEffort), EFFORTS.indexOf(hoursToEffort(est.hours)))] : tierEffort);
+    out.push({
+      id: `ca:${t.id}`,
+      category: "combat",
+      title: `${t.name}`,
+      detail: `${t.monster === "Other" ? "" : `${t.monster}: `}${t.description}`,
+      why,
+      ...bar,
+      effort,
+      group: t.monster,
+      base: 40 + pts * 2 - tierIdx * 9 + (kills != null ? 10 : 0) + (t.monster === "Other" ? -10 : 0),
+      meta: { monster: t.monster, tier: t.tier, task: t.id, taskName: t.name },
+    });
+  }
+  return out;
+}
+
+// Tasks that need N kills within one trip, in a row, or under conditions aren't counted by the
+// overall kill count, so they get no kill bar.
+const NOT_CUMULATIVE = /\b(in (one|a single) (trip|run|kill|attempt)|in a row|without|in under|within|at once|before|while|using only|solo)\b/i;
+
+/**
+ * For a combat achievement that asks for a number of kills ("Kill Vorkath 50 times"):
+ * { need, have }, where `have` is the synced kill count or null when it hasn't synced.
+ * Null for any other kind of task.
+ */
+export function caKillProgress(task, snap) {
+  const d = String(task?.description ?? "");
+  // "open": chest tasks ("Open the Barrows chest 10 times", "Open the Reward Chest 5 times").
+  if (!/\b(kill|defeat|complete|subdue|finish|loot|open)\b/i.test(d) || NOT_CUMULATIVE.test(d)) return null;
+  const m = d.match(/\b(\d[\d,]*)\s+times\b/i);
+  const need = m ? parseInt(m[1].replace(/,/g, ""), 10) : null;
+  if (!need || need < 2) return null;
+  return { need, have: killCountOf(snap, task.monster) };
+}
+
+/**
+ * Time for the kills a kill-count task still needs: kills left at attemptTime's rate (the wiki's,
+ * or a labelled rough guess). Null when there's nothing to go on or the kills are done.
+ * { hours, guess, line }.
+ */
+function killHours({ need, have }, monster, snap) {
+  const t = attemptTime(monster, snap.collectionLog?.pages?.[monster]?.tab, null, snap);
+  if (!t) return null;
+  const left = have == null ? need : need - have;
+  if (left <= 0) return null;
+  const what = ` for the ${left.toLocaleString()} kill${left === 1 ? "" : "s"} ${have == null ? "needed" : "left"}`;
+  return { hours: left * t.minutes / 60, guess: t.guess, line: cap(attemptsTimeText(left, t, what)) };
+}
+
+/** Bar and counter for a kill-count task. */
+export function killBar({ need, have }) {
+  if (have == null) return { progress: 0, counter: `?/${need} kills`, counterTip: "Kill count not synced yet. Check it in-game, or sync after your next kill." };
+  return {
+    progress: Math.min(1, have / need),
+    counter: `${Math.min(have, need).toLocaleString()}/${need.toLocaleString()} kills`,
+    counterTip: have >= need ? `${have.toLocaleString()} kills: past the target, so sync again (or mark it done) once it shows complete in-game.` : `${(need - have).toLocaleString()} kills to go`,
+  };
+}
+
+// Pick a reward tier to reach, then the bosses whose tasks get you there. Tasks count up to a tier
+// (by default the one you're aiming for), so "Elite" plans with Easy to Elite tasks only.
+
+/** A goal the tier planner made for a tier: a boss's tasks, or a single task picked for it. */
+export const isCaPlanPart = (g) => g.type === "caboss" || (g.type === "catask" && !!g.forTier);
+
+/** "Other" and "None" tasks aren't tied to one boss. */
+export const isGeneralCa = (m) => !m || m === "Other" || m === "None";
+
+/** A boss's tasks of `maxTier` or easier: unfinished ones, or all of them with `all`. */
+export function caBossTasks(snap, monster, maxTier, all = false) {
+  const top = CA_TIERS.indexOf(maxTier);
+  const general = isGeneralCa(monster);
+  return (snap.combatAchievements?.tasks ?? []).filter((t) => (all || !t.done)
+    && (general ? isGeneralCa(t.monster) : t.monster === monster)
+    && CA_TIERS.indexOf(t.tier) <= top && CA_TIERS.indexOf(t.tier) >= 0);
+}
+
+/** Rough work per task by tier, for ordering bosses by points per effort. Never shown. */
+const CA_TASK_COST = { Easy: 1, Medium: 1.6, Hard: 2.6, Elite: 4.2, Master: 7, Grandmaster: 11 };
+
+/** Work for taking on a boss at all (gear, travel, learning it): fewer bosses with more tasks win. */
+const CA_BOSS_COST = 3;
+
+/** A boss's effort from its hardest task left: like the single-task cards. */
+export function caBossEffort(tasks) {
+  const top = Math.max(-1, ...tasks.map((t) => CA_TIERS.indexOf(t.tier)));
+  return top <= 1 ? (tasks.length > 6 ? "Medium" : "Quick") : top <= 3 ? (tasks.length > 8 ? "Long" : "Medium") : "Long";
+}
+
+/**
+ * caTierPlan(snap, tier, { maxTier = tier }) -> the bosses with points towards a reward tier:
+ *   { tier, maxTier, need, have, gap, reached, available,
+ *     bosses: [{ monster, general, tasks, points, byTier: {Easy: n, ..}, effort, efficiency,
+ *               locked: { needs, goals } | null, wilderness }],
+ *     suggested: [monster, ..] }
+ * `need` is the tier's threshold, `gap` the points still to earn. `bosses` are best value first
+ * (points per unit of work, open ones before locked ones). `suggested` is the fewest of them, in
+ * that order, whose points cover the gap; all of them when they can't (see `available`), and
+ * none once the tier is reached.
+ */
+export function caTierPlan(snap, tier, { maxTier = tier } = {}) {
+  const a = analyse(snap);
+  const ca = snap.combatAchievements ?? {};
+  const need = ca.thresholds?.[tier] ?? 0;
+  const have = ca.points ?? 0;
+  const gap = Math.max(0, need - have);
+  const names = new Set();
+  for (const t of ca.tasks ?? []) if (!t.done) names.add(isGeneralCa(t.monster) ? "Other" : t.monster);
+  const bosses = [];
+  for (const monster of names) {
+    const tasks = caBossTasks(snap, monster, maxTier);
+    if (!tasks.length) continue;
+    const points = tasks.reduce((n, t) => n + (CA_TIER_POINTS[t.tier] ?? 1), 0);
+    const work = tasks.reduce((n, t) => n + (CA_TASK_COST[t.tier] ?? 4), 0);
+    const byTier = {};
+    for (const t of tasks) byTier[t.tier] = (byTier[t.tier] ?? 0) + 1;
+    const general = isGeneralCa(monster);
+    const lock = general ? null : lockOf({ meta: { monster } }, a);
+    const rb = general ? null : regionLock(snap, { monster });
+    bosses.push({
+      monster, general, tasks, points, byTier, effort: caBossEffort(tasks),
+      efficiency: points / (work + CA_BOSS_COST),
+      locked: lock ? { needs: lock.needs, goals: lock.goals } : rb ? { needs: [`the ${rb.missing.join(rb.either ? " or " : ", ")} region`], goals: [], region: true } : null,
+      wilderness: WILDERNESS_MONSTERS.has(monster),
+    });
+  }
+  bosses.sort((x, y) => Number(!!x.locked) - Number(!!y.locked) || Number(x.general) - Number(y.general)
+    || y.efficiency - x.efficiency || y.points - x.points || x.monster.localeCompare(y.monster));
+  const available = bosses.reduce((n, b) => n + b.points, 0);
+  const suggested = [];
+  if (gap && available < gap) suggested.push(...bosses.map((b) => b.monster));
+  else if (gap) {
+    let sum = 0;
+    for (const b of bosses) {
+      if (sum >= gap) break;
+      suggested.push(b.monster);
+      sum += b.points;
+    }
+    // Drop picks the others cover anyway, cheapest-value first, so the list stays short.
+    for (const m of [...suggested].reverse()) {
+      const b = bosses.find((x) => x.monster === m);
+      if (sum - b.points >= gap) { suggested.splice(suggested.indexOf(m), 1); sum -= b.points; }
+    }
+  }
+  return { tier, maxTier, need, have, gap, reached: need > 0 && have >= need, available, bosses, suggested };
+}

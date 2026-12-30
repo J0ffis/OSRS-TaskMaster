@@ -12,8 +12,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const web = join(root, "web");
 const read = (...p) => readFileSync(join(web, ...p), "utf8");
 const html = read("index.html");
-// Every script the page loads: web/*.js and the page's own parts in web/ui/.
-const scriptFiles = [...readdirSync(web).filter((f) => f.endsWith(".js")), ...readdirSync(join(web, "ui")).map((f) => `ui/${f}`)];
+// Every script the page loads: web/*.js, the suggestion engine's parts in web/engine/ and the page's own in web/ui/.
+const scriptFiles = [...readdirSync(web).filter((f) => f.endsWith(".js")), ...["engine", "ui"].flatMap((d) => readdirSync(join(web, d)).map((f) => `${d}/${f}`))];
 const scripts = Object.fromEntries(scriptFiles.map((f) => [f, read(f)]));
 // The page's code as a whole: its entry file and every part in ui/.
 const app = scriptFiles.filter((f) => f === "app.js" || f.startsWith("ui/")).map((f) => scripts[f]).join("\n");
@@ -332,4 +332,12 @@ test("the page asks for every file it always needs at once", () => {
   const data = [...page.matchAll(/<link rel="preload" as="fetch" crossorigin href="([^"]+)">/g)].map((m) => m[1]);
   const fetched = [...read("app.js").matchAll(/api\("([^"]+)"\)/g), ...read("game-icons.js").matchAll(/fetch\("([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(data.toSorted(), fetched.sort());
+});
+
+test("the suggestion engine's parts only import parts above them in recommender.js's list", () => {
+  const listed = [...read("recommender.js").matchAll(/^\/\/ {3}([\w-]+\.js) /gm)].map((m) => m[1]);
+  assert.deepEqual(listed.toSorted(), readdirSync(join(web, "engine")).sort());
+  for (const f of listed) {
+    for (const [, from] of read("engine", f).matchAll(/ from "\.\/([^"]+)"/g)) assert.ok(listed.indexOf(from) < listed.indexOf(f), `engine/${f} imports ${from}`);
+  }
 });
