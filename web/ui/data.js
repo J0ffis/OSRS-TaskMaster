@@ -95,6 +95,10 @@ export async function syncApi(path, opts) {
 // View only: opened without the edit token, or the owner previewing what visitors see.
 export const isReadOnly = () => state.source?.kind === "sync" && (!state.source.edit || state.viewAsVisitor);
 
+let gameData = null;
+/** Profiles are only shown once this is done (app.js: the game data). */
+export const waitFor = (promise) => { gameData = promise; };
+
 /**
  * Open a profile. `name` is looked up in this order: a profile linked in this browser (unless
  * its pasted copy was used last), one pasted into this browser, then public profiles. `opts.id`
@@ -137,6 +141,7 @@ export async function load(name, opts = {}) {
       state.snap = r.profile; state.goals = r.goals;
       source = { kind: "sync", id: r.id, edit: links.byId(r.id)?.edit ?? null, public: true, picksAt: r.picksAt ?? null, updatedAt: r.updatedAt ?? null, hiscore: r.hiscore ?? null };
     }
+    await gameData;
     // Samples keep SAMPLE as their name (storeName, the sample drop-down and #sample= rely on it).
     if (name !== SAMPLE) name = state.snap.player?.name ?? name;
     state.goals = withoutWealth(state.goals);

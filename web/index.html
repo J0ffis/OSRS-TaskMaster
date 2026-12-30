@@ -20,6 +20,42 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="stylesheet" href="styles.css">
+  <!-- Everything app.js needs, asked for at once: without this the browser finds the files a few at a time, inside
+       each other, which takes about twice as long on a phone. tests/site.test.mjs says when the list is out of date. -->
+  <link rel="modulepreload" href="recommender.js">
+  <link rel="modulepreload" href="game-icons.js">
+  <link rel="modulepreload" href="storage.js">
+  <link rel="modulepreload" href="config.js">
+  <link rel="modulepreload" href="ui/data.js">
+  <link rel="modulepreload" href="ui/state.js">
+  <link rel="modulepreload" href="ui/summary.js">
+  <link rel="modulepreload" href="ui/dom.js">
+  <link rel="modulepreload" href="ui/import.js">
+  <link rel="modulepreload" href="ui/publish.js">
+  <link rel="modulepreload" href="ui/events.js">
+  <link rel="modulepreload" href="ui/route.js">
+  <link rel="modulepreload" href="ui/combat.js">
+  <link rel="modulepreload" href="knowledge-base.js">
+  <link rel="modulepreload" href="points.js">
+  <link rel="modulepreload" href="server-text.js">
+  <link rel="modulepreload" href="clean-profile.js">
+  <link rel="modulepreload" href="address.js">
+  <link rel="modulepreload" href="ui/progress.js">
+  <link rel="modulepreload" href="ui/marks.js">
+  <link rel="modulepreload" href="ui/hidden.js">
+  <link rel="modulepreload" href="ui/showcase.js">
+  <link rel="modulepreload" href="ui/league.js">
+  <link rel="modulepreload" href="ui/suggestions.js">
+  <link rel="modulepreload" href="ui/cards.js">
+  <link rel="modulepreload" href="ui/goals.js">
+  <link rel="modulepreload" href="ui/account.js">
+  <link rel="modulepreload" href="save-queue.js">
+  <link rel="modulepreload" href="ui/locked.js">
+  <link rel="modulepreload" href="ui/typeahead.js">
+  <link rel="preload" as="fetch" crossorigin href="data/drop-rates.json">
+  <link rel="preload" as="fetch" crossorigin href="data/quest-reqs.json">
+  <link rel="preload" as="fetch" crossorigin href="data/league-regions.json">
+  <link rel="preload" as="fetch" crossorigin href="icons/game/index.json">
 </head>
 <body>
   <header class="top">

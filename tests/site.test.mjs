@@ -314,3 +314,22 @@ test("analytics: the visit counter loads only with a token, on the live bare sta
   assert.match(read("config.js").match(/ANALYTICS_TOKEN = "([^"]*)"/)?.[1] ?? "?", /^([0-9a-f]{32})?$/, "ANALYTICS_TOKEN is empty (off) or Cloudflare's 32-character site token");
   assert.doesNotMatch(read("admin.html") + read("admin.js"), /analytics|cloudflareinsights/i, "the owner's page is never counted");
 });
+
+test("the page asks for every file it always needs at once", () => {
+  const read = (f) => readFileSync(new URL(`../web/${f}`, import.meta.url), "utf8");
+  const needed = new Set();
+  const follow = (f) => {
+    for (const [, to] of read(f).matchAll(/^\s*(?:import\s*|(?:import|export)\b[^;"']*?\bfrom\s*)["'](\.[^"']+)["']/gm)) {
+      const path = new URL(to, `http://x/${f}`).pathname.slice(1);
+      if (!needed.has(path)) { needed.add(path); follow(path); }
+    }
+  };
+  follow("app.js");
+  assert.ok(needed.size > 25, `found ${needed.size}`);
+  const page = read("index.html");
+  const listed = [...page.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]);
+  assert.deepEqual(listed.toSorted(), [...needed].sort(), "the modulepreload lines in index.html: one for each file app.js loads");
+  const data = [...page.matchAll(/<link rel="preload" as="fetch" crossorigin href="([^"]+)">/g)].map((m) => m[1]);
+  const fetched = [...read("app.js").matchAll(/api\("([^"]+)"\)/g), ...read("game-icons.js").matchAll(/fetch\("([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(data.toSorted(), fetched.sort());
+});

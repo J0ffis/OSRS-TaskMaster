@@ -8,7 +8,7 @@ import { setDropRates, setLeagueRegions, setQuestReqs } from "./recommender.js";
 import { loadGameIcons } from "./game-icons.js";
 import { store } from "./storage.js";
 import { HISCORES_URL } from "./config.js";
-import { api, links, load, local, readHash } from "./ui/data.js";
+import { api, links, load, local, readHash, waitFor } from "./ui/data.js";
 import { SAMPLE, sampleFromHash, state } from "./ui/state.js";
 import { setSampleType } from "./ui/summary.js";
 import { $ } from "./ui/dom.js";
@@ -26,14 +26,20 @@ window.addEventListener("hashchange", () => {
   else if (h.name && h.name !== state.name) { $("#name").value = h.name; load(h.name); }
 });
 
-(async function boot() {
+/**
+ * The game data every suggestion needs, all at once. Static files in this project (one-off wiki snapshots
+ * and exports from the game cache); no outside calls. The page works without any of them.
+ */
+const loadGameData = () => Promise.all([
+  api("data/drop-rates.json").then(setDropRates).catch(() => {}), // fall back to the hand-made rules
+  api("data/quest-reqs.json").then(setQuestReqs).catch(() => {}), // fall back to the hand-made quest tables
+  api("data/league-regions.json").then(setLeagueRegions).catch(() => {}), // no regions: leagues aren't restricted
+  loadGameIcons(), // without them the page uses text
+]);
+
+(function boot() {
   $("#hiscoreslink").href = HISCORES_URL; // the local page on a local run
-  // Drop rates are a static file in this project (a one-off wiki snapshot); no outside calls.
-  try { setDropRates(await api("data/drop-rates.json")); } catch { /* fall back to the hand-made rules */ }
-  try { setQuestReqs(await api("data/quest-reqs.json")); } catch { /* fall back to the hand-made quest tables */ }
-  try { setLeagueRegions(await api("data/league-regions.json")); } catch { /* no regions: leagues aren't restricted */ }
-  // Game icons are local files too (exported from the game cache); without them the page uses text.
-  await loadGameIcons();
+  waitFor(loadGameData()); // a profile is fetched meanwhile, and shown once both are here
   setupImport();
   // The logo goes back to the start page. A plain click stays on this page; opening it in a new
   // tab (Ctrl/middle click) behaves like a normal link.
