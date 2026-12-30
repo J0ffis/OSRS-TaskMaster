@@ -46,7 +46,8 @@ Automatic upload on, the profile and goals also go through the service in `sync/
   How it works, running it locally and deploying it: [sync/README.md](../sync/README.md).
 - `tests/` – checks for the website, run with Node.js (`npm run check`, `npm test`): the
   knowledge-base checker, suggestion snapshots, and `fixtures/game-names.json` (the game's own
-  page, item, quest and task names, no player progress).
+  page, item, quest and task names, no player progress). `browser/` tests it in a real browser
+  (`npm run test:browser`).
 - `tools/game-icons/` – the Java tool behind `Update-GameIcons.ps1` (not part of the plugin).
 - `scripts/` – PowerShell scripts:
   - `Start-LiveTaskMaster.ps1` – behind `Start TaskMaster.bat`: checks the real upload service,
@@ -127,7 +128,7 @@ talk to the local upload service, not the live one.
 
 ## Checks and tests
 
-With [Node.js](https://nodejs.org/) installed (no packages needed):
+With [Node.js](https://nodejs.org/) installed (only the browser tests need packages):
 
 ```powershell
 npm run check         # web/knowledge-base.js: misspelt names, tiers that don't exist, game data over 90 days old
@@ -135,17 +136,29 @@ npm test              # the checker's tests, the suggestion snapshots and the da
 npm run test:update   # accept intended changes to the suggestions, then review the snapshot diff
 ```
 
-The publish workflow runs the same checks first and doesn't publish if they fail. Two more
+The browser tests (`tests/browser/`, [Playwright](https://playwright.dev/)) open the website in Chromium with the sample
+accounts and a throwaway copy of the upload service, and check its pages against
+[axe](https://github.com/dequelabs/axe-core)'s accessibility rules. The browser can't reach any other address. The website itself
+still has no packages and no build step.
+
+```powershell
+npm install                                    # once; and once more in sync\
+npx playwright install chromium --only-shell   # once: the browser they use
+npm run test:browser
+```
+
+The publish workflow runs the same checks first and doesn't publish if they fail. Three more
 workflows run when their part changes: [`plugin.yml`](../.github/workflows/plugin.yml) builds and
 tests the plugin (after checking the Gradle wrapper jar; also every Monday, in case a RuneLite update
-broke it), and
-[`upload-service.yml`](../.github/workflows/upload-service.yml) runs the upload service's tests.
+broke it),
+[`upload-service.yml`](../.github/workflows/upload-service.yml) runs the upload service's tests, and
+[`browser.yml`](../.github/workflows/browser.yml) runs the browser tests.
 Every six hours [`service-check.yml`](../.github/workflows/service-check.yml) asks the live upload service
 whether it is well, and GitHub emails when it isn't.
 Every month [`game-data.yml`](../.github/workflows/game-data.yml) runs `check-game-data.mjs`. It fails, and
 GitHub emails, when the game has something new; its log lists what.
 On a pull request, [`checks.yml`](../.github/workflows/checks.yml) runs the website's checks and
-whichever of those two are needed, and ends in one result, **All checks**. The
+whichever of those three are needed, and ends in one result, **All checks**. The
 plugin tests run locally with `plugin\gradlew.bat -p plugin test` (Java 17 as above). The data guards
 (`tests/guards.test.mjs`) fail if any suggestion shows "undefined", "NaN" or a progress outside
 0–100%, and check that `profileIssues` flags impossible profiles (a level that doesn't match its XP,

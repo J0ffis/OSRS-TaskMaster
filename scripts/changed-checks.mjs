@@ -1,6 +1,6 @@
 // Says which checks a pull request needs, for .github/workflows/checks.yml:
 //
-//   node scripts/changed-checks.mjs HEAD^1 HEAD     plugin=true, upload-service=false, one per line
+//   node scripts/changed-checks.mjs HEAD^1 HEAD     plugin=true, upload-service=false..., one per line
 //   node scripts/changed-checks.mjs --all           all of them
 //
 // Each workflow's own "paths" (for pushes) say what it tests, so they are read from there. A change to
@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-export const WORKFLOWS = ["plugin", "upload-service"];
+export const WORKFLOWS = ["plugin", "upload-service", "browser"];
 const ALWAYS = [".github/workflows/checks.yml", "scripts/changed-checks.mjs"];
 
 /** The paths a workflow file lists for pushes. Stops with an error if it lists none. */

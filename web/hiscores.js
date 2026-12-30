@@ -58,7 +58,7 @@ async function show(find = false) {
     const theirs = $("rows").querySelector("[aria-current]");
     if (theirs) theirs.scrollIntoView({ block: "center" });
     // Only when the service says so: an older one doesn't look for the player.
-    else if (r.player === null) $("status").textContent += `. ${playerLabel} isn't on this list now.`;
+    else if (r.player === null) $("status").textContent += `${r.total ? "." : ""} ${playerLabel} isn't on this list now.`;
   }
   $("page").textContent = `Page ${r.page} of ${r.pages}`;
   $("prev").disabled = r.page <= 1;

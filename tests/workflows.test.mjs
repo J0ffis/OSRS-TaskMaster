@@ -54,13 +54,15 @@ test("workflows: one check always runs on a pull request, and waits for every ot
   }
 });
 
-test("workflows: a pull request runs the plugin's and the service's checks when what they test changed", () => {
-  assert.deepEqual(needed(["plugin/src/main/java/a/B.java"]), { plugin: true, "upload-service": false });
-  assert.deepEqual(needed(["README.md", "sync/src/index.js"]), { plugin: false, "upload-service": true });
-  assert.deepEqual(needed(["web/app.js", "docs/development.md"]), { plugin: false, "upload-service": false });
-  assert.deepEqual(needed(["web/hiscores.html"]), { plugin: false, "upload-service": true }, "a file the service's tests read");
-  assert.deepEqual(needed([".github/workflows/checks.yml"]), { plugin: true, "upload-service": true });
-  assert.deepEqual(needed([]), { plugin: false, "upload-service": false });
+test("workflows: a pull request runs the plugin's, the service's and the browser's checks when what they test changed", () => {
+  const run = (...files) => WORKFLOWS.filter((w) => needed(files)[w]);
+  assert.deepEqual(run("plugin/src/main/java/a/B.java"), ["plugin"]);
+  assert.deepEqual(run("README.md", "sync/src/index.js"), ["upload-service", "browser"], "the pages use the service");
+  assert.deepEqual(run("web/app.js", "docs/development.md"), ["browser"]);
+  assert.deepEqual(run("web/hiscores.html"), ["upload-service", "browser"], "a file the service's tests read");
+  assert.deepEqual(run("tests/features.test.mjs", "sync/test/api.test.mjs"), ["upload-service"]);
+  assert.deepEqual(run(".github/workflows/checks.yml"), WORKFLOWS);
+  assert.deepEqual(run(), []);
   assert.ok(matches("web/**", "web/ui/dom.js") && !matches("web/**", "website/a.js"));
   assert.ok(matches("web/hiscores.*", "web/hiscores.js") && !matches("web/hiscores.*", "web/ui/hiscores.js") && !matches("web/a.js", "web/abjs"));
   assert.throws(() => pathsOf("on:\n  push:\n    branches: [main]\n"), /no paths/);
@@ -70,8 +72,8 @@ test("workflows: the plugin is built every week, without a change", () => {
   assert.match(read("plugin.yml"), /^ {2}schedule:\r?\n {4}- cron: "\d+ \d+ \* \* [0-6]"/m);
 });
 
-test("dependabot: monthly, for the actions and the service's packages, and never the plugin", () => {
+test("dependabot: monthly, for the actions and the tests' and the service's packages, and never the plugin", () => {
   const text = readFileSync(join(dir, "..", "dependabot.yml"), "utf8");
   const found = [...text.matchAll(/package-ecosystem: (\S+)\s+directory: (\S+)\s+schedule:\s+interval: (\S+)/g)].map((m) => m.slice(1));
-  assert.deepEqual(found, [["github-actions", "/", "monthly"], ["npm", "/sync", "monthly"]]);
+  assert.deepEqual(found, [["github-actions", "/", "monthly"], ["npm", "/", "monthly"], ["npm", "/sync", "monthly"]]);
 });

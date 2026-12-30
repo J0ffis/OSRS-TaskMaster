@@ -1,5 +1,5 @@
 # Once a month, Dependabot opens a pull request with the newer versions of the outside code we use: the
-# GitHub Actions, and the upload service's npm packages (sync/; the website has none). One request for
+# GitHub Actions, and the upload service's npm packages (sync/), and the browser tests' (/; the website itself has none). One request for
 # each. Security updates come as soon as there is one, if they are switched on for the repository
 # (Settings, Advanced Security, Dependabot security updates).
 #
@@ -13,6 +13,13 @@ updates:
       interval: monthly
     groups:
       actions:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      tests:
         patterns: ["*"]
   - package-ecosystem: npm
     directory: /sync

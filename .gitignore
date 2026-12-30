@@ -15,6 +15,10 @@ plugin/.gradle/
 tools/game-icons/build/
 tools/game-icons/.gradle/
 
+# The website's browser tests: their packages, and what a failed test leaves (tests/browser)
+node_modules/
+test-results/
+
 # Sync service: installed packages and wrangler's local dev database and secrets
 sync/node_modules/
 sync/.dev.vars

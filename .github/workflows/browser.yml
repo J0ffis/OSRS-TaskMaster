@@ -1,0 +1,42 @@
+# Tests the website in a real browser (tests/browser): the main paths with the sample accounts, and
+# accessibility rules (axe). It uses this folder's website and a throwaway copy of the upload service
+# (sync/test/scratch-service.mjs); the browser can't reach any other address. Nothing is published.
+#
+# The packages and the browser it installs are only for these tests: the website itself has none.
+# Actions are pinned to a commit; the comment says which release that is.
+name: Browser
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", "tests/browser/**", "tests/test-account.mjs", "tests/damaged-profiles.mjs", "scripts/serve-website.mjs", "package.json", "package-lock.json", "sync/src/**", "sync/migrations/**", "sync/wrangler.toml", "sync/package-lock.json", "sync/test/scratch-service.mjs", "sync/test/helpers.mjs", ".github/workflows/browser.yml"]
+  # Pull requests: checks.yml runs this when one of the paths above changed.
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            sync/package-lock.json
+      - name: Install Playwright and wrangler
+        run: npm ci --no-audit --no-fund && npm ci --no-audit --no-fund --prefix sync
+      - name: Install Chromium
+        run: npx playwright install chromium --only-shell
+      - name: Browser tests
+        run: npm run test:browser
