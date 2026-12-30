@@ -35,6 +35,13 @@ test("suggestions, Mixed, with marking by hand", async ({ page }) => {
   await page.locator("#manualbtn").click();
   await check(page);
 });
+test("combat achievement cards, Mixed", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("tm.off", '["levels","quests","diaries","clog","pets","goals"]'));
+  await openSample(page);
+  await page.getByRole("radio", { name: "Mixed" }).click();
+  await expect(page.locator("#cards .ptag.ca")).toHaveCount(7);
+  await check(page);
+});
 for (const tab of TABS) {
   test(`account tab, ${tab}`, async ({ page }) => {
     await openSample(page);

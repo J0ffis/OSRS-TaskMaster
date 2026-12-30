@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { candidates, setQuestReqs, stepPoints } from "../web/recommender.js";
+import { CA_TIER_POINTS } from "../web/knowledge-base.js";
 import { MAX_TASK_POINTS } from "../sync/src/tasks.js";
 
 const json = (f) => JSON.parse(readFileSync(new URL(`../web/${f}`, import.meta.url), "utf8"));
@@ -65,4 +66,29 @@ test("points: route steps pay for quests and diaries only", () => {
   assert.equal(stepPoints("diary:Ardougne:elite"), 120);
   assert.equal(stepPoints("skill:slayer:3258594"), 0);
   assert.equal(stepPoints("qp"), 0);
+});
+
+test("points: combat achievement suggestions and goals also carry the game's own points", () => {
+  const snap = samples[0];
+  const left = snap.combatAchievements.tasks.filter((t) => !t.done);
+  const worth = (tasks) => tasks.reduce((n, t) => n + CA_TIER_POINTS[t.tier], 0);
+  const all = candidates(snap, [], { ...everything, categories: new Set(["combat"]) });
+  const single = all.filter((c) => c.id.startsWith("ca:")), bundles = all.filter((c) => c.id.startsWith("cabundle:"));
+  assert.ok(single.length && bundles.length);
+  for (const c of single) assert.equal(c.caPts, worth(left.filter((t) => t.id === c.meta.task)), c.id);
+  for (const c of bundles) {
+    const tasks = left.filter((t) => t.monster === c.meta.monster && t.tier === c.meta.tier);
+    assert.equal(c.caPts, worth(tasks), c.id);
+    assert.ok(c.why.includes(`${tasks.length} ${c.meta.tier} tasks left`), c.why.join("; "));
+  }
+  for (const c of all) assert.ok(!c.why.some((w) => /worth|more points/.test(w)), `${c.id}: the lines don't say "points" without whose`);
+
+  const { monster, tier } = bundles[0].meta, task = single[0].meta.task;
+  const goals = [{ id: "a", type: "catask", task, name: "x", tier: single[0].meta.tier }, { id: "b", type: "cabundle", monster, tier },
+    { id: "c", type: "caboss", monster, tier }, { id: "d", type: "ca", tier: "Grandmaster" }, { id: "e", type: "custom", text: "x" }];
+  const pts = Object.fromEntries(candidates(snap, goals, { ...everything, categories: new Set(["goals"]) }).map((c) => [c.goal.id, c.caPts]));
+  assert.equal(pts.a, single[0].caPts, "the same as the suggestion");
+  assert.equal(pts.b, bundles[0].caPts);
+  assert.ok(pts.c >= pts.b, "and any easier tasks there");
+  assert.deepEqual([pts.d, pts.e], [0, 0]);
 });
