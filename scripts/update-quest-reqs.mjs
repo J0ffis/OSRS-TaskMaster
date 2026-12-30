@@ -32,7 +32,8 @@ const SKILLS = new Set(["attack", "strength", "defence", "ranged", "prayer", "ma
   "crafting", "mining", "smithing", "fishing", "cooking", "firemaking", "woodcutting", "agility", "herblore",
   "thieving", "fletching", "slayer", "farming", "construction", "hunter", "sailing"]);
 
-export const decode = (s) => s.replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&nbsp;/g, " ");
+/** HTML's codes for characters, as those characters. "&" last: "&amp;nbsp;" is the text "&nbsp;", not a space. */
+export const decode = (s) => s.replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&#91;/g, "[").replace(/&#93;/g, "]").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
 
 /** "[[Barbarian_Training#Pyre|pyre ship]]" -> "Barbarian Training". */
 const linkTarget = (t) => decode(t.split("|")[0].split("#")[0].replace(/_/g, " ").trim());
@@ -156,7 +157,7 @@ export const XP_VARIES = {
 
 const NUMBER_WORDS = { once: 1, twice: 2, "three times": 3, "four times": 4, "five times": 5, "six times": 6 };
 const FOOTNOTE = /\[[^\]]*\]/g;
-const cellText = (c) => decode(c.replace(/<[^>]+>/g, "")).replace(/&#91;/g, "[").replace(/&#93;/g, "]").replace(FOOTNOTE, "").replace(/\s+/g, " ").trim();
+const cellText = (c) => decode(c.replace(/<[^>]+>/g, "")).replace(FOOTNOTE, "").replace(/\s+/g, " ").trim();
 
 /**
  * "2,500 three times" -> [{ xp: 2500, times: 3 }]; "35,000 & 20,000" -> two lamps. Footnote marks

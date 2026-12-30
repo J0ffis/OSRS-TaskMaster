@@ -16,6 +16,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { decode } from "./update-quest-reqs.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(root, "web", "data", "league-regions.json");
@@ -35,7 +36,6 @@ if (dry) {
   process.exit(0);
 }
 
-const decode = (s) => s.replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&nbsp;/g, " ");
 async function call(params) {
   const r = await fetch(`${API}?format=json&${new URLSearchParams(params)}`, { headers: { "User-Agent": UA } });
   if (!r.ok) throw new Error(`wiki: ${r.status}`);

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseRequirements, gameName, buildQuests, missingQuests, parseQuestPoints, parseQuestXp, parseLamps, parseBoostable, parseBoosts, BOOST_ITEMS } from "../scripts/update-quest-reqs.mjs";
+import { parseRequirements, gameName, buildQuests, missingQuests, parseQuestPoints, parseQuestXp, parseLamps, parseBoostable, parseBoosts, BOOST_ITEMS, decode } from "../scripts/update-quest-reqs.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const readJson = (...p) => JSON.parse(readFileSync(join(root, ...p), "utf8"));
@@ -55,6 +55,11 @@ test("quest requirements: a line of OR alternatives is kept as text, not as hard
   assert.deepEqual(r.skills, { thieving: 72 }, "99 Attack / 99 Strength are alternatives, not requirements");
   assert.equal(r.other.length, 1);
   assert.match(r.other[0], /Warriors' Guild/);
+});
+
+test("wiki text: each character code is read once", () => {
+  assert.equal(decode("Cook&#39;s &quot;A&nbsp;&amp;&nbsp;B&quot; &#91;1&#93;"), 'Cook\'s "A & B" [1]');
+  assert.equal(decode("&amp;nbsp; &amp;quot; &amp;#39; &amp;amp;"), "&nbsp; &quot; &#39; &amp;", "an escaped code stays as text");
 });
 
 test("quest requirements: wiki page names become the game's names", () => {
