@@ -11,7 +11,7 @@ import { isReadOnly, load, syncApi } from "./data.js";
 import { SAMPLE, SAMPLE_ACCOUNTS, sampleAccount, state, storeName } from "./state.js";
 import { loadShowcase, showcaseChipsHTML, showcaseCount, showcaseItemHTML } from "./showcase.js";
 import { leagueBadgesHTML, leagueXpHTML, loadLeagueBadges } from "./league.js";
-import { $, cap, esc } from "./dom.js";
+import { $, cap, esc, keepFocus } from "./dom.js";
 import { renderControls, renderReach } from "./suggestions.js";
 import { renderCards, renderSlayer } from "./cards.js";
 import { renderGoalTypes, renderGoals } from "./goals.js";
@@ -60,6 +60,9 @@ export async function loadSharedView(id) {
 }
 
 export function renderAll() {
+  keepFocus(drawAll);
+}
+function drawAll() {
   applyViewMode();
   renderSummary();
   renderReach();
@@ -88,7 +91,7 @@ export function renderSummary() {
   const leagueText = league ? ` · ${esc(league.name)}${league.xpMultiplier > 1 ? ` (${league.xpMultiplier}x XP)` : ""}${league.points ? ` · ${league.points.toLocaleString()} pts` : ""}` : "";
   $("#summary").innerHTML = `
     <div class="who">
-      <div class="whohead"><h2>${helmHTML(p.accountType)}${esc(p.name)}${showcaseItemHTML()}</h2>${leagueBadgesHTML()}</div>
+      <div class="whohead"><h1>${helmHTML(p.accountType)}${esc(p.name)}${showcaseItemHTML()}</h1>${leagueBadgesHTML()}</div>
       ${showcaseChipsHTML()}
       ${sampleTypeHTML()}
       <div class="muted">${esc(p.accountType ?? "")}${leagueText} · Combat ${esc(p.combatLevel ?? "?")} · ${state.name === SAMPLE ? "Sample data" : `${state.source.kind === "sync" ? "Uploaded" : "Synced"} <span class="${age > 864e5 ? "stale" : ""}">${ago}</span>`}${isReadOnly() ? ` · <span class="viewonly" title="Opened from a share link or public profile: you can see the suggestions but not change the goals">View only</span>` : ""}${ownerToggleHTML()}</div>
@@ -111,7 +114,7 @@ export function renderSummary() {
       ${stat(log.total ? `${log.obtained}/${log.total}` : "—", `Collection log${rank.current ? ` · ${rank.current.name}` : ""}`)}
       ${stat(pets.pets.length ? `${pets.owned}/${pets.pets.length}` : "—", "Pets")}
     </div>
-    ${badges.length ? `<div class="badges" aria-label="Milestones reached">${badges.map((b) =>
+    ${badges.length ? `<div class="badges" role="group" aria-label="Milestones reached">${badges.map((b) =>
       `<span class="badge" title="${esc(b.detail)}"><span aria-hidden="true">✦</span> ${esc(b.label)}</span>`).join("")}</div>` : ""}`;
 }
 // An item or pet from the collection log (a framed icon after the name), and a boss, quest and

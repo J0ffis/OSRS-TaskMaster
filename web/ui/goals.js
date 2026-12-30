@@ -10,7 +10,7 @@ import { renderReach } from "./suggestions.js";
 import { cardIcon, renderCards, wikiLink } from "./cards.js";
 import { isReadOnly } from "./data.js";
 import { suggestionFor, suggestionsHTML } from "./typeahead.js";
-import { $, byPageName, cap, esc, pageLabel } from "./dom.js";
+import { $, byPageName, cap, esc, pageLabel, say } from "./dom.js";
 import { openGoals, renderPlan, renderRoute } from "./route.js";
 import { renderTabs } from "./account.js";
 
@@ -51,6 +51,7 @@ export function addGoalFrom(c) {
   renderGoals();
   renderReach();
   renderCards(true);
+  say(`Added to your goals: ${c.title}`);
 }
 
 // Which category's icon a goal gets when it has no item, skill or tier of its own.

@@ -3,7 +3,7 @@
 import { SKILLS, CA_TIERS } from "../knowledge-base.js";
 import { fmt, xpForLevel, analyse, clogRank, petInfo } from "../recommender.js";
 import { iconImg, spriteUrl, itemUrl } from "../game-icons.js";
-import { $, byPageName, cap, esc, pageLabel } from "./dom.js";
+import { $, byPageName, cap, esc, keepFocus, pageLabel } from "./dom.js";
 import { state } from "./state.js";
 import { picks } from "./showcase.js";
 import { itemGoalHTML, starHTML } from "./goals.js";
@@ -27,8 +27,13 @@ function filterBar(kind, label, placeholder, options) {
 const norm = (t) => String(t ?? "").trim().toLowerCase();
 
 export function renderTabs() {
+  keepFocus(drawTabs, '#tabs [aria-selected="true"]');
+}
+function drawTabs() {
+  // Tab stops at the open one; the arrow keys move between them (events.js).
   $("#tabs").innerHTML = Object.entries(TABS).map(([k, l]) =>
-    `<button type="button" role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${l}</button>`).join("");
+    `<button type="button" role="tab" id="tab-${k}" data-tab="${k}" aria-controls="tabbody" aria-selected="${state.tab === k}" tabindex="${state.tab === k ? 0 : -1}">${l}</button>`).join("");
+  $("#tabbody").setAttribute("aria-labelledby", `tab-${state.tab}`);
   $("#tabbody").innerHTML = TAB_RENDER[state.tab](state.snap);
 }
 
@@ -199,6 +204,6 @@ const TAB_RENDER = {
     const sorted = [...pets].sort((a, b) => Number(b.owned) - Number(a.owned) || a.name.localeCompare(b.name));
     return `<p class="note" style="margin:0 0 10px">${owned} of ${pets.length} pets</p>
       <div class="petgrid">${sorted.map((p) =>
-        `<div class="pet ${p.owned ? "owned" : ""}" title="${esc(p.source ? `From ${p.source}` : "")}"><span>${iconImg(itemUrl(p.id), { cls: "gicon tiny item" })}${esc(p.name)}</span><span class="q">${p.owned ? starHTML("item", p.name, shown) : ""}<i aria-label="${p.owned ? "Obtained" : "Missing"}">${p.owned ? "✓" : ""}</i></span></div>`).join("")}</div>`;
+        `<div class="pet ${p.owned ? "owned" : ""}" title="${esc(p.source ? `From ${p.source}` : "")}"><span>${iconImg(itemUrl(p.id), { cls: "gicon tiny item" })}${esc(p.name)}</span><span class="q">${p.owned ? starHTML("item", p.name, shown) : ""}<i aria-hidden="true">${p.owned ? "✓" : ""}</i><span class="sr">${p.owned ? "Obtained" : "Missing"}</span></span></div>`).join("")}</div>`;
   },
 };

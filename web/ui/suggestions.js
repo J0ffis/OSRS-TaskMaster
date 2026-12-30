@@ -5,7 +5,7 @@ import {
   HUNT_CATEGORIES,
 } from "../recommender.js";
 import { skullHTML } from "../game-icons.js";
-import { $, esc } from "./dom.js";
+import { $, esc, keepFocus } from "./dom.js";
 import { state } from "./state.js";
 import { isReadOnly } from "./data.js";
 import { hasGoal, toGoal } from "./goals.js";
@@ -16,6 +16,9 @@ import { isHidden } from "./hidden.js";
 import { renderHiddenList, renderLockedList } from "./locked.js";
 
 export function renderReach() {
+  keepFocus(drawReach, "#reach .track");
+}
+function drawReach() {
   const el = $("#reach");
   state.reach = withinReach(state.snap, { prev: state.prev, marks: state.marks });
   el.hidden = !state.reach.length;
@@ -29,7 +32,7 @@ export function renderReach() {
       </div>
       ${state.reach.length > 3 ? `<div class="mixnav"><button type="button" class="btn tiny" data-reach-scroll="-1" aria-label="Previous">‹</button><button type="button" class="btn tiny" data-reach-scroll="1" aria-label="Next">›</button></div>` : ""}
     </div>
-    <div class="track" tabindex="0" aria-label="Quests and diaries within reach">${state.reach.map(reachHTML).join("")}</div>`;
+    <div class="track" tabindex="0" role="group" aria-label="Quests and diaries within reach">${state.reach.map(reachHTML).join("")}</div>`;
 }
 
 function reachHTML(e, i) {
@@ -76,7 +79,14 @@ export const TIER_METAL = { Quick: "Bronze", Medium: "Mithril", Long: "Dragon" }
 export const isMix = () => state.style === "mix";
 
 export function renderControls() {
-  document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.style === state.style)));
+  keepFocus(drawControls);
+}
+function drawControls() {
+  document.querySelectorAll(".seg button").forEach((b) => {
+    const on = b.dataset.style === state.style;
+    b.setAttribute("aria-checked", String(on));
+    b.tabIndex = on ? 0 : -1; // Tab stops at the chosen one; the arrow keys move between them (events.js)
+  });
   $("#tierhint").textContent = isReadOnly()
     ? `View only: ${state.name ?? "this player"}'s ${{ quick: "Quick wins", balanced: "Balanced", long: "Long haul", mix: "Mixed" }[state.style] ?? "Balanced"} suggestions, as they've set them up. Only they can change goals or what's shown.`
     : TIER_HINT[state.style] ?? "";
@@ -106,6 +116,9 @@ export function currentList() {
 export const visibleAll = () => listCache.all.filter((c) => !isHidden(c));
 
 export function renderOptIns() {
+  keepFocus(drawOptIns);
+}
+function drawOptIns() {
   renderFastest();
   $("#optins").innerHTML = Object.entries(CONTENT_TOGGLES).map(([k, label]) =>
     `<button type="button" class="toggle" data-content="${k}" aria-pressed="${!!state.content[k]}"${k === "wilderness" ? ` title="${esc(wildTip())}"` : ""}>${k === "wilderness" ? `${skullHTML()} ` : ""}${esc(label)}</button>`).join("");

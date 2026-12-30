@@ -8,13 +8,16 @@ import { SKILLS, CA_TIERS } from "../knowledge-base.js";
 import { TIER_LABEL, TIER_METAL, TIER_PLURAL, currentList, isMix, visibleAll } from "./suggestions.js";
 import { state } from "./state.js";
 import { schedulePicks } from "./publish.js";
-import { $, cap, esc } from "./dom.js";
+import { $, cap, esc, keepFocus } from "./dom.js";
 import { barHTML, isMissing, missingWhy } from "./summary.js";
 import { isReadOnly } from "./data.js";
 import { toGoal } from "./goals.js";
 import { markButton } from "./marks.js";
 
 export function renderCards(fresh = false, keep = null) {
+  keepFocus(() => drawCards(fresh, keep), "#cards [data-swap]", "#shuffle");
+}
+function drawCards(fresh, keep) {
   const list = currentList();
   if (fresh) state.picks = isMix()
     ? pickMix(list, { seed: state.seed, exclude: state.excluded, fastest: state.fastest })
@@ -36,11 +39,11 @@ export function renderCards(fresh = false, keep = null) {
   const count = (t) => state.picks.filter((c) => c.effort === t).length;
   el.innerHTML = `
     <div class="mixhead">
-      <div class="ladder" aria-label="Picks by tier">${["Quick", "Medium", "Long"].filter(count).map((t) =>
+      <div class="ladder" role="group" aria-label="Picks by tier">${["Quick", "Medium", "Long"].filter(count).map((t) =>
         `<span class="rung t-${t}" style="flex:${count(t)}" title="${TIER_METAL[t]} tier"><b>${count(t)}</b> ${esc(count(t) > 1 ? TIER_PLURAL[t] : TIER_LABEL[t])}</span>`).join("")}</div>
       <div class="mixnav"><button type="button" class="btn tiny" data-scroll="-1" aria-label="Previous">‹</button><button type="button" class="btn tiny" data-scroll="1" aria-label="Next">›</button></div>
     </div>
-    <div class="track" tabindex="0" aria-label="Seven suggested grinds">${cards}</div>`;
+    <div class="track" tabindex="0" role="group" aria-label="Seven suggested grinds">${cards}</div>`;
   if (spinner.mode === "all") el.querySelectorAll(".rung").forEach((r, k) => r.style.setProperty("--r", k));
   if (spinner.mode === "all") el.querySelector(".ladder")?.classList.add("pulse");
   finishSpin(el);

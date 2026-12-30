@@ -109,7 +109,7 @@ export function showcaseChipsHTML(preview = false) {
     return preview ? `<span class="${cls}">${inner}</span>`
       : `<button type="button" class="${cls}" data-showcase-open="${k}" title="${esc(`${k === "hiscore" ? "Hiscores rank" : `Favourite ${k}`}${k === "boss" && p[k].detail ? `: ${p[k].detail}` : ""}. Click to change`)}">${inner}</button>`;
   });
-  return chips.length ? `<div class="favs" aria-label="Favourites">${chips.join("")}</div>` : "";
+  return chips.length ? `<div class="favs" role="group" aria-label="Favourites">${chips.join("")}</div>` : "";
 }
 
 /** The banner as the dialog's preview shows it: name, item and league badges, then the favourites. */
@@ -117,7 +117,7 @@ function previewHTML() {
   const name = esc(state.snap?.player?.name ?? state.name ?? "");
   const league = leagueBadgesHTML({ preview: true });
   const favs = showcaseChipsHTML(true);
-  return `<div class="showcasepreview" aria-label="Preview of your banner"><span class="muted small">Preview</span>
+  return `<div class="showcasepreview" role="group" aria-label="Preview of your banner"><span class="muted small">Preview</span>
     <div class="whohead"><strong class="pname">${name}</strong>${showcaseItemHTML(true)}${league}</div>${favs}
     ${!league && !favs && !picks().item ? '<span class="muted small">Nothing chosen yet: only your name shows.</span>' : ""}</div>`;
 }
