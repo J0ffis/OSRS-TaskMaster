@@ -121,14 +121,16 @@ export async function load(name, opts = {}) {
     } else if (link) {
       // The owner's token (if this browser has it) gets the whole profile; anyone else's request
       // comes back without the times each Slayer task was finished.
-      const r = await syncApi(`/v1/profile/${encodeURIComponent(link.id)}`, link.edit ? { headers: { "X-Edit-Token": link.edit } } : undefined);
+      // A refresh says what the page has, and gets a short "unchanged" back if that is still the latest.
+      const known = opts.refresh && state.source?.id === link.id && state.source.mark ? `?known=${encodeURIComponent(state.source.mark)}` : "";
+      const r = await syncApi(`/v1/profile/${encodeURIComponent(link.id)}${known}`, link.edit ? { headers: { "X-Edit-Token": link.edit } } : undefined);
       // Back on the tab (opts.refresh) and nothing changed: the page stays exactly as it is.
-      if (opts.refresh && unchangedUpload(r)) return keepUpload();
+      if (opts.refresh && (r.unchanged || unchangedUpload(r))) return keepUpload(r.mark);
       sameUpload = opts.refresh && state.source?.id === link.id && r.updatedAt === state.source.updatedAt;
       state.snap = r.profile; state.goals = r.goals;
       // A share link (no edit token) opened in the owner's own browser still opens as the owner,
       // since this browser has their edit token; the page says so and offers the visitor view.
-      source = { kind: "sync", id: link.id, edit: link.edit ?? null, public: r.public, picksAt: r.picksAt ?? null, updatedAt: r.updatedAt ?? null, hiscore: r.hiscore ?? null, ownerViaShare: opts.ownerViaShare ?? !!(opts.id && !opts.edit && link.edit) };
+      source = { kind: "sync", id: link.id, edit: link.edit ?? null, public: r.public, mark: r.mark ?? null, picksAt: r.picksAt ?? null, updatedAt: r.updatedAt ?? null, hiscore: r.hiscore ?? null, ownerViaShare: opts.ownerViaShare ?? !!(opts.id && !opts.edit && link.edit) };
     } else if (local.has(name)) {
       state.snap = local.get(name);
       state.goals = local.goals(name);
@@ -139,7 +141,7 @@ export async function load(name, opts = {}) {
     } else {
       const r = await syncApi(`/v1/public/${encodeURIComponent(name)}`);
       state.snap = r.profile; state.goals = r.goals;
-      source = { kind: "sync", id: r.id, edit: links.byId(r.id)?.edit ?? null, public: true, picksAt: r.picksAt ?? null, updatedAt: r.updatedAt ?? null, hiscore: r.hiscore ?? null };
+      source = { kind: "sync", id: r.id, edit: links.byId(r.id)?.edit ?? null, public: true, mark: r.mark ?? null, picksAt: r.picksAt ?? null, updatedAt: r.updatedAt ?? null, hiscore: r.hiscore ?? null };
     }
     await gameData;
     // Samples keep SAMPLE as their name (storeName, the sample drop-down and #sample= rely on it).

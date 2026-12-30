@@ -115,7 +115,7 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
 | `DELETE /v1/profile` | plugin (`Authorization: Bearer <key>`) | delete everything for this key |
 | `POST /v1/profile/rotate` | plugin (`Authorization: Bearer <old key>`) | `{ newKey }`: move everything to the new key; old links stop working |
 | `POST /v1/profile/off` | plugin (`Authorization: Bearer <key>`) | `{ hiscore }`: Automatic upload was switched off; replies `{ found, listed }` |
-| `GET /v1/profile/:id` | website | profile + goals |
+| `GET /v1/profile/:id` | website | profile + goals, and a `mark`; with `?known=<mark>` only `{ unchanged: true }` if nothing changed since |
 | `GET /v1/public/:name` | website | the same, for public profiles |
 | `GET /v1/hiscores?by=pts&page=1` | website | the hiscores, 25 a page; `by=tasks` ranks by tasks done, `by=alltime` by all-time points. `player=Name` gives the page that player is on (`player` in the reply: their name, or null and page 1 when they aren't on that list) |
 | `GET /v1/hiscores/:id` | website (`X-Edit-Token`) | the owner's own rank on each list, for the showcase's badge picker |

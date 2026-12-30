@@ -1,9 +1,9 @@
 // Reading a profile: the owner's own page gets everything, anyone else what visitors see.
 
-import { goalsWithoutBank } from "./bank.js";
+import { HAS_BANK, goalsWithoutBank } from "./bank.js";
 import { badgeRank } from "./hiscores.js";
-import { HttpError, jsonText } from "./http.js";
-import { ID_RE, NAME_RE, isOwner, normName } from "./keys.js";
+import { HttpError, json, jsonText } from "./http.js";
+import { ID_RE, NAME_RE, isOwner, normName, sha256Hex } from "./keys.js";
 
 /** What the owner chose to show, from their saved view: the hiscores badge and the league trophies. */
 const SHOWN = "json_extract(picks, '$.view.showcase.hiscore') AS badge, json_extract(picks, '$.view.leagueBadges') AS badges";
@@ -14,10 +14,30 @@ const SHOWN = "json_extract(picks, '$.view.showcase.hiscore') AS badge, json_ext
  */
 const FOR_VISITORS = "json_remove(profile, '$.supplies', '$.slayer.finished', '$.leagueTrophies') AS profile, profile -> '$.leagueTrophies' AS trophies";
 
-export async function readById(request, env, id) {
+/** What markOf needs besides the plain columns: whether there are bank counts, and the player's place on the hiscores (2 joined, 3 listed too). */
+const MARKED = `${HAS_BANK} AS bank, (SELECT h.joined * 2 + h.listed FROM hiscores h WHERE h.id = profiles.id) AS ranked`;
+/**
+ * What a page can send back (?known=) to be told "nothing new" instead of the whole profile again: a hash of
+ * everything a change to the profile, its goals, its picks or its settings touches. The owner's and a visitor's
+ * always differ, and a visitor's is made only from what visitors are sent, so it gives nothing else away.
+ */
+async function markOf(row, owner) {
+  const goals = JSON.parse(row.goals || "[]");
+  const parts = owner ? ["owner", row.bank, row.ranked, goals] : ["visitor", !!row.badge && row.ranked === 3, goalsWithoutBank(goals)];
+  return (await sha256Hex(JSON.stringify([row.id, row.public, row.updated_at, row.picks_at, ...parts]))).slice(0, 32);
+}
+
+/** Whether the page asking still has the latest. The database is asked every time, so a delete, reset links or a switched-off setting count at once. */
+async function nothingNew(request, env, id, known) {
+  const row = await env.DB.prepare(`SELECT id, public, updated_at, goals, picks_at, edit_hash, ${MARKED}, ${SHOWN} FROM profiles WHERE id = ?`).bind(id).first();
+  return !!row && known === await markOf(row, await isOwner(request, row.edit_hash));
+}
+
+export async function readById(request, env, id, known = null) {
   if (!ID_RE.test(id)) throw new HttpError(404, "No profile here");
+  if (known && await nothingNew(request, env, id, known)) return json({ unchanged: true });
   const read = async (all) => {
-    const row = await env.DB.prepare(`SELECT id, public, updated_at, ${all ? "profile" : FOR_VISITORS}, goals, picks_at, edit_hash, ${SHOWN} FROM profiles WHERE id = ?`).bind(id).first();
+    const row = await env.DB.prepare(`SELECT id, public, updated_at, ${all ? "profile" : FOR_VISITORS}, goals, picks_at, edit_hash, ${MARKED}, ${SHOWN} FROM profiles WHERE id = ?`).bind(id).first();
     if (!row) throw new HttpError(404, "No profile here");
     return row;
   };
@@ -34,7 +54,7 @@ export async function readById(request, env, id) {
 
 export async function readPublic(env, name) {
   if (!NAME_RE.test(name)) throw new HttpError(404, "No public profile with that name");
-  const row = await env.DB.prepare(`SELECT id, public, updated_at, ${FOR_VISITORS}, goals, picks_at, ${SHOWN} FROM profiles WHERE name_key = ? AND public = 1 ORDER BY updated_at DESC LIMIT 1`)
+  const row = await env.DB.prepare(`SELECT id, public, updated_at, ${FOR_VISITORS}, goals, picks_at, ${MARKED}, ${SHOWN} FROM profiles WHERE name_key = ? AND public = 1 ORDER BY updated_at DESC LIMIT 1`)
     .bind(normName(name)).first();
   if (!row) throw new HttpError(404, "No public profile with that name");
   return profileResponse(row, await badgeRank(env, row, false));
@@ -48,7 +68,7 @@ function withChosenTrophies({ profile, trophies, badges }) {
   return shown.length ? `{"leagueTrophies":${JSON.stringify(shown)},${profile.slice(1)}` : profile;
 }
 
-function profileResponse(row, hiscore, owner = false) {
+async function profileResponse(row, hiscore, owner = false) {
   const goals = JSON.parse(row.goals || "[]");
   const rest = JSON.stringify({
     id: row.id,
@@ -58,6 +78,7 @@ function profileResponse(row, hiscore, owner = false) {
     // When the website last saved picks for this profile (null: none yet, e.g. after Delete my
     // uploaded data or on a fresh database), so a browser that sent the same list before sends it again.
     picksAt: row.picks_at ?? null,
+    mark: await markOf(row, owner),
     ...(hiscore ? { hiscore } : {}),
   });
   // The profile is already JSON (up to 600 KB): it goes into the reply as it is, not parsed and
