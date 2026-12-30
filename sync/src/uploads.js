@@ -1,10 +1,13 @@
 // PUT /v1/profile: checks an uploaded profile, stores it, settles who may show the name, and has the
 // hiscores count what it finished (hiscores.js).
+//
+// Each question to the database takes a while when the player is far from it, so everything is read in one go and
+// written in one go. The writes are one transaction: an upload that is refused or fails halfway changes nothing.
 
 import { cleanProfile } from "../../web/clean-profile.js";
 import { allTime, finishedEver } from "./alltime.js";
 import { MAY_HOLD_BANK, withoutOldBank } from "./bank.js";
-import { BLOCKED_HELP, newlyFinished, saveHiscore } from "./hiscores.js";
+import { BLOCKED_HELP, GOES_IN, LISTED, NOTED, OWN_TOTALS, hiscoreReply, hiscoreWrites, newlyFinished } from "./hiscores.js";
 import { HttpError, json, readBody } from "./http.js";
 import { bearer, deriveIds, normName, sha256Hex } from "./keys.js";
 import { countNewProfile } from "./limits.js";
@@ -50,14 +53,22 @@ export async function upload(request, env) {
   const nameKey = normName(name);
   const now = Date.now();
   const joined = body.hiscore === true && !league;
+  // A league account has its main account's name, which keeps the public name: leagues stay link-only.
+  let isPublic = body.public === true && !league;
 
   // An upload without bank counts (the option is off, or was never on) also takes out what earlier
   // counts left in the goals and picks. They are only read when there may be something to take out.
   const clean = !profile.supplies;
-  // Joined the hiscores: the last upload's levels and XP too, to compare with.
-  const existing = await env.DB.prepare(
-    `SELECT updated_at, picks_at, ${joined ? "json_extract(profile, '$.skills')" : "NULL"} AS skills, ${clean ? `CASE WHEN ${MAY_HOLD_BANK} THEN goals END AS goals, CASE WHEN ${MAY_HOLD_BANK} THEN picks END AS picks` : "NULL AS goals, NULL AS picks"} FROM profiles WHERE id = ?`,
-  ).bind(id).first();
+  // Joined the hiscores: the last upload's levels and XP too, to compare with, and what newlyFinished needs.
+  const found = await readAll(env, {
+    existing: env.DB.prepare(
+      `SELECT updated_at, picks_at, ${joined ? "json_extract(profile, '$.skills')" : "NULL"} AS skills, ${clean ? `CASE WHEN ${MAY_HOLD_BANK} THEN goals END AS goals, CASE WHEN ${MAY_HOLD_BANK} THEN picks END AS picks` : "NULL AS goals, NULL AS picks"} FROM profiles WHERE id = ?`,
+    ).bind(id),
+    record: env.DB.prepare("SELECT joined FROM hiscores WHERE id = ?").bind(id),
+    ...(isPublic || joined ? nameReads(env, { id, nameKey, accountTag }) : {}),
+    ...(joined ? { saved: env.DB.prepare(LISTED).bind(id), noted: env.DB.prepare(NOTED).bind(id) } : {}),
+  });
+  const existing = found.existing[0];
   // Too soon: refused, not quietly dropped, so the plugin sends it again when Retry-After says.
   // (A dropped one used to leave an older profile here while the plugin said "Uploaded", and a
   // "Show my profile publicly" switched on right after another upload never took effect.)
@@ -67,7 +78,7 @@ export async function upload(request, env) {
 
   // Nothing uploaded with this key: a new player, or one whose profile the clean-up deleted. Only the
   // new ones are counted. `reason` lets the plugin say what is going on instead of "busy".
-  const known = existing || await env.DB.prepare("SELECT 1 FROM hiscores WHERE id = ?").bind(id).first();
+  const known = existing || found.record.length > 0;
   if (!known) {
     const wait = await countNewProfile(env, request, sha256Hex, now);
     if (wait) {
@@ -77,47 +88,58 @@ export async function upload(request, env) {
 
   // Public names: one account per name. Another account can take a name only once the
   // current holder hasn't uploaded for NAME_HOLD_MS (e.g. after a name change).
-  // A league account has its main account's name, which keeps the public name: leagues stay link-only.
-  let isPublic = body.public === true && !league;
-  let publicNote = null;
   // The hiscores show the name too, so they follow the same rule, and one covers the other.
-  let refused = null;
-  if (isPublic || joined) {
-    refused = await claimName(env, { id, nameKey, accountTag, now });
-    if (isPublic && refused) {
-      isPublic = false;
-      publicNote = refused === "blocked"
-        ? `This name was reported, so your profile can't show it publicly and stays private. ${BLOCKED_HELP}`
-        : "Another account is already showing this name publicly, so your profile stays private for now.";
-    }
+  let publicNote = null;
+  const refused = isPublic || joined ? nameRefused(found, { accountTag, now }) : null;
+  if (isPublic && refused) {
+    isPublic = false;
+    publicNote = refused === "blocked"
+      ? `This name was reported, so your profile can't show it publicly and stays private. ${BLOCKED_HELP}`
+      : "Another account is already showing this name publicly, so your profile stays private for now.";
   }
   // Before the write below replaces the last profile: which tasks this upload finishes.
   // One whose XP can't be right finishes nothing, and leaves the All-time total as it was.
   const flag = joined ? implausible(profile.skills, lastSkills(existing)) : null;
   const progress = joined && !flag ? progressOf(profile) : null;
-  const { finished, paid } = progress ? await newlyFinished(env, id, profile, progress, !!known) : { finished: [] };
+  const { finished, paid } = progress
+    ? await newlyFinished(env, id, profile, progress, { saved: found.saved[0], noted: found.noted, wasJoined: found.record[0]?.joined === 1 }) : { finished: [] };
 
   // The gap is checked again inside the write (the WHERE below), so two uploads that both passed
-  // the read above can't both go through: the second changes no row and is refused like the first.
-  const cleaning = withoutOldBank(env, id, existing, now);
-  const [written, ...cleaned] = await env.DB.batch([env.DB.prepare(
+  // the read above can't both go through: the second changes no row and is refused like the first. The
+  // writes before it ask the same of the same row (GOES_IN), so then they change nothing either.
+  const cutoff = now - MIN_UPLOAD_GAP_MS;
+  const listed = joined && !refused;
+  const cleaning = withoutOldBank(env, id, existing, now, existing?.updated_at); // only while the last upload is still the one read
+  const before = [
+    ...cleaning.writes,
+    ...(refused ? [] : (found.holders ?? []).flatMap((h) => giveUpName(env, id, cutoff, h.id))),
+    // Back after the clean-up: the profile has the name again.
+    ...(known && !existing ? [env.DB.prepare(`DELETE FROM hiscore_names WHERE id = ?1 AND ${GOES_IN}`).bind(id, cutoff)] : []),
+    ...(flag ? [env.DB.prepare(`INSERT INTO upload_flags (id, reason) SELECT ?1, ?3 WHERE ${GOES_IN} ON CONFLICT(id) DO UPDATE SET reason = excluded.reason, n = n + 1`).bind(id, cutoff, flag)] : []),
+    ...hiscoreWrites(env, { id, cutoff, nameKey, joined, listed, finished, ever: progress ? allTime(finishedEver(profile, progress), [...paid, ...finished]) : null }),
+  ];
+  const results = await env.DB.batch([...before, env.DB.prepare(
     `INSERT INTO profiles (id, edit_hash, account_tag, name, name_key, public, profile, goals, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)
      ON CONFLICT(id) DO UPDATE SET edit_hash = excluded.edit_hash, account_tag = COALESCE(excluded.account_tag, profiles.account_tag),
        name = excluded.name, name_key = excluded.name_key, public = excluded.public, profile = excluded.profile,
        updated_at = excluded.updated_at
      WHERE profiles.updated_at <= ?`,
-  ).bind(id, editHash, accountTag, name, nameKey, isPublic ? 1 : 0, profileJson, now, now, now - MIN_UPLOAD_GAP_MS), ...cleaning.writes,
-  // Back after the clean-up: the profile has the name again.
-  ...(known && !existing ? [env.DB.prepare("DELETE FROM hiscore_names WHERE id = ?").bind(id)] : []),
-  ...(flag ? [env.DB.prepare("INSERT INTO upload_flags (id, reason) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET reason = excluded.reason, n = n + 1").bind(id, flag)] : [])]);
-  if ((written.meta?.changes ?? 0) === 0) return tooSoon(Math.ceil(MIN_UPLOAD_GAP_MS / 1000));
+  ).bind(id, editHash, accountTag, name, nameKey, isPublic ? 1 : 0, profileJson, now, now, cutoff),
+  ...(joined ? [env.DB.prepare(OWN_TOTALS).bind(id)] : [])]);
+  if ((results[before.length].meta?.changes ?? 0) === 0) return tooSoon(Math.ceil(MIN_UPLOAD_GAP_MS / 1000));
 
-  const hiscore = await saveHiscore(env, { id, nameKey, joined, listed: joined && !refused, blocked: refused === "blocked", flag, finished, ever: progress ? allTime(finishedEver(profile, progress), [...paid, ...finished]) : null });
+  const hiscore = joined ? hiscoreReply(results.at(-1).results[0], { listed, blocked: refused === "blocked", flag }) : null;
   // picksAt: when the website last saved its suggestions, so the plugin asks for them only if that
   // changed (one request fewer per upload).
-  const newPicks = cleaning.picks && cleaned[0].meta?.changes > 0;
+  const newPicks = cleaning.picks && results[0].meta?.changes > 0;
   return json({ ok: true, id, public: isPublic, note: publicNote, hiscore, picksAt: newPicks ? now : existing?.picks_at ?? 0 }, 200);
+}
+
+/** Several reads in one go: { name: statement } gives { name: rows }. */
+async function readAll(env, reads) {
+  const results = await env.DB.batch(Object.values(reads));
+  return Object.fromEntries(Object.keys(reads).map((name, i) => [name, results[i].results]));
 }
 
 /** The skills the stored profile has, or null (nothing stored, or an odd shape from an older version). */
@@ -125,33 +147,37 @@ function lastSkills(existing) {
   try { return JSON.parse(existing?.skills ?? "null"); } catch { return null; }
 }
 
-/**
- * Whether this profile may show its name (public profile or hiscores). If another account shows
- * it, no. Older profiles of the same account, and names held by one that hasn't uploaded for
- * NAME_HOLD_MS, give it up. A holder on the hiscores may have no profile any more (the clean-up); one
- * with neither a profile nor a kept name has nothing to hold the name with.
- * Returns null when it may, "taken", or "blocked": this profile (or another of the same account) was
- * reported for this name and taken off by hand, which nothing but --unblock undoes.
- */
-async function claimName(env, { id, nameKey, accountTag, now }) {
-  if (await env.DB.prepare("SELECT 1 FROM name_blocks WHERE name_key = ?1 AND (id = ?2 OR account_tag = ?3)").bind(nameKey, id, accountTag).first()) return "blocked";
-  const holders = (await env.DB.prepare(
+/** What nameRefused needs: whether this name was taken off this player, and who else shows it. */
+const nameReads = (env, { id, nameKey, accountTag }) => ({
+  blocked: env.DB.prepare("SELECT 1 FROM name_blocks WHERE name_key = ?1 AND (id = ?2 OR account_tag = ?3)").bind(nameKey, id, accountTag),
+  holders: env.DB.prepare(
     `SELECT id, account_tag, updated_at FROM profiles WHERE name_key = ?1 AND public = 1 AND id != ?2
      UNION SELECT h.id, COALESCE(p.account_tag, n.account_tag), COALESCE(p.updated_at, n.updated_at, 0)
        FROM hiscores h LEFT JOIN profiles p ON p.id = h.id LEFT JOIN hiscore_names n ON n.id = h.id
        WHERE h.name_key = ?1 AND h.listed = 1 AND h.id != ?2`,
-  ).bind(nameKey, id).all()).results ?? [];
+  ).bind(nameKey, id),
+});
+
+/**
+ * Whether this profile may show its name (public profile or hiscores). If another account shows
+ * it, no. Older profiles of the same account, and names held by one that hasn't uploaded for
+ * NAME_HOLD_MS, give it up (giveUpName). A holder on the hiscores may have no profile any more (the clean-up);
+ * one with neither a profile nor a kept name has nothing to hold the name with.
+ * Returns null when it may, "taken", or "blocked": this profile (or another of the same account) was
+ * reported for this name and taken off by hand, which nothing but --unblock undoes.
+ */
+function nameRefused({ blocked, holders }, { accountTag, now }) {
+  if (blocked.length) return "blocked";
   const keeps = (h) => !(accountTag && h.account_tag === accountTag) && now - h.updated_at <= NAME_HOLD_MS;
-  if (holders.some(keeps)) return "taken";
-  if (holders.length) {
-    await env.DB.batch(holders.flatMap((h) => [
-      env.DB.prepare("UPDATE profiles SET public = 0 WHERE id = ?").bind(h.id),
-      env.DB.prepare("UPDATE hiscores SET listed = 0 WHERE id = ?").bind(h.id),
-      env.DB.prepare("DELETE FROM hiscore_names WHERE id = ?").bind(h.id),
-    ]));
-  }
-  return null;
+  return holders.some(keeps) ? "taken" : null;
 }
+
+/** The writes that take the name off `holder`, if the upload from `id` goes in. */
+const giveUpName = (env, id, cutoff, holder) => [
+  `UPDATE profiles SET public = 0 WHERE id = ?3 AND ${GOES_IN}`,
+  `UPDATE hiscores SET listed = 0 WHERE id = ?3 AND ${GOES_IN}`,
+  `DELETE FROM hiscore_names WHERE id = ?3 AND ${GOES_IN}`,
+].map((sql) => env.DB.prepare(sql).bind(id, cutoff, holder));
 
 function tooSoon(wait) {
   return json({ error: "Uploaded less than 30 seconds ago. Send it again shortly.", retryAfter: wait }, 429, { "Retry-After": String(wait) });

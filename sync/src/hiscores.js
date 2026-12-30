@@ -7,6 +7,10 @@ import { finishedTasks, isDone, listedTasks } from "./tasks.js";
 
 export const BLOCKED_HELP = "If it's your name, write to reports@taskmasterhq.app.";
 
+/** What newlyFinished needs, read by the upload with everything else. */
+export const LISTED = "SELECT picks, goals FROM profiles WHERE id = ?";
+export const NOTED = "SELECT task, pts FROM hiscore_tasks WHERE id = ?";
+
 /**
  * Tasks TaskMaster listed for this player that the new profile shows finished, not yet noted:
  * [[task, points]]. One counts only if the last upload showed it unfinished while the player had
@@ -14,63 +18,54 @@ export const BLOCKED_HELP = "If it's your name, write to reports@taskmasterhq.ap
  * done) never counts. Of the last profile, only what those tasks need is read (progress.js), and only
  * when there are any. `progress`: what the new profile shows.
  * `finished`: those tasks; `paid`: the ones noted before, with their points. Both [[task, points]].
- * `known`: there is a profile or a hiscores record. With only the record (the clean-up deleted the
- * profile) nothing is newly finished, but what was paid before still counts.
+ * `saved`, `noted`: what LISTED and NOTED read. `wasJoined`: at the last upload. With only a hiscores record (the
+ * clean-up deleted the profile) nothing is newly finished, but what was paid before still counts.
  */
-export async function newlyFinished(env, id, profile, progress, known) {
-  if (!known) return { finished: [], paid: [] };
-  const [saved, noted, row] = await env.DB.batch([
-    env.DB.prepare("SELECT picks, goals FROM profiles WHERE id = ?").bind(id),
-    env.DB.prepare("SELECT task, pts FROM hiscore_tasks WHERE id = ?").bind(id),
-    env.DB.prepare("SELECT joined FROM hiscores WHERE id = ?").bind(id),
-  ]);
-  const paid = noted.results.map((r) => [r.task, r.pts]);
-  if (!saved.results[0]?.picks) return { finished: [], paid };
-  const listed = listedTasks(JSON.parse(saved.results[0].picks), JSON.parse(saved.results[0].goals || "[]"));
+export async function newlyFinished(env, id, profile, progress, { saved, noted, wasJoined }) {
+  const paid = noted.map((r) => [r.task, r.pts]);
+  if (!saved?.picks) return { finished: [], paid };
+  const listed = listedTasks(JSON.parse(saved.picks), JSON.parse(saved.goals || "[]"));
   const done = finishedTasks(listed, profile, progress);
-  for (const r of noted.results) done.delete(r.task);
+  for (const r of noted) done.delete(r.task);
   if (!done.size) return { finished: [], paid };
-  if (row.results[0]?.joined !== 1) return { finished: [...done.keys()].map((task) => [task, 0]), paid };
+  if (!wasJoined) return { finished: [...done.keys()].map((task) => [task, 0]), paid };
   const before = await storedProgress(env, id, done.keys());
   return { finished: [...done].map(([task, pts]) => [task, isDone(task, before) ? 0 : pts]), paid };
 }
 
 /**
- * Note the finished tasks and the totals, and the All-time ones (`ever`, null to leave them); the reply's
- * `hiscore` part (null when not joined). `flag`: why this upload counts for nothing (plausible.js), or null.
+ * In SQL, for an upload's writes that come before the profile's own: only if it isn't too soon after the last
+ * one. ?1 is the profile's id, ?2 the time the last one has to be at or before.
  */
-export async function saveHiscore(env, { id, nameKey, joined, listed, blocked, flag, finished, ever }) {
-  if (!joined) {
-    // Points already earned are kept for if they join again; Delete my uploaded data removes them.
-    await env.DB.prepare("UPDATE hiscores SET joined = 0, listed = 0 WHERE id = ? AND joined = 1").bind(id).run();
-    return null;
-  }
-  const stmts = [];
-  if (finished.length) {
-    stmts.push(env.DB.prepare(
+export const GOES_IN = "NOT EXISTS (SELECT 1 FROM profiles WHERE id = ?1 AND updated_at > ?2)";
+
+/** The writes that note the finished tasks and the totals, and the All-time ones (`ever`, null to leave them). */
+export function hiscoreWrites(env, { id, cutoff, nameKey, joined, listed, finished, ever }) {
+  const write = (sql, ...values) => env.DB.prepare(sql).bind(id, cutoff, ...values);
+  // Points already earned are kept for if they join again; Delete my uploaded data removes them.
+  if (!joined) return [write(`UPDATE hiscores SET joined = 0, listed = 0 WHERE id = ?1 AND joined = 1 AND ${GOES_IN}`)];
+  return [
+    ...(finished.length ? [write(
       `INSERT OR IGNORE INTO hiscore_tasks (id, task, pts)
-       SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?)`,
-    ).bind(id, JSON.stringify(finished)));
-  }
-  stmts.push(env.DB.prepare(
-    `INSERT INTO hiscores (id, name_key, joined, listed) VALUES (?, ?, 1, ?)
-     ON CONFLICT(id) DO UPDATE SET name_key = excluded.name_key, joined = 1, listed = excluded.listed`,
-  ).bind(id, nameKey, listed ? 1 : 0));
-  if (finished.length) {
-    stmts.push(env.DB.prepare(
-      `UPDATE hiscores SET (pts, tasks) = (SELECT COALESCE(SUM(pts), 0), COUNT(*) FROM hiscore_tasks WHERE id = ?1 AND pts > 0) WHERE id = ?1`,
-    ).bind(id));
-  }
-  // The All-time tab: only written when it changed.
-  if (ever) stmts.push(env.DB.prepare(
-    `INSERT INTO hiscore_alltime (id, pts, tasks) VALUES (?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET pts = excluded.pts, tasks = excluded.tasks
-       WHERE hiscore_alltime.pts != excluded.pts OR hiscore_alltime.tasks != excluded.tasks`,
-  ).bind(id, ever.pts, ever.tasks));
-  await env.DB.batch(stmts);
-  const me = await env.DB.prepare(
-    `SELECT pts, tasks, (SELECT COUNT(*) + 1 FROM hiscores o WHERE o.listed = 1 AND o.pts > h.pts) AS rank FROM hiscores h WHERE id = ?`,
-  ).bind(id).first();
+       SELECT ?1, json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?3) WHERE ${GOES_IN}`, JSON.stringify(finished))] : []),
+    write(
+      `INSERT INTO hiscores (id, name_key, joined, listed) SELECT ?1, ?3, 1, ?4 WHERE ${GOES_IN}
+       ON CONFLICT(id) DO UPDATE SET name_key = excluded.name_key, joined = 1, listed = excluded.listed`, nameKey, listed ? 1 : 0),
+    ...(finished.length ? [write(
+      `UPDATE hiscores SET (pts, tasks) = (SELECT COALESCE(SUM(pts), 0), COUNT(*) FROM hiscore_tasks WHERE id = ?1 AND pts > 0) WHERE id = ?1 AND ${GOES_IN}`)] : []),
+    // The All-time tab: only written when it changed.
+    ...(ever ? [write(
+      `INSERT INTO hiscore_alltime (id, pts, tasks) SELECT ?1, ?3, ?4 WHERE ${GOES_IN}
+       ON CONFLICT(id) DO UPDATE SET pts = excluded.pts, tasks = excluded.tasks
+         WHERE hiscore_alltime.pts != excluded.pts OR hiscore_alltime.tasks != excluded.tasks`, ever.pts, ever.tasks)] : []),
+  ];
+}
+
+/** The player's points now, and their rank: read after hiscoreWrites. */
+export const OWN_TOTALS = "SELECT pts, tasks, (SELECT COUNT(*) + 1 FROM hiscores o WHERE o.listed = 1 AND o.pts > h.pts) AS rank FROM hiscores h WHERE id = ?";
+
+/** The upload reply's `hiscore` part. `me`: what OWN_TOTALS read; `flag`: why this upload counts for nothing (plausible.js), or null. */
+export function hiscoreReply(me, { listed, blocked, flag }) {
   return {
     listed, pts: me.pts, tasks: me.tasks, rank: listed && me.tasks > 0 ? me.rank : null,
     note: listed ? (flag && FLAG_NOTES[flag]) : blocked ? `This name was reported, so you aren't on the hiscores. Your points still count. ${BLOCKED_HELP}`
