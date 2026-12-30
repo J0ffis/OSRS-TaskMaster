@@ -508,6 +508,20 @@ function questReqList(snap, a, name) {
 /** "62 Sailing (you: 50)", "Combat level 85 (you: 80)", "175 quest points (you: 150)", "Dream Mentor (started)". */
 const needText = (r) => (r.kind === "quest" ? `${r.label}${r.have === "IN_PROGRESS" ? " (started)" : ""}` : `${r.label} (you: ${r.have ?? "?"})`);
 
+/**
+ * Item names for a list, at most `max` different ones: a name the collection log has many of (My Notes'
+ * 26 "Ancient page" slots) comes once, with how many. `more` is how many items the text leaves out.
+ */
+function namesOnce(names, max) {
+  const counts = new Map();
+  for (const n of names) counts.set(n, (counts.get(n) ?? 0) + 1);
+  const shown = [...counts].slice(0, max);
+  return {
+    text: shown.map(([n, k]) => (k > 1 ? `${n} ×${k}` : n)).join(", "),
+    more: names.length - shown.reduce((sum, [, k]) => sum + k, 0),
+  };
+}
+
 /** "A, B and C", or "A, B, C, D and 3 more" past `max`. */
 function andList(items, max = Infinity) {
   const shown = items.length > max ? [...items.slice(0, max), `${items.length - max} more`] : items;
@@ -996,13 +1010,14 @@ function clogCandidates(snap) {
     const longMissing = missing.filter((i) => effortOf(i) === "Long").length;
     const pageEffort = usual === "Long" && longMissing > CHALLENGE_MIN_MISSING ? CHALLENGE : usual;
     const rares = missing.filter((i) => rarity(i.name));
+    const missingNames = namesOnce(missing.map((i) => i.name), 4);
     const hoursOf = (i) => itemHours(i, name, p.tab, effortOf(i), snap);
     for (const i of missing) if (!pool.has(i.id)) pool.set(i.id, hoursOf(i));
     out.push({
       id: `clogpage:${name}`,
       category: "clog",
       title: `Complete ${theLog(name)}`,
-      detail: `${shownGot}/${p.items.length} slots. Missing: ${missing.slice(0, 4).map((i) => i.name).join(", ")}${missing.length > 4 ? ` and ${missing.length - 4} more` : ""}${petMissing > 0 ? " (plus the pet)" : ""}.`,
+      detail: `${shownGot}/${p.items.length} slots. Missing: ${missingNames.text}${missingNames.more ? ` and ${missingNames.more} more` : ""}${petMissing > 0 ? " (plus the pet)" : ""}.`,
       why: [
         missing.length === 1 ? "One slot from a green log" : `${missing.length} slots from a green log`,
         rares.length ? `Includes ${rares.length > 1 ? "rare drops" : "a rare drop"}: ${rares.slice(0, 2).map((i) => i.name).join(", ")}` : null,
@@ -1025,11 +1040,12 @@ function clogCandidates(snap) {
     for (const fam of itemFamilies(fresh.filter((i) => !rarity(i.name) && !isKcReward(i.name)))) {
       fam.items.forEach((i) => seen.add(i.id));
       const effort = effortOf(fam.items[0]);
+      const famNames = namesOnce(fam.items.map((i) => i.name), 4);
       out.push({
         id: `clogfam:${name}:${fam.key}`,
         category: "clog",
         title: fam.title,
-        detail: `${fam.items.length} still missing from ${name}: ${fam.items.slice(0, 4).map((i) => i.name).join(", ")}${fam.items.length > 4 ? "…" : ""}`,
+        detail: `${fam.items.length} still missing from ${name}: ${famNames.text}${famNames.more ? "…" : ""}`,
         why: [ease >= 6 ? `${name} is one of the quicker logs to fill` : "Any one of these counts", progressLine],
         progress: ratio, counter: `${shownGot}/${p.items.length}`,
         effort,
@@ -1786,7 +1802,8 @@ function goalCandidates(snap, goals, others = []) {
       const it = items.get(String(g.item).toLowerCase());
       detail = it ? `Drops on the ${it.page} collection log page.` : "Not a collection log item, so tick it off yourself when you get it.";
     } else if (g.type === "family") {
-      detail = `Any one of: ${g.items.slice(0, 4).join(", ")}${g.items.length > 4 ? "…" : ""}`;
+      const { text, more } = namesOnce(g.items, 4);
+      detail = `Any one of: ${text}${more ? "…" : ""}`;
     } else if (g.type === "catask") {
       detail = byId.get(`ca:${g.task}`)?.detail ?? `${g.tier} combat achievement.`;
     } else if (g.type === "quest") {
