@@ -1,9 +1,9 @@
 # The one check a pull request has to pass. It always runs, so GitHub can require it ("All checks" in
-# the rule protecting main); the plugin's and the upload service's own checks only run when something
-# they test changed, and a check that doesn't run can't be required.
+# the rule protecting main); the plugin's, the upload service's and the browser's own checks only run when
+# something they test changed, and a check that doesn't run can't be required.
 #
 # - The website's checks take seconds, and some compare it with the plugin and the service: always run.
-# - plugin.yml and upload-service.yml run when a file in their own "paths" changed
+# - plugin.yml, upload-service.yml and browser.yml run when a file in their own "paths" changed
 #   (scripts/changed-checks.mjs reads those lists, so they are only written there).
 # - "All checks" fails if any of them failed or was cancelled. One that wasn't needed counts as fine.
 # Actions are pinned to a commit; the comment says which release that is.
@@ -27,6 +27,7 @@ jobs:
     outputs:
       plugin: ${{ steps.changed.outputs.plugin }}
       upload-service: ${{ steps.changed.outputs.upload-service }}
+      browser: ${{ steps.changed.outputs.browser }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,9 +64,15 @@ jobs:
     if: needs.changes.outputs.upload-service == 'true'
     uses: ./.github/workflows/upload-service.yml
 
+  browser:
+    name: Browser
+    needs: changes
+    if: needs.changes.outputs.browser == 'true'
+    uses: ./.github/workflows/browser.yml
+
   all:
     name: All checks
-    needs: [changes, website, plugin, upload-service]
+    needs: [changes, website, plugin, upload-service, browser]
     if: always()
     runs-on: ubuntu-latest
     steps:

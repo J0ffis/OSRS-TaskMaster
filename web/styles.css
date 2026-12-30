@@ -614,7 +614,7 @@ button.tierbox:hover { outline: 2px solid var(--gold); outline-offset: 1px; }
 .clogitems li.have .q { color: var(--good); }
 /* Missing items: a recessed, darker row with a dashed edge so they read as empty slots. */
 .clogitems li.need { background: #120e09; border: 1px dashed #4a3d2d; color: #a3967f; }
-.clogitems li.need .q { color: #7d715f; font-style: italic; }
+.clogitems li.need .q { color: #8f836e; font-style: italic; }
 .clogitems li .q { font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* Combat achievement task lists (Combat tab): the requirement under each task name. */
 .catasks li > span:first-child { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
