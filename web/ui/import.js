@@ -3,7 +3,6 @@
 import { UPLOAD_LIVE } from "../config.js";
 import { cleanServerText } from "../server-text.js";
 import { cleanProfile } from "../clean-profile.js";
-import { store } from "../storage.js";
 import { keyOf, links, load, local } from "./data.js";
 import { $, esc } from "./dom.js";
 import { state } from "./state.js";
@@ -117,7 +116,6 @@ export function setupImport() {
     if (synced) links.remove(state.source.id);
     else local.forget(state.name);
     state.source = null;
-    store.remove("tm.last");
     $("#importdlg").close();
     $("#name").value = "";
     goHome();

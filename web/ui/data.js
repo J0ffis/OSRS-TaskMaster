@@ -218,7 +218,6 @@ export async function load(name, opts = {}) {
   // (A refresh opens it by id, and says whether the address was a name: opts.byName.)
   state.addressByName = opts.byName ?? !opts.id;
   history.replaceState(null, "", addressFor({ source, name, sampleType: state.sampleType, byName: state.addressByName }));
-  if (name !== SAMPLE) store.set("tm.last", name);
   if (source.kind === "local" || source.kind === "sync") lastSource.set(name, source.kind);
   refreshKnown();
   $("#name").value = name === SAMPLE ? "" : name;
