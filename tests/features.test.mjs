@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { candidates, caSearch, caSearchOptions, compactProfile, sinceLast, accountKind, showcaseOptions, showcaseChoices, showcasePicks, showcaseSuggestion, showcaseToShare, SHOWCASE_NAME_MAX, SHOWCASE_KINDS, hiscoreBadges, hiscoreRankUrl, HISCORE_BADGES } from "../web/recommender.js";
+import { candidates, caPointsAfter, caPointsTotal, caSearch, caSearchOptions, compactProfile, sinceLast, accountKind, showcaseOptions, showcaseChoices, showcasePicks, showcaseSuggestion, showcaseToShare, SHOWCASE_NAME_MAX, SHOWCASE_KINDS, hiscoreBadges, hiscoreRankUrl, HISCORE_BADGES } from "../web/recommender.js";
 import { loadDropRates, sampleAccount, SAMPLE_IDS, fullAccount } from "./test-account.mjs";
 import { WILDERNESS_PAGES } from "../web/knowledge-base.js";
 
@@ -1173,4 +1173,29 @@ test("Combat tab search: bosses and kinds of task", () => {
   assert.deepEqual(caSearch(old, "restriction"), { tasks: [], noKinds: true });
   assert.deepEqual(ids(caSearch(old, "zul").tasks), [2]);
   assert.deepEqual(caSearchOptions(old), ["Speedy Rat", "Zulrah", "Tasks not tied to a boss"]);
+});
+
+test("Combat tab points: out of all there are, and after the goals", () => {
+  const task = (id, monster, tier, done = false) => ({ id, name: `T${id}`, monster, tier, done });
+  const snap = { ...sampleAccount("main"), combatAchievements: {
+    points: 5, thresholds: { Easy: 3, Medium: 8, Hard: 12, Elite: 21 },
+    tasks: [task(1, "Zulrah", "Elite", true), task(2, "Zulrah", "Easy", true), task(3, "Zulrah", "Hard"), task(4, "Zulrah", "Hard"), task(5, "Vorkath", "Medium"), task(6, "Zulrah", "Grandmaster"), task(7, "Other", "Easy")],
+  } };
+  assert.equal(caPointsTotal(snap), 4 + 1 + 3 + 3 + 2 + 6 + 1);
+  assert.equal(caPointsTotal({ combatAchievements: { points: 9, tasks: [task(1, "Zulrah", "Easy")] } }), null, "a short list");
+  assert.equal(caPointsTotal({}), null);
+
+  const one = { type: "catask", task: 3 }, tier = { type: "cabundle", monster: "Zulrah", tier: "Hard" }, boss = { type: "caboss", monster: "Zulrah", tier: "Elite" };
+  const after = (...goals) => caPointsAfter(snap, goals);
+  assert.deepEqual(after(one), { points: 8, tier: "Medium", next: { tier: "Hard", gap: 4 } });
+  assert.equal(after(one, tier, boss).points, 11, "each task once, and not the finished ones");
+  assert.equal(after(one, { type: "catask", task: 5 }).points, 10);
+  assert.equal(after({ type: "caboss", monster: "Other", tier: "Easy" }).points, 6, "tasks not tied to a boss");
+  for (const none of [[], [{ type: "catask", task: 1 }], [{ type: "skill", skill: "slayer", level: 99 }], [{ type: "ca", tier: "Easy" }]]) assert.equal(after(...none), null);
+
+  // A reward tier is its points, with the tasks picked for it inside them and not on top.
+  assert.deepEqual(after({ type: "ca", tier: "Hard" }), { points: 12, tier: "Hard", next: { tier: "Elite", gap: 9 } });
+  assert.equal(after({ type: "ca", tier: "Hard" }, boss).points, 12);
+  assert.equal(after({ type: "ca", tier: "Medium" }, boss).points, 11, "tasks past the tier still count");
+  assert.equal(caPointsAfter({ combatAchievements: { points: 5, tasks: snap.combatAchievements.tasks } }, [{ type: "ca", tier: "Hard" }, one]).points, 8, "no thresholds in the profile");
 });

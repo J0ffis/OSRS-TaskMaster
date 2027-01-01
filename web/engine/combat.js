@@ -170,6 +170,37 @@ export function killBar({ need, have }) {
   };
 }
 
+/** Every Combat Achievement point in the game, from the profile's own tasks. Null when they can't add up (none listed, or fewer than the player has). */
+export function caPointsTotal(snap) {
+  const total = caPoints(snap.combatAchievements?.tasks ?? []);
+  return total > 0 && total >= (snap.combatAchievements?.points ?? 0) ? total : null;
+}
+
+/**
+ * The Combat Achievement points the player would have with these goals done: { points, tier, next: { tier, gap } | null },
+ * or null when they add none. A task two goals cover counts once, and finished ones don't count again. A goal for a
+ * reward tier means having its points, however they're earned: it lifts the result to them, rather than adding to
+ * the tasks chosen for it.
+ */
+export function caPointsAfter(snap, goals) {
+  const ca = snap.combatAchievements ?? {};
+  const now = ca.points ?? 0;
+  const tasks = new Set(goals.flatMap((g) => goalTasks(g, snap)));
+  const wanted = goals.filter((g) => g.type === "ca").map((g) => ca.thresholds?.[g.tier] ?? 0);
+  const points = Math.max(now + caPoints([...tasks]), ...wanted);
+  if (points <= now) return null;
+  const { caRank, caNext } = analyse({ ...snap, combatAchievements: { ...ca, points } });
+  return { points, tier: caRank, next: caNext && { tier: caNext.tier, gap: caNext.gap } };
+}
+
+/** The unfinished combat achievements a goal names: one task, a tier of them at a boss, or a boss's up to a tier. */
+export function goalTasks(g, snap) {
+  if (g.type === "caboss") return caBossTasks(snap, g.monster, g.tier);
+  if (g.type !== "catask" && g.type !== "cabundle") return [];
+  return (snap.combatAchievements?.tasks ?? []).filter((t) => !t.done
+    && (g.type === "catask" ? t.id === g.task : t.monster === g.monster && t.tier === g.tier));
+}
+
 // Pick a reward tier to reach, then the bosses whose tasks get you there. Tasks count up to a tier
 // (by default the one you're aiming for), so "Elite" plans with Easy to Elite tasks only.
 
