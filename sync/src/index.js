@@ -60,7 +60,8 @@
 
 import { remove, rotate, switchedOff } from "./account.js";
 import { adminStats } from "./admin.js";
-import { cleanUp, lastCleanUp } from "./cleanup.js";
+import { CLEANUP_LATE_MS, cleanUp, lastCleanUp } from "./cleanup.js";
+import { saveDailyTotals } from "./daily.js";
 import { addGoal, saveGoals } from "./goals.js";
 import { readHiscores, readOwnRanks } from "./hiscores.js";
 import { HttpError, json } from "./http.js";
@@ -70,11 +71,11 @@ import { readPicks, savePicks } from "./picks.js";
 import { readById, readPublic } from "./profiles.js";
 import { upload } from "./uploads.js";
 
-const CLEANUP_LATE_MS = 3 * 3600 * 1000;     // it runs every hour: /v1/health complains after this long without
-
 export default {
   async scheduled(event, env) {
-    await cleanUp(env, Date.now());
+    const now = Date.now();
+    await cleanUp(env, now);
+    await saveDailyTotals(env, now); // after it, so a fault here never holds up the clean-up
   },
   async fetch(request, env) {
     const cors = corsHeaders(request, env);

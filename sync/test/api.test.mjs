@@ -852,7 +852,7 @@ test("admin stats: needs the admin token, and returns counts only", async () => 
   assert.equal(r.data.perDay.at(-1).newProfiles, before.perDay.at(-1).newProfiles + 1, "today's bucket");
   const text = JSON.stringify(r.data);
   assert.ok(!text.includes(name) && !text.includes((await ids(key)).id), "no player name or profile id in the numbers");
-  assert.deepEqual(Object.keys(r.data).sort(), ["active", "flagged", "generatedAt", "newProfiles", "perDay", "publicProfiles", "returning", "total", "withGoals", "withPicks"]);
+  assert.deepEqual(Object.keys(r.data).sort(), ["active", "flagged", "generatedAt", "hiscores", "history", "newProfiles", "perDay", "publicProfiles", "returning", "service", "total", "withGoals", "withPicks"]);
 });
 
 // Last on purpose: it uses up this PC's name lookups for a minute. (Running `npm test` again
