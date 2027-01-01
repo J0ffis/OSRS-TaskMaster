@@ -106,14 +106,16 @@ const combatTask = (id, done) => ({ id, name: "x", monster: "x", tier: "Easy", d
 
 test("hiscores: every kind of task is judged against the stored profile, and invented ones pay nothing", scratch, async () => {
   const boss = "Barrows", easy = COMBAT_TASKS.Easy[boss], page = Object.entries(LOG_PAGES).find(([, ids]) => ids.length < 6);
+  // Most of what was logged before, so the service can tell what is new.
+  const had = Object.fromEntries(Object.values(LOG_PAGES).flat().filter((id) => ![...LOG_PAGES.Zulrah, ...page[1]].includes(id)).slice(0, 60).map((id) => [id, 1]));
   const ids = [`lvl:magic:50`, `quest:Animal Magnetism`, "diary:Desert:easy", `ca:${easy[0]}`, `cabundle:${boss}|Easy`, `clog:${LOG_PAGES.Zulrah[0]}`, `clogpage:${page[0]}`, "clogrank:Bronze", "quest:Made up", "ca:999999"];
   const before = {
     skills: { magic: { level: 40, xp: 37_224 } }, quests: [{ name: "Animal Magnetism", state: "IN_PROGRESS" }, null, "odd"], diaries: { Desert: { easy: false } },
-    combatAchievements: { tasks: [...easy.map((id) => combatTask(id, false)), 5] }, collectionLog: { obtained: 99, items: {}, pages: { Odd: 5, None: null, Zulrah: { items: [{ id: LOG_PAGES.Zulrah[0], name: "x", quantity: 0 }, "odd"] } } },
+    combatAchievements: { tasks: [...easy.map((id) => combatTask(id, false)), 5] }, collectionLog: { obtained: 99, items: had, pages: { Odd: 5, None: null, Zulrah: { items: [{ id: LOG_PAGES.Zulrah[0], name: "x", quantity: 0 }, "odd"] } } },
   };
   const after = {
     skills: { magic: { level: 50, xp: 101_333 } }, quests: ["Animal Magnetism", "Made up"].map((name) => ({ name, state: "FINISHED" })), diaries: { Desert: { easy: true } },
-    combatAchievements: { tasks: [...easy, 999_999].map((id) => combatTask(id, true)) }, collectionLog: { obtained: 100, items: Object.fromEntries(page[1].map((id) => [id, 1])), pages: { Zulrah: { items: [{ id: LOG_PAGES.Zulrah[0], name: "x", quantity: 1 }] } } },
+    combatAchievements: { tasks: [...easy, 999_999].map((id) => combatTask(id, true)) }, collectionLog: { obtained: 100, items: { ...had, ...Object.fromEntries(page[1].map((id) => [id, 1])) }, pages: { Zulrah: { items: [{ id: LOG_PAGES.Zulrah[0], name: "x", quantity: 1 }] } } },
   };
   const list = ids.map((id) => ({ id, title: id, pts: 500 }));
   const one = await joinedPlayer(list, before);

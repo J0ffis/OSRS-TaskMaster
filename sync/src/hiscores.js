@@ -2,7 +2,7 @@
 
 import { json } from "./http.js";
 import { NAME_RE, normName, requireEditToken } from "./keys.js";
-import { storedProgress } from "./progress.js";
+import { logWasRead, storedProgress } from "./progress.js";
 import { finishedTasks, isDone, listedTasks } from "./tasks.js";
 
 export const BLOCKED_HELP = "If it's your name, write to reports@taskmasterhq.app.";
@@ -15,8 +15,8 @@ export const NOTED = "SELECT task, pts FROM hiscore_tasks WHERE id = ?";
  * Tasks TaskMaster listed for this player that the new profile shows finished, not yet noted:
  * [[task, points]]. One counts only if the last upload showed it unfinished while the player had
  * joined; otherwise it's noted with 0 points, so old progress (or a goal set for something already
- * done) never counts. Of the last profile, only what those tasks need is read (progress.js), and only
- * when there are any. `progress`: what the new profile shows.
+ * done) never counts. Nor does a collection log the last upload hadn't read (logWasRead). Of the last
+ * profile, only what those tasks need is read (progress.js), and only when there are any. `progress`: what the new profile shows.
  * `finished`: those tasks; `paid`: the ones noted before, with their points. Both [[task, points]].
  * `saved`, `noted`: what LISTED and NOTED read. `wasJoined`: at the last upload. With only a hiscores record (the
  * clean-up deleted the profile) nothing is newly finished, but what was paid before still counts.
@@ -30,7 +30,12 @@ export async function newlyFinished(env, id, profile, progress, { saved, noted, 
   if (!done.size) return { finished: [], paid };
   if (!wasJoined) return { finished: [...done.keys()].map((task) => [task, 0]), paid };
   const before = await storedProgress(env, id, done.keys());
-  return { finished: [...done].map(([task, pts]) => [task, isDone(task, before) ? 0 : pts]), paid };
+  const read = {};
+  const isNew = (task) => {
+    const kind = task.slice(0, task.indexOf(":"));
+    return !isDone(task, before) && (read[kind] ??= logWasRead(kind, before, progress));
+  };
+  return { finished: [...done].map(([task, pts]) => [task, isNew(task) ? pts : 0]), paid };
 }
 
 /**
