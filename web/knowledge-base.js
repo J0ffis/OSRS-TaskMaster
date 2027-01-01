@@ -65,6 +65,8 @@ export const DIARIES = {
 
 // Combat achievement points per task tier.
 export const CA_TIER_POINTS = { Easy: 1, Medium: 2, Hard: 3, Elite: 4, Master: 5, Grandmaster: 6 };
+/** The game's kinds of combat achievement, by the number profiles hold (each task's matches the OSRS Wiki's, checked 2027-01-01). */
+export const CA_TYPES = { 1: "Stamina", 2: "Perfection", 3: "Kill Count", 4: "Mechanical", 5: "Restriction", 6: "Speed" };
 export const CA_TIERS = ["Easy", "Medium", "Hard", "Elite", "Master", "Grandmaster"];
 
 

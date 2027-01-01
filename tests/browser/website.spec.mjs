@@ -98,6 +98,26 @@ test("tabs: a quest is found by typing", async ({ page }) => {
   await expect(page.locator('[data-tabfilter="quests"]')).toBeFocused();
 });
 
+test("tabs: combat achievements are found by boss or kind of task", async ({ page }) => {
+  await openSample(page);
+  await page.getByRole("tab", { name: "Combat" }).click();
+  const find = page.getByLabel("Find a boss, or a kind of task");
+  const tasks = page.locator("#tabbody .catasks > li");
+  const all = await tasks.count();
+  await find.fill("speed");
+  await expect(page.locator("#tf-boss option").first()).toHaveAttribute("value", "Speed tasks");
+  const speed = await tasks.count();
+  expect(speed).toBeGreaterThan(0);
+  expect(speed).toBeLessThan(all);
+  await page.getByLabel("Hide completed tasks").check();
+  expect(await tasks.count()).toBeLessThan(speed);
+  await expect(find).toHaveValue("speed");
+  await find.fill("zulrah");
+  for (const t of await tasks.all()) await expect(t).toContainText("Zulrah");
+  await find.fill("no such thing");
+  await expect(page.locator("#tabbody .tflist")).toContainText("No boss or kind of task matches “no such thing”. Kinds: Stamina, Perfection");
+});
+
 test("goals: added, planned, pinned, ticked off and still there after a reload", async ({ page }) => {
   await openSample(page);
   const goals = page.locator("#goals");

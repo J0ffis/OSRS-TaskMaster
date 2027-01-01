@@ -1,7 +1,7 @@
 // The Account panel's tabs (skills, quests, diaries, combat, collection log...).
 
-import { SKILLS, CA_TIERS } from "../knowledge-base.js";
-import { fmt, xpForLevel, analyse, clogRank, petInfo } from "../recommender.js";
+import { SKILLS, CA_TIERS, CA_TYPES } from "../knowledge-base.js";
+import { fmt, xpForLevel, analyse, caSearch, caSearchOptions, clogRank, petInfo } from "../recommender.js";
 import { iconImg, spriteUrl, itemUrl } from "../game-icons.js";
 import { $, byPageName, cap, esc, keepFocus, pageLabel } from "./dom.js";
 import { state } from "./state.js";
@@ -10,7 +10,7 @@ import { itemGoalHTML, starHTML } from "./goals.js";
 import { canMark, markCount } from "./marks.js";
 import { wikiGo, wikiPage } from "./cards.js";
 import { isMissing, missingWhy } from "./summary.js";
-import { caBossKey, caBossOptions, caTaskCard } from "./combat.js";
+import { caTaskCard } from "./combat.js";
 import { isReadOnly } from "./data.js";
 import { suggestionsHTML } from "./typeahead.js";
 
@@ -20,8 +20,8 @@ const TABS = { skills: "Skills", quests: "Quests", diaries: "Diaries", combat: "
  * A field that filters a tab's list as you type, and suggests names (typeahead.js: the best few, once you type). Only the list under
  * it is redrawn (see the input listener below), so the field keeps focus and its suggestions stay open.
  */
-function filterBar(kind, label, placeholder, options) {
-  return `<div class="tfbar"><label>${esc(label)} <input type="search" class="tfinput" data-tabfilter="${kind}" list="tf-${kind}" placeholder="${esc(placeholder)}" value="${esc(state.tabFilter[kind])}" autocomplete="off" aria-label="${esc(placeholder)}"></label>
+function filterBar(kind, label, placeholder, options, spoken = placeholder) {
+  return `<div class="tfbar"><label>${esc(label)} <input type="search" class="tfinput" data-tabfilter="${kind}" list="tf-${kind}" placeholder="${esc(placeholder)}" value="${esc(state.tabFilter[kind])}" autocomplete="off" aria-label="${esc(spoken)}"></label>
     ${suggestionsHTML(`tf-${kind}`, options)}</div>`;
 }
 const norm = (t) => String(t ?? "").trim().toLowerCase();
@@ -54,24 +54,21 @@ function questList(s) {
 }
 
 /**
- * The Combat tab's tasks by tier, for the bosses whose name contains what was typed (every boss when
+ * The Combat tab's tasks by tier, for the bosses or the kind of task typed (caSearch; all of them when
  * empty), optionally only what's left: unfinished first, each linking to its wiki entry. One tier
  * open at a time, like the collection log pages.
  */
 function caLists(s) {
   const tasks = s.combatAchievements?.tasks ?? [];
   if (!tasks.length) return "";
-  const f = norm(state.tabFilter.boss);
-  const bosses = caBossOptions(tasks);
-  const hit = bosses.filter((b) => !f || norm(b.label).includes(f));
-  const keys = new Set(hit.map((b) => b.value));
-  const inBoss = (x) => keys.has(caBossKey(x));
-  const shown = tasks.filter((x) => inBoss(x) && (!state.caHideDone || !x.done));
+  const typed = state.tabFilter.boss.trim();
+  const hit = caSearch(tasks, typed);
+  const shown = hit.tasks.filter((x) => !state.caHideDone || !x.done);
   const lists = CA_TIERS.map((t) => {
     const list = shown.filter((x) => x.tier === t).sort((x, y) => Number(!!x.done) - Number(!!y.done) || String(x.monster).localeCompare(String(y.monster)) || x.name.localeCompare(y.name));
     if (!list.length) return "";
-    // The count is for the bosses picked (finished tasks included), however many are hidden.
-    const ofTier = tasks.filter((x) => x.tier === t && inBoss(x));
+    // The count is for everything found (finished tasks included), however many are hidden.
+    const ofTier = hit.tasks.filter((x) => x.tier === t);
     const done = ofTier.filter((x) => x.done).length;
     const key = `ca:${t}`;
     return `
@@ -82,8 +79,11 @@ function caLists(s) {
       </details>`;
   }).join("");
   if (lists) return `<div class="clogpages">${lists}</div>`;
-  if (!hit.length) return `<p class="note">No boss matches “${esc(state.tabFilter.boss.trim())}”.</p>`;
-  return `<p class="note">${hit.length < bosses.length ? `No ${state.caHideDone ? "unfinished " : ""}tasks at ${esc(hit.length === 1 ? hit[0].label : "those bosses")}.` : "Every task is done. ✓"}</p>`;
+  if (!hit.tasks.length) {
+    return `<p class="note">${hit.noKinds ? "This profile doesn't say what kind each task is, so only boss names can be found. Sync with the latest plugin."
+      : `No boss or kind of task matches “${esc(typed)}”. Kinds: ${esc(Object.values(CA_TYPES).join(", "))}.`}</p>`;
+  }
+  return `<p class="note">Every task ${typed ? `for “${esc(typed)}” ` : ""}is done. ✓</p>`;
 }
 
 /**
@@ -172,11 +172,12 @@ const TAB_RENDER = {
       const b = a.caByTier[t];
       return `<tr><td>${iconImg(spriteUrl(`ca-${t.toLowerCase()}`), { cls: "gicon tiny" })}${tierLink(t)}</td><td class="num">${b.total ? `${b.done}/${b.total}` : "—"}</td><td class="num">${esc(ca.thresholds?.[t] ?? "—")}</td></tr>`;
     }).join("");
-    // The tasks, by tier, are under the boss field (caLists): one boss at a time, typed.
+    // The tasks, by tier, are under the search field (caLists).
     const tasks = ca.tasks ?? [];
     const filters = tasks.length ? `
       <div class="cafilters">
-        ${filterBar("boss", "Boss", "All bosses: type to filter", caBossOptions(tasks).map((b) => b.label))}
+        ${filterBar("boss", "Find", "A boss, or a kind: speed, KC…", caSearchOptions(tasks),
+          "Find a boss, or a kind of task: speed, kill count (KC), perfection, mechanical, restriction or stamina")}
         <label class="check"><input type="checkbox" data-ca-filter="hide" ${state.caHideDone ? "checked" : ""}> Hide completed tasks</label>
       </div>` : "";
     return `<table class="list"><thead><tr><th>Tier</th><th class="num">Tasks</th><th class="num">Points needed</th></tr></thead><tbody>${rows}</tbody></table>

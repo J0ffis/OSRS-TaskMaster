@@ -1,7 +1,7 @@
 // Suggestions: combat achievements, and the plan for a reward tier.
 // Part of the suggestion engine: ../recommender.js says how the parts fit together.
 
-import { CA_TIERS, CA_TIER_POINTS, MONSTER_EFFORT, WILDERNESS_MONSTERS } from "../knowledge-base.js";
+import { CA_TIERS, CA_TIER_POINTS, CA_TYPES, MONSTER_EFFORT, WILDERNESS_MONSTERS } from "../knowledge-base.js";
 import { analyse } from "./account.js";
 import { EFFORTS } from "./clog.js";
 import { cap, fmt } from "./numbers.js";
@@ -96,6 +96,40 @@ export function combatCandidates(snap, a) {
 // Tasks that need N kills within one trip, in a row, or under conditions aren't counted by the
 // overall kill count, so they get no kill bar.
 const NOT_CUMULATIVE = /\b(in (one|a single) (trip|run|kill|attempt)|in a row|without|in under|within|at once|before|while|using only|solo)\b/i;
+
+/** A boss as the Combat tab's search names it. */
+const bossLabel = (t) => (isGeneralCa(t.monster) ? "Tasks not tied to a boss" : t.monster);
+const typeLabel = (type) => `${CA_TYPES[type]} tasks`;
+
+/** What the search suggests: the kinds of task, then every boss A to Z with the general tasks last. */
+export function caSearchOptions(tasks) {
+  const general = tasks.some((t) => isGeneralCa(t.monster));
+  return [...Object.keys(CA_TYPES).filter((k) => tasks.some((t) => String(t.type) === k)).map(typeLabel),
+    ...[...new Set(tasks.filter((t) => !isGeneralCa(t.monster)).map(bossLabel))].sort((a, b) => a.localeCompare(b)),
+    ...(general ? [bossLabel({})] : [])];
+}
+
+/** The kind of task typed ("speed", "speed tasks", "kc", "kill"...): its number, or null. Part of a word counts from 3 letters. */
+function typedKind(text) {
+  const t = text.replace(/\s*tasks?$/, "").replace(/[\s-]/g, "").replace(/s$/, "");
+  if (t === "kc") return 3;
+  const hit = t.length >= 3 && Object.entries(CA_TYPES).find(([, name]) => name.replace(" ", "").toLowerCase().startsWith(t));
+  return hit ? Number(hit[0]) : null;
+}
+
+/**
+ * The combat achievements for what was typed on the Combat tab: those of the bosses whose name contains it, and
+ * those of the kind it names. `noKinds`: a kind was typed, but the profile doesn't say any task's.
+ */
+export function caSearch(tasks, typed) {
+  const text = String(typed ?? "").trim().toLowerCase();
+  if (!text) return { tasks, noKinds: false };
+  const type = typedKind(text);
+  return {
+    tasks: tasks.filter((t) => bossLabel(t).toLowerCase().includes(text) || (type != null && t.type === type)),
+    noKinds: type != null && !tasks.some((t) => t.type != null),
+  };
+}
 
 /**
  * For a combat achievement that asks for a number of kills ("Kill Vorkath 50 times"):
