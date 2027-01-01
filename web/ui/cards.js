@@ -259,12 +259,10 @@ const pointsTag = (n, whose, cls, tip) => (n > 0
   ? `<span class="ptag ${cls}" title="${tip}"><b>${n.toLocaleString()}</b> ${whose}<span class="sr"> point${n === 1 ? "" : "s"}</span></span>` : "");
 /**
  * What finishing this is worth (points.js), for the hiscores. Combat achievements also have the game's own
- * points, so theirs are two tags that say whose points they are.
+ * points, so each tag says whose points it shows.
  */
-function pointsHTML(c) {
-  if (!(c.caPts > 0) && c.goal?.type !== "ca") return c.pts > 0 ? `<span class="pts" title="${PTS_TIP}">${c.pts} pts</span>` : "";
-  return pointsTag(c.pts, "TaskMaster", "tm", PTS_TIP) + pointsTag(c.caPts, "Combat Achievement", "ca", "The game's own Combat Achievement points");
-}
+const pointsHTML = (c) => pointsTag(c.pts, "TaskMaster", "tm", PTS_TIP)
+  + pointsTag(c.caPts, "Combat Achievement", "ca", "The game's own Combat Achievement points");
 
 /** Under "Fastest logs first", the rough time a log or pet card takes, so the order makes sense. */
 function estHTML(c) {

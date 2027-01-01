@@ -150,19 +150,19 @@ test("combat achievement cards: whose points are whose, and the RuneLite panel g
   expect(rows.some((r) => r.category === "combat")).toBe(true);
   for (const r of rows) expect(Object.keys(r).filter((k) => k !== "effort")).toEqual(["id", "title", "detail", "category", "progress", "wilderness", "icon", "goal", "est", "pts"]);
 
+  await expect(page.locator("#challenge .ptag.tm")).toHaveText(/^[1-9]\d* TaskMaster points$/);
   for (const cat of await page.locator('#chips [data-cat]:not([data-cat="combat"])').all()) if (await cat.getAttribute("aria-pressed") === "true") await cat.click();
   for (const style of ["Quick wins", "Mixed"]) {
     await page.getByRole("radio", { name: style }).click();
     for (const card of await cards(page).all()) {
       await expect(card.locator(".ptag.tm")).toHaveText(/^[1-9][\d,]* TaskMaster points$/);
       await expect(card.locator(".ptag.ca")).toHaveText(/^(1 Combat Achievement point|(?!1 )[1-9]\d* Combat Achievement points)$/);
-      await expect(card.locator(".pts")).toHaveCount(0);
     }
   }
   await page.locator('#chips [data-cat="quests"]').click();
   await page.locator('#chips [data-cat="combat"]').click();
-  await expect(cards(page).locator(".ptag")).toHaveCount(0);
-  await expect(cards(page).locator(".pts").first()).toHaveText(/^\d+ pts$/);
+  await expect(cards(page).locator(".ptag.ca")).toHaveCount(0);
+  for (const card of await cards(page).all()) await expect(card.locator(".ptag.tm")).toHaveText(/^[1-9]\d* TaskMaster points$/);
 });
 
 test("import: pasted with Ctrl+V, kept in this browser, updated and removed", async ({ page, context }) => {
