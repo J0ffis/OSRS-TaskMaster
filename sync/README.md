@@ -228,8 +228,17 @@ address is fixed, and only RuneLite's developer mode (which that launcher uses) 
 
 `GET /v1/admin/stats` returns counts only: profiles uploaded, new and active in the last 1/7/30
 days, how many came back after a day, how many have saved goals, have used the website, or are
-public, and a 30-day (UTC) series. No names, ids or profile contents, and no new data is kept: it
-is computed from the profiles table. It needs the `ADMIN_TOKEN` secret as a bearer token and
+public, and a 30-day (UTC) series; how many have joined and are listed on the hiscores, and how many names
+are blocked; the live commit, the last clean-up, and how full the database is against the free plan's
+500 MB. No names, ids or profile contents.
+
+`history` is the last 90 rows of `daily_totals`: once a day, on the first hourly run after midnight UTC,
+`src/daily.js` saves how many profiles there are, how many were new or uploaded to in the 24 hours before,
+and how many players are on the hiscores. Only those numbers are kept, for good. Days from before this was
+deployed can't be filled in, and a day the cron never ran is missing. Everything else is computed when
+asked for.
+
+It needs the `ADMIN_TOKEN` secret as a bearer token and
 doesn't exist (404) until that secret is set (16 characters or more). Rate limited like the other
 unauthenticated calls.
 

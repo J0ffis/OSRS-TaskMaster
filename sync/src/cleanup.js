@@ -6,6 +6,8 @@
 const DAY_MS = 24 * 3600_000;
 /** Three months, as the longest three can be: nobody loses a profile earlier than they were told. */
 export const KEEP_PROFILE_MS = 92 * DAY_MS;
+/** It runs every hour: something is wrong after this long without. */
+export const CLEANUP_LATE_MS = 3 * 3600_000;
 const BATCH = 25;       // profiles per batch: each can hold most of a megabyte
 const MAX_BATCHES = 15; // per run, well inside what one run may do on the free plan; the next hour goes on
 

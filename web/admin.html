@@ -11,14 +11,36 @@
   <link rel="stylesheet" href="styles.css">
   <style>
     .admin { max-width: 860px; margin: 28px auto; padding: 0 16px; }
+    .admin [hidden] { display: none; }
     .admin form { display: flex; gap: 8px; margin: 14px 0; }
     .admin input { flex: 1; }
     .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 16px 0; }
     .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
     .tile b { display: block; font-size: 26px; }
-    .bars { display: flex; align-items: flex-end; gap: 3px; height: 120px; margin: 8px 0 2px; }
-    .bars i { flex: 1; background: var(--gold); min-height: 2px; border-radius: 3px 3px 0 0; }
-    .bars i.zero { background: var(--line); }
+    .tile b.word { font-size: 20px; line-height: 39px; }
+    .tile b.bad { color: var(--bad); }
+    .meter { height: 8px; margin: 6px 0; border-radius: 4px; background: var(--line); overflow: hidden; }
+    .meter i { display: block; height: 100%; background: var(--gold); }
+    .meter i.bad { background: var(--bad); }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; }
+    .toolbar p { margin: 0 auto 0 0; }
+    .chart { margin: 0 0 28px; }
+    .chart figcaption { font: 600 17px/1.3 var(--serif); }
+    .chart p { margin: 4px 0 8px; }
+    .plot { position: relative; margin-left: 48px; touch-action: pan-y; }
+    .plot .most, .plot .none { position: absolute; right: 100%; margin-right: 8px; transform: translateY(-50%); font-variant-numeric: tabular-nums; }
+    .plot .most { top: 0; }
+    .plot .none { top: 100%; }
+    .bars { display: flex; gap: 2px; height: 120px; border-block: 1px solid var(--line); cursor: crosshair; }
+    .bars span { flex: 1; display: flex; align-items: flex-end; justify-content: center; }
+    .bars span.on { background: var(--panel-2); }
+    .bars i { width: 100%; max-width: 24px; background: var(--gold); border-radius: 4px 4px 0 0; }
+    .bars .on i { filter: brightness(1.25); }
+    .days { display: flex; justify-content: space-between; margin: 4px 0 0 48px; }
+    .chart details { margin-top: 6px; }
+    .chart summary { cursor: pointer; padding: 4px 0; }
+    .chart .rows { max-height: 260px; overflow: auto; }
+    .chart td, .chart th { padding: 2px 20px 2px 0; text-align: left; font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
@@ -32,12 +54,24 @@
     </form>
     <p id="status" class="muted" role="status"></p>
     <div id="out" hidden>
+      <div class="toolbar">
+        <p class="muted" id="updated"></p>
+        <button class="btn" id="refresh" type="button">Refresh</button>
+        <button class="btn" id="signout" type="button">Sign out</button>
+      </div>
+      <section id="service" hidden>
+        <h2>Service</h2>
+        <div class="tiles" id="service-tiles"></div>
+      </section>
+      <h2>Profiles</h2>
       <div class="tiles" id="tiles"></div>
-      <h2>New profiles per day (last 30 days, UTC)</h2>
-      <div class="bars" id="bars-new"></div>
-      <h2>Profiles by day of their last upload</h2>
-      <div class="bars" id="bars-last"></div>
-      <p class="muted" id="note"></p>
+      <section id="hiscores" hidden>
+        <h2>Hiscores</h2>
+        <div class="tiles" id="hiscore-tiles"></div>
+      </section>
+      <h2>Day by day</h2>
+      <p class="muted">Days are UTC. Point at or tap a bar for its number.</p>
+      <div id="charts"></div>
     </div>
   </main>
   <footer class="foot muted small"><a href="your-data.html">What happens to your data</a></footer>
