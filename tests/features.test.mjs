@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { candidates, compactProfile, sinceLast, accountKind, showcaseOptions, showcaseChoices, showcasePicks, showcaseSuggestion, showcaseToShare, SHOWCASE_NAME_MAX, SHOWCASE_KINDS, hiscoreBadges, hiscoreRankUrl, HISCORE_BADGES } from "../web/recommender.js";
+import { candidates, caSearch, caSearchOptions, compactProfile, sinceLast, accountKind, showcaseOptions, showcaseChoices, showcasePicks, showcaseSuggestion, showcaseToShare, SHOWCASE_NAME_MAX, SHOWCASE_KINDS, hiscoreBadges, hiscoreRankUrl, HISCORE_BADGES } from "../web/recommender.js";
 import { loadDropRates, sampleAccount, SAMPLE_IDS, fullAccount } from "./test-account.mjs";
 import { WILDERNESS_PAGES } from "../web/knowledge-base.js";
 
@@ -1147,4 +1147,30 @@ test("collection log: a name the log has many of is listed once, with how many",
   const goal = { id: "g", type: "family", page: "My Notes", family: "x", title: "Any Ancient page", items: pages.map((i) => i.name), itemIds: [] };
   const text = Object.values(details(page(pages), [goal])).filter((d) => d?.startsWith("Any one of"));
   assert.deepEqual(text, ["Any one of: Ancient page ×26"]);
+});
+
+test("Combat tab search: bosses and kinds of task", () => {
+  const tasks = sampleAccount("main").combatAchievements.tasks;
+  const ids = (list) => list.map((t) => t.id);
+  const find = (text) => ids(caSearch(tasks, text).tasks);
+  const kind = (n) => ids(tasks.filter((t) => t.type === n));
+  assert.deepEqual(find(""), ids(tasks));
+  for (const t of ["speed", "Speed tasks", " SPEED "]) assert.deepEqual(find(t), kind(6), t);
+  for (const t of ["kc", "KC", "kill", "kills", "killcount", "kill count", "Kill Count tasks", "kill-count"]) assert.deepEqual(find(t), kind(3), t);
+  assert.deepEqual(["stamina", "perfection", "mechanical", "restriction"].map(find), [1, 2, 4, 5].map(kind));
+  assert.deepEqual(find("zulrah"), ids(tasks.filter((t) => t.monster === "Zulrah")));
+  assert.deepEqual(find("nothing like this"), []);
+
+  // A boss with the typed text in its name is found beside the kind, and short text finds only bosses.
+  const made = [{ id: 1, monster: "Speedy Rat", type: 2 }, { id: 2, monster: "Zulrah", type: 6 }, { id: 3, monster: "Other", type: 3 }];
+  assert.deepEqual(ids(caSearch(made, "speed").tasks), [1, 2]);
+  assert.deepEqual(ids(caSearch(made, "sp").tasks), [1]);
+  assert.deepEqual(ids(caSearch(made, "not tied").tasks), [3]);
+  assert.deepEqual(caSearchOptions(made), ["Perfection tasks", "Kill Count tasks", "Speed tasks", "Speedy Rat", "Zulrah", "Tasks not tied to a boss"]);
+
+  // An older profile without kinds: bosses still work, and the page can say why "speed" finds nothing.
+  const old = made.map(({ type: _, ...t }) => t);
+  assert.deepEqual(caSearch(old, "restriction"), { tasks: [], noKinds: true });
+  assert.deepEqual(ids(caSearch(old, "zul").tasks), [2]);
+  assert.deepEqual(caSearchOptions(old), ["Speedy Rat", "Zulrah", "Tasks not tied to a boss"]);
 });

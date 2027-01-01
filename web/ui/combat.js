@@ -1,6 +1,6 @@
-// Combat achievements: task cards, the boss filter and the planner.
+// Combat achievements: task cards and the planner.
 
-import { isGeneralCa, caTierPlan, goalProgress, goalTitle, itemIndex } from "../recommender.js";
+import { caTierPlan, goalProgress, goalTitle, itemIndex } from "../recommender.js";
 import { CA_TIER_POINTS, CA_TIERS, SUPPLY_ITEMS } from "../knowledge-base.js";
 import { store } from "../storage.js";
 import { addressFor } from "../address.js";
@@ -18,17 +18,6 @@ import { renderTabs } from "./account.js";
 import { openShowcase, renderShowcasePicker, setShowcase, showcaseOverview, showcaseSlot } from "./showcase.js";
 import { renderAll, setSampleType } from "./summary.js";
 import { setMark } from "./marks.js";
-
-/** The key a task files under for the boss filter: tasks not tied to a boss share "Other". */
-export const caBossKey = (t) => (isGeneralCa(t.monster) ? "Other" : t.monster);
-
-/** Every boss that has a task in the profile, A to Z, with the general tasks last. */
-export function caBossOptions(tasks) {
-  const keys = [...new Set(tasks.map(caBossKey))];
-  return keys
-    .map((value) => ({ value, label: value === "Other" ? "Tasks not tied to a boss" : value }))
-    .sort((a, b) => Number(a.value === "Other") - Number(b.value === "Other") || a.label.localeCompare(b.label));
-}
 
 /**
  * One task as the Combat tab shows it, and the planner too, so the two read the same. With `pick`

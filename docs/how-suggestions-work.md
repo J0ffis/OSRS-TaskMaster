@@ -288,6 +288,12 @@ in `tm.route:*`) and shows a **Custom order** tag; steps your order doesn't ment
 add later) slot in where the planner would have put them. View-only pages show the owner's order but
 have no handles.
 
+## Finding combat achievements
+
+The Combat tab's search (`caSearch` in `engine/combat.js`) finds tasks by boss and by the game's own kinds: Speed, Kill
+Count (also "KC" or "kill"), Perfection, Mechanical, Restriction and Stamina. Profiles hold each task's kind as a number
+(`CA_TYPES`). A boss whose name contains what was typed is always found too.
+
 ## Combat achievement planner
 
 **Plan a tier** (in the Combat tab, or **Pick bosses** on a CA tier goal) plans a combat

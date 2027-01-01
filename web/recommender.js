@@ -46,7 +46,7 @@ export {
   supplyAmount, supplyHeld, withoutBank, supplyAsOf, fixSupplyBases, ironSupplies, ironDiarySupplies, shopNote,
 } from "./engine/supplies.js";
 export { warriorsGuildEntry, withinReach } from "./engine/reach.js";
-export { caKillProgress, isGeneralCa, caTierPlan } from "./engine/combat.js";
+export { caKillProgress, caSearch, caSearchOptions, isGeneralCa, caTierPlan } from "./engine/combat.js";
 export { goalProgress, goalTitle, stepPoints } from "./engine/goals.js";
 export { slayerTask } from "./engine/slayer.js";
 export {
