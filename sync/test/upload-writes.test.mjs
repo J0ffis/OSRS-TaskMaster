@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import service from "../src/index.js";
 import { sampleAccount } from "../../tests/test-account.mjs";
+import { LOG_PAGES } from "../src/game-tasks.js";
 import { player } from "./helpers.mjs";
 
 const migrations = new URL("../migrations/", import.meta.url);
@@ -116,4 +117,42 @@ test("upload: refused because another one got in first, even in the same millise
   const r = await w.upload(mine, QUESTS);
   assert.deepEqual([r.status, r.data.retryAfter], [429, 30]);
   assert.deepEqual(w.stored(), was);
+});
+
+test("hiscores: a collection log that hadn't been read before doesn't count as newly finished", async () => {
+  const [barrows, zulrah] = [LOG_PAGES["Barrows Chests"], LOG_PAGES.Zulrah];
+  const everything = Object.values(LOG_PAGES).flat(), pet = LOG_PAGES["All Pets"][0];
+  const log = (obtained, ids, total = 1700) => ({ collectionLog: { obtained, total, pages: {}, items: Object.fromEntries(ids.map((id) => [id, 1])) } });
+  const old = [...new Set([...barrows, pet, ...everything])].slice(0, 420);
+  const fresh = everything.find((id) => !old.includes(id));
+  const listed = [{ id: "clogrank:Bronze", pts: 25 }, { id: "clogrank:Steel", pts: 75 }, { id: `clog:${barrows[0]}`, pts: 75 }, { id: `clog:${fresh}`, pts: 25 }, { id: `pet:${pet}`, pts: 100 }, { id: "clogpage:Barrows Chests", pts: 75 }]
+    .map((t) => ({ ...t, title: t.id, category: "clog" }));
+  /** What each upload pays, one after another by a player who has all of `listed`. */
+  const paid = async (...logs) => {
+    const s = memoryService(), p = await player();
+    const put = async (l) => { s.db.exec("UPDATE profiles SET updated_at = updated_at - 60000"); return (await s.upload(p, [], l)).data.hiscore.pts; };
+    const first = await put(logs[0]);
+    assert.equal((await s.call("PUT", `/v1/picks/${p.id}`, { ...p, body: { tiers: { Quick: listed } } })).status, 200);
+    const out = [];
+    for (const l of logs.slice(1)) out.push(await put(l));
+    return out.map((n, i) => n - (out[i - 1] ?? first));
+  };
+  const all = log(420, old), rank = log(500, old);
+
+  // The count came late, with the items known or not.
+  assert.deepEqual(await paid(log(0, old, 0), all), [0]);
+  assert.deepEqual(await paid(log(0, old), all), [0], "0 counted with items logged");
+  assert.deepEqual(await paid(log(0, [], 0), all), [0]);
+  assert.deepEqual(await paid(log(0, []), all), [0], "only the total had come");
+  assert.deepEqual(await paid({ collectionLog: undefined }, all), [0]);
+  // The first time the log is opened on a PC: all at once, or after a page of it.
+  assert.deepEqual(await paid(log(420, []), all), [0]);
+  assert.deepEqual(await paid(log(420, zulrah), all), [0]);
+
+  // What comes after that counts as ever, and so does everything else.
+  assert.deepEqual(await paid(log(0, [], 0), all, rank, log(501, [...old, fresh])), [0, 75, 25]);
+  assert.deepEqual(await paid(log(420, []), log(421, [fresh])), [25], "a new item the game counted too");
+  assert.deepEqual(await paid(log(419, old.slice(1)), all), [75 + 75]);
+  assert.deepEqual(await paid(log(421, old), log(421, [...old, fresh])), [25], "seen on the log's page later than the game counted it");
+  assert.deepEqual(await paid(log(0, []), log(1, [barrows[0]]), log(100, [barrows[0], fresh])), [75, 25 + 25], "a new account");
 });

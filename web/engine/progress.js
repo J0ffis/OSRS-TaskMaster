@@ -35,21 +35,56 @@ export function applyManual(snap, marks) {
 }
 
 /**
+ * What a profile knows of the collection log: { count, seen }. `count`: the slots logged, or null when the game
+ * hadn't sent it yet (a 0 beside logged items, or with no total). `seen`: whether it knows which items those are:
+ * the plugin finds out when the log is opened, on each PC. Less than half of them isn't knowing.
+ */
+function logKnown(log) {
+  const ids = new Set();
+  for (const p of Object.values(log?.pages ?? {})) for (const i of p?.items ?? []) if (i?.quantity > 0) ids.add(i.id);
+  for (const [id, n] of Object.entries(log?.items ?? {})) if (n > 0) ids.add(Number(id));
+  const count = log?.obtained > 0 || (log?.obtained === 0 && log.total > 0 && !ids.size) ? log.obtained : null;
+  return { count, seen: count === null ? ids.size > 0 : ids.size * 2 >= count };
+}
+
+/** Totals a copy can't have had: a 0 from before the game had sent the real one (older copies hold them). */
+const NEW_ACCOUNT_XP = 1e6; // with more than this, nothing at all in the log is taken for not read
+function withoutFalseZeros(prev, now) {
+  const clog = prev.clog === 0 && (prev.pets > 0 || prev.xp > NEW_ACCOUNT_XP) ? null : prev.clog;
+  // Pets are log slots too: from none, no more of them can be new than slots are.
+  const pets = prev.pets === 0 && now.pets > Math.max(1, clog == null ? 0 : now.clog - clog) ? null : prev.pets;
+  return { ...prev, clog, pets, caDone: prev.caDone === 0 && prev.caPoints > 0 ? null : prev.caDone };
+}
+
+/**
+ * Slayer tasks finished since `prev`, by the plugin's own count. Each PC keeps its own, so where the list of the
+ * latest ones (with their times) reaches back far enough, no more than it shows.
+ */
+const SLAYER_LIST = 20; // the most the plugin keeps
+function slayerSince(slayer, prev) {
+  const rise = slayer.tasksDone - prev.slayerDone;
+  const list = (slayer.finished ?? []).filter((f) => f?.at > 0);
+  const since = list.filter((f) => f.at > (prev.syncedAt ?? 0)).length;
+  return list.length && (list.length < SLAYER_LIST || since < list.length) ? Math.min(rise, since) : rise;
+}
+
+/**
  * A small copy of a profile, kept by the page between syncs: levels, quests and diaries (for
  * "Within reach") plus totals and the goals already done (for "Since last time").
  */
 export function compactProfile(snap, goals = []) {
   const tasks = snap.combatAchievements?.tasks ?? [];
+  const log = logKnown(snap.collectionLog);
   return {
     syncedAt: snap.syncedAt ?? 0,
     skills: Object.fromEntries(Object.entries(snap.skills ?? {}).map(([k, v]) => [k, v.level])),
     xp: Object.values(snap.skills ?? {}).reduce((n, v) => n + (v.xp ?? 0), 0),
     quests: Object.fromEntries((snap.quests ?? []).map((q) => [q.name, q.state])),
     diaries: snap.diaries ?? {},
-    clog: snap.collectionLog?.obtained ?? null,
+    clog: log.count,
     caPoints: snap.combatAchievements?.points ?? null,
     caDone: tasks.length ? tasks.filter((t) => t.done).length : null,
-    pets: petInfo(snap).pets.length ? petInfo(snap).owned : null,
+    pets: log.seen && petInfo(snap).pets.length ? petInfo(snap).owned : null,
     slayerDone: snap.slayer?.tasksDone ?? null,
     slayerStreak: snap.slayer?.streak ?? null,
     goalsDone: goals.filter((g) => goalProgress(g, snap).done).map((g) => g.id),
@@ -57,13 +92,14 @@ export function compactProfile(snap, goals = []) {
 }
 
 /**
- * What changed between the previous sync (`prev`, a compactProfile) and this one:
+ * What changed between the previous sync (`last`, a compactProfile) and this one:
  * [{ kind, text, detail? }] in a fixed order, empty when nothing did. Totals missing from an
  * older saved copy are skipped rather than guessed.
  */
-export function sinceLast(snap, prev, goals = []) {
-  if (!prev) return [];
+export function sinceLast(snap, last, goals = []) {
+  if (!last) return [];
   const now = compactProfile(snap, goals);
+  const prev = withoutFalseZeros(last, now);
   const out = [];
   const plural = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
   const ups = Object.entries(now.skills)
@@ -91,7 +127,7 @@ export function sinceLast(snap, prev, goals = []) {
   }
   // Slayer tasks: the plugin's own count of finished tasks. Profiles from before it only have the
   // streak, which a Turael task resets, so a rise in the streak may undercount but never overcounts.
-  const slayer = prev.slayerDone != null && now.slayerDone != null ? now.slayerDone - prev.slayerDone
+  const slayer = prev.slayerDone != null && now.slayerDone != null ? slayerSince(snap.slayer, prev)
     : prev.slayerStreak != null && now.slayerStreak != null ? now.slayerStreak - prev.slayerStreak : 0;
   if (slayer > 0) {
     const names = (snap.slayer?.finished ?? []).filter((f) => f.name && f.at > (prev.syncedAt ?? 0)).map((f) => f.name);

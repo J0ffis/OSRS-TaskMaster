@@ -1199,3 +1199,61 @@ test("Combat tab points: out of all there are, and after the goals", () => {
   assert.equal(after({ type: "ca", tier: "Medium" }, boss).points, 11, "tasks past the tier still count");
   assert.equal(caPointsAfter({ combatAchievements: { points: 5, tasks: snap.combatAchievements.tasks } }, [{ type: "ca", tier: "Hard" }, one]).points, 8, "no thresholds in the profile");
 });
+
+test("since last time: a log, pets or tasks the plugin hadn't read yet aren't new", () => {
+  const kinds = (now, prev) => sinceLast(now, prev).map((p) => `${p.kind} ${p.text}`);
+  const snap = fullAccount();
+  const none = (s) => { for (const p of Object.values(s.collectionLog.pages)) for (const i of p.items) i.quantity = 0; s.collectionLog.items = {}; return s; };
+  const counts = (s, obtained, total = s.collectionLog.total) => { Object.assign(s.collectionLog, { obtained, total }); return s; };
+
+  // Uploaded before the game had sent the count: unknown, not 0.
+  for (const early of [counts(clone(snap), 0, 0), counts(clone(snap), 0), none(counts(clone(snap), 0, 0))]) {
+    assert.equal(compactProfile(early).clog, null);
+    assert.deepEqual(kinds(snap, compactProfile(early)), []);
+  }
+  // Another PC, where the log was never opened: the count is right, and which items isn't known.
+  const elsewhere = none(clone(snap));
+  assert.equal(compactProfile(elsewhere).clog, snap.collectionLog.obtained);
+  assert.equal(compactProfile(elsewhere).pets, null);
+  assert.deepEqual(kinds(snap, compactProfile(elsewhere)), []);
+  // Points without a task done: the tasks weren't read.
+  const undone = clone(snap);
+  for (const t of undone.combatAchievements.tasks) t.done = false;
+  assert.deepEqual(kinds(snap, compactProfile(undone)), []);
+
+  // A copy saved by the older website still holds the wrong zeros.
+  const saved = { ...compactProfile(snap), clog: 0, pets: 0 };
+  assert.deepEqual(kinds(snap, saved), []);
+  assert.deepEqual(kinds(snap, { ...saved, caDone: 0 }), []);
+});
+
+test("since last time: an account that really had nothing logged still sees what it gained", () => {
+  const snap = fullAccount();
+  const fresh = clone(snap);
+  for (const p of Object.values(fresh.collectionLog.pages)) for (const i of p.items) i.quantity = 0;
+  Object.assign(fresh.collectionLog, { obtained: 0, items: {} });
+  for (const s of Object.values(fresh.skills)) Object.assign(s, { level: 1, xp: 0 });
+  const prev = compactProfile(fresh);
+  assert.deepEqual([prev.clog, prev.pets], [0, 0]);
+  const now = clone(fresh);
+  const pet = now.collectionLog.pages["All Pets"].items[0];
+  pet.quantity = 1;
+  Object.assign(now.collectionLog, { obtained: 3, items: { [pet.id]: 1 } });
+  assert.deepEqual(sinceLast(now, prev).map((p) => p.text), ["3 new log slots"], "one of three items seen: which pets there are isn't known");
+  now.collectionLog.obtained = 2;
+  assert.deepEqual(sinceLast(now, prev).map((p) => p.text), ["2 new log slots", "1 new pet"]);
+});
+
+test("since last time: Slayer tasks counted on another PC aren't new", () => {
+  const before = fullAccount();
+  before.syncedAt = 5_000;
+  before.slayer = { ...before.slayer, tasksDone: 3, finished: [{ at: 4_000, name: "Cows", size: 20 }] }; // the other PC
+  const after = clone(before);
+  after.syncedAt = 9_000;
+  after.slayer.tasksDone = 51;
+  after.slayer.finished = Array.from({ length: 20 }, (_, i) => ({ at: i < 19 ? 1_000 + i : 6_000, name: "Trolls", size: 1 }));
+  const slayer = () => sinceLast(after, compactProfile(before)).find((p) => p.kind === "slayer")?.text;
+  assert.equal(slayer(), "1 Slayer task");
+  after.slayer.finished = after.slayer.finished.map((f) => ({ ...f, at: 6_000 }));
+  assert.equal(slayer(), "48 Slayer tasks", "more than the list holds: the plugin's count");
+});

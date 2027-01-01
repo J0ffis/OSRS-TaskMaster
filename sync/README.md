@@ -80,7 +80,9 @@ goals from a link, on any browser. Copy and paste keeps working for everyone els
   Only a single log item, whose points depend on its drop rate, pays what was sent, up to the 75 an item can
   pay. So a new quest or task pays nothing until `scripts/Update-GameData.ps1` has added it and the service is
   deployed. One counts, once, if it's done now and the last upload showed it unfinished
-  while the player had joined, so progress from before joining never counts. The totals go back in
+  while the player had joined, so progress from before joining never counts. A collection log that the last
+  upload hadn't read yet says nothing about what is new, so its items, pages and ranks don't count either
+  (`logWasRead` in `src/progress.js`). The totals go back in
   the reply for the panel. `GET /v1/hiscores` lists names, points and task counts only, never an id
   or a time; only names with a public profile link to one. The name follows the public-name rule
   above (one account per name, across both).
