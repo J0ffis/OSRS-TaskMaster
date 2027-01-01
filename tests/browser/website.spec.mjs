@@ -195,6 +195,30 @@ test("combat achievement cards: whose points are whose, and the RuneLite panel g
   for (const card of await cards(page).all()) await expect(card.locator(".ptag.tm")).toHaveText(/^[1-9]\d* TaskMaster points$/);
 });
 
+test("the plain address opens the start page, whoever was opened last", async ({ page }) => {
+  const other = await uploaded({ public: true });
+  await page.goto("/");
+  await importFile(page, account());
+  await expect(page.locator("#summary h1")).toBeVisible();
+  await page.goto("about:blank");
+  await page.goto(`/#${encodeURIComponent(other.name)}`); // somebody else, looked up by name
+  await expect(page.locator("#summary h1")).toContainText(other.name);
+  await page.goto("about:blank");
+
+  await page.goto("/");
+  await expect(page.locator("#intro")).toBeVisible();
+  const known = page.locator("#knownlist").getByRole("button", { name: other.name });
+  await expect(known).toBeVisible();
+  await expect(page.locator("#app")).toBeHidden();
+  await expect(page.locator("#name")).toHaveValue("");
+  expect(new URL(page.url()).hash).toBe("");
+
+  await known.click(); // one click opens it again, and a reload stays on it
+  await expect(page.locator("#summary h1")).toContainText(other.name);
+  await page.reload();
+  await expect(page.locator("#summary h1")).toContainText(other.name);
+});
+
 test("import: pasted with Ctrl+V, kept in this browser, updated and removed", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const p = account();

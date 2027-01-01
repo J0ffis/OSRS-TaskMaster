@@ -6,9 +6,8 @@
 
 import { setDropRates, setLeagueRegions, setQuestReqs } from "./recommender.js";
 import { loadGameIcons } from "./game-icons.js";
-import { store } from "./storage.js";
 import { HISCORES_URL } from "./config.js";
-import { api, links, load, local, readHash, waitFor } from "./ui/data.js";
+import { api, load, readHash, waitFor } from "./ui/data.js";
 import { SAMPLE, sampleFromHash, state } from "./ui/state.js";
 import { setSampleType } from "./ui/summary.js";
 import { $ } from "./ui/dom.js";
@@ -53,11 +52,11 @@ const loadGameData = () => Promise.all([
   if (h.id) return load(null, h);
   const sample = h.name ? sampleFromHash(h.name) : null;
   if (sample) return setSampleType(sample);
-  const last = h.name || store.get("tm.last");
-  if (last) {
-    $("#name").value = last;
-    // Profiles this browser already has (pasted or linked) open straight away.
-    if (h.name || local.has(last) || links.byName(last)) load(last);
+  // Only the address opens a profile. Without one it's the start page, which lists the profiles this
+  // browser knows: the last one opened may well be somebody else's.
+  if (h.name) {
+    $("#name").value = h.name;
+    load(h.name);
   }
 })();
 
