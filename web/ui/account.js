@@ -1,7 +1,7 @@
 // The Account panel's tabs (skills, quests, diaries, combat, collection log...).
 
 import { SKILLS, CA_TIERS, CA_TYPES } from "../knowledge-base.js";
-import { fmt, xpForLevel, analyse, caSearch, caSearchOptions, clogRank, petInfo } from "../recommender.js";
+import { fmt, xpForLevel, analyse, caPointsAfter, caPointsTotal, caSearch, caSearchOptions, clogRank, petInfo } from "../recommender.js";
 import { iconImg, spriteUrl, itemUrl } from "../game-icons.js";
 import { $, byPageName, cap, esc, keepFocus, pageLabel } from "./dom.js";
 import { state } from "./state.js";
@@ -51,6 +51,30 @@ function questList(s) {
     return `<button type="button" class="markmini" data-mark="quests" data-key="${esc(q.name)}" aria-pressed="${!!q.manual}" title="${q.manual ? "Undo your mark" : "Mark as finished until your next sync"}">${q.manual ? "Undo" : "Mark done"}</button>`;
   };
   return `<table class="list"><tbody>${qs.map((q) => `<tr><td><a class="plainlink" href="${esc(wikiPage(q.name))}" target="_blank" rel="noopener noreferrer" title="Open ${esc(q.name)} on the OSRS Wiki">${esc(q.name)}</a></td><td class="num">${starHTML("quest", q.name, shown)}${mark(q)}<span class="pill ${q.state === "FINISHED" ? "ok" : q.state === "IN_PROGRESS" ? "mid" : ""}">${esc(q.manual ? "finished (marked)" : q.state.replace("_", " ").toLowerCase())}</span></td></tr>`).join("")}</tbody></table>`;
+}
+
+/**
+ * The Combat tab's points: how many of all there are, the reward tier and what's left to the next, and where the
+ * combat goals on the pinned route (or, without any there, all the goals) would take them.
+ */
+function caPointsHTML(s) {
+  const a = analyse(s);
+  const now = s.combatAchievements?.points ?? 0, total = caPointsTotal(s);
+  const own = isReadOnly() ? "their" : "your";
+  const route = state.route && caPointsAfter(s, state.goals.filter((g) => state.route.goals.includes(g.id)));
+  const after = route || caPointsAfter(s, state.goals);
+  const num = (n) => esc(n.toLocaleString()); // a damaged profile's may be text
+  const pct = (n) => Math.min(100, (n / total) * 100).toFixed(1);
+  const lands = !after ? "" : after.tier !== a.caRank ? `, reaching the <b>${esc(after.tier)}</b> tier` : after.next ? `, ${num(after.next.gap)} short of ${esc(after.next.tier)}` : "";
+  return `<p class="capnow"><b>${num(now)}</b> ${total ? `of ${num(total)} ` : ""}Combat Achievement points</p>
+    ${total ? `<div class="bar" aria-hidden="true">${after ? `<i class="after" style="width:${pct(after.points)}%"></i>` : ""}<i style="width:${pct(now)}%"></i></div>` : ""}
+    <p>Reward tier: <b>${esc(a.caRank)}</b>${a.caNext ? ` · ${num(a.caNext.gap)} to go until ${esc(a.caNext.tier)}` : ""}</p>
+    ${after ? `<p class="capafter">After ${own} ${route ? "route" : "goals"}: <b>${num(after.points)}</b> points (+${num(after.points - now)})${lands}</p>` : ""}`;
+}
+/** Goals or the route changed: only the points are redrawn, so an open list or the search stays as it is. */
+export function renderCaPoints() {
+  const box = $("#capoints");
+  if (box) box.innerHTML = caPointsHTML(state.snap);
 }
 
 /**
@@ -180,8 +204,9 @@ const TAB_RENDER = {
           "Find a boss, or a kind of task: speed, kill count (KC), perfection, mechanical, restriction or stamina")}
         <label class="check"><input type="checkbox" data-ca-filter="hide" ${state.caHideDone ? "checked" : ""}> Hide completed tasks</label>
       </div>` : "";
-    return `<table class="list"><thead><tr><th>Tier</th><th class="num">Tasks</th><th class="num">Points needed</th></tr></thead><tbody>${rows}</tbody></table>
-      <p class="note">${esc(ca.points ?? 0)} points · current reward tier: ${esc(a.caRank)}${a.caNext ? ` · ${esc(a.caNext.gap)} to ${esc(a.caNext.tier)}` : ""}${a.caNext && tasks.length && !isReadOnly() ? `<button id="cabtn" type="button" class="btn tiny" data-ca-plan>Plan a tier</button>` : ""}</p>
+    return `<div class="catop"><div id="capoints">${caPointsHTML(s)}</div>
+      ${a.caNext && tasks.length && !isReadOnly() ? `<button id="cabtn" type="button" class="btn tiny" data-ca-plan>Plan a tier</button>` : ""}</div>
+      <table class="list"><thead><tr><th>Tier</th><th class="num">Tasks</th><th class="num">Points needed</th></tr></thead><tbody>${rows}</tbody></table>
       ${filters}
       <div class="tflist">${caLists(s)}</div>`;
   },

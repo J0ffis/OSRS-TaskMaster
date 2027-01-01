@@ -323,7 +323,17 @@ a.favchip { text-decoration: none; }
 .catasks .q .btn { margin-right: 6px; font-style: normal; }
 .catasks .goalmark { color: var(--gold); margin-right: 6px; font-style: normal; }
 .cafilters label { display: inline-flex; gap: 6px; align-items: center; }
-#cabtn { margin-left: 8px; }
+.cafilters .tfbar label { display: flex; }
+/* Combat tab: points now and after the route, above the table. */
+.catop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px; }
+#capoints { flex: 1 1 220px; }
+#capoints p { margin: 0; font-size: 13.5px; }
+#capoints .capnow { color: var(--muted); }
+#capoints .capnow b { color: var(--text); font: 600 26px var(--serif); font-variant-numeric: tabular-nums; }
+#capoints .capafter { color: var(--good); }
+#capoints .bar { position: relative; height: 8px; margin: 6px 0 8px; }
+#capoints .bar > i { position: absolute; inset: 0 auto 0 0; background: var(--c-combat); }
+#capoints .bar > .after { background: var(--good); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 .chip { --c: var(--muted); display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: transparent;
   color: var(--muted); border-radius: 999px; padding: 4px 11px; font: 13px var(--sans); cursor: pointer; }

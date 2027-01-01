@@ -149,6 +149,9 @@ test("goals: added, planned, pinned, ticked off and still there after a reload",
 test("combat planner: picks bosses for a reward tier, as goals with a route", async ({ page }) => {
   await openSample(page);
   await page.getByRole("tab", { name: "Combat" }).click();
+  const points = page.locator("#capoints");
+  await expect(points).toContainText(/^\d+ of [\d,]+ Combat Achievement points/);
+  await expect(points).not.toContainText("After your");
   await page.locator("[data-ca-plan]").first().click();
   const add = page.getByRole("button", { name: "Add as goals and plan a route" });
   await page.locator('[data-ca-act="clear"]').click();
@@ -159,6 +162,13 @@ test("combat planner: picks bosses for a reward tier, as goals with a route", as
   await expect(page.locator("#plandlg")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("#goals")).toContainText("Combat achievements");
+  await expect(points).toContainText(/After your goals: [\d,]+ points \(\+\d+\), reaching the Elite tier/);
+  await page.getByRole("button", { name: "Plan a route" }).click();
+  await page.getByRole("button", { name: "Pin this route to the page" }).click();
+  await page.keyboard.press("Escape");
+  await expect(points).toContainText("After your route: ");
+  await page.getByRole("button", { name: "Unpin" }).click();
+  await expect(points).toContainText("After your goals: ");
 });
 
 test("combat achievement cards: whose points are whose, and the RuneLite panel gets what it always got", async ({ page }) => {

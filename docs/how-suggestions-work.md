@@ -288,6 +288,14 @@ in `tm.route:*`) and shows a **Custom order** tag; steps your order doesn't ment
 add later) slot in where the planner would have put them. View-only pages show the owner's order but
 have no handles.
 
+## Combat Achievement points
+
+The top of the Combat tab shows the points you have out of every point there is (added up from the tasks in your
+profile), your reward tier, and how many points the next one needs. With combat goals on your pinned route it also shows
+where they would take you (`caPointsAfter` in `engine/combat.js`); without any there, it counts all your goals. A task that
+two goals cover counts once. A goal for a reward tier counts as having that tier's points, so the tasks you picked to get
+there aren't added on top.
+
 ## Finding combat achievements
 
 The Combat tab's search (`caSearch` in `engine/combat.js`) finds tasks by boss and by the game's own kinds: Speed, Kill

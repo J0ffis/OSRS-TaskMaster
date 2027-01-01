@@ -10,6 +10,7 @@ import { SAMPLE, state, storeName } from "./state.js";
 import { $, cap, esc } from "./dom.js";
 import { wikiPage } from "./cards.js";
 import { isReadOnly, keyOf } from "./data.js";
+import { renderCaPoints } from "./account.js";
 import { schedulePicks } from "./publish.js";
 import { SUPPLY_ITEMS } from "../knowledge-base.js";
 
@@ -305,6 +306,7 @@ function routeForHTML(goals) {
 }
 
 export function renderRoute() {
+  renderCaPoints(); // the Combat tab says what the route's goals add
   const el = $("#route");
   const p = pinnedRoute();
   el.hidden = !p;
